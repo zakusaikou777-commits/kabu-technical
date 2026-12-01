@@ -1644,8 +1644,8 @@ footer{font-size:12px;color:var(--ink-3);line-height:1.75;padding:6px 0 0;border
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v66';
-const APP_DATE = '2026-11-16';
+const APP_VER = 'v67';
+const APP_DATE = '2026-12-01';
 
 /* ============================================================
    1. Small helpers
@@ -3005,10 +3005,81 @@ function ownRelay(){
   const v = String(Store.get('relay', '') || '').trim().replace(/\/+$/, '');
   return OWN_RELAY_OK.test(v) ? v : '';
 }
-function relayWaves(){
+/* 公開中継の調子(v67)。
+   2026年11月には公開中継が4つとも使えなくなり(corsproxy.io は「HTTP 401」、ほかは時間切れ)、
+   取得先が1つ断るたびに、使えない中継を最大37秒待っていました。ニュースは検索語と期間を
+   組み合わせて9回試すので、「取得できませんでした」が出るまで数分かかっていました。
+   時間切れ・接続できない・401/403/407/429 が2回続いた公開中継は、30分休ませます(その間は
+   試しません)。自分の中継と「直接」は休ませません。全部が休みになったときは、全部を試します。 */
+const RELAY_REST_MS = 30 * 60e3;
+let relayHealthCache = null;
+function relayHealth(){
+  if(!relayHealthCache){
+    const v = Store.get('relayHealth', {});
+    relayHealthCache = Object.create(null);
+    if(v && typeof v === 'object')
+      for(const k of Object.keys(v).slice(0, 20)){
+        const h = v[k];
+        if(h && isNum(h.f) && isNum(h.at)) relayHealthCache[cleanText(k, 30)] = {f: h.f, at: h.at};
+      }
+  }
+  return relayHealthCache;
+}
+/* 自分の中継があるなら、公開中継は予備にすぎないので1回の失敗で休ませます(無ければ2回)。
+   3回以上続けて失敗している中継は、6時間休ませます(何日も使えないままのものがあるため) */
+const RELAY_REST_LONG_MS = 6 * 3600e3;
+function relayResting(n){
+  const h = relayHealth()[n];
+  if(!h) return false;
+  const need = ownRelay() ? 1 : 2;
+  return h.f >= need && Date.now() - h.at < (h.f >= 3 ? RELAY_REST_LONG_MS : RELAY_REST_MS);
+}
+/* 中継そのものの不調として数える失敗だけを記録します(相手のサイトの 404 などは数えません) */
+function relayCounts(msg){
+  return /abort|timeout|Failed to fetch|NetworkError|network|Load failed|^HTTP (401|403|407|429)$/i.test(String(msg || ''));
+}
+function relayNote(n, ok, msg){
+  if(!n || n === '直接' || n === '自分の中継') return;
+  const H = relayHealth();
+  if(ok){ if(!H[n]) return; delete H[n]; }
+  else {
+    if(!relayCounts(msg)) return;
+    H[n] = {f: Math.min(((H[n] && H[n].f) || 0) + 1, 99), at: Date.now()};
+  }
+  try { Store.set('relayHealth', H); } catch(e){}
+}
+function relayHealthReset(){ relayHealthCache = Object.create(null); try { Store.set('relayHealth', {}); } catch(e){} }
+/* all … 休ませている中継も含めて全部(診断は全部を試します) */
+function relayWaves(all){
   const own = ownRelay();
-  if(!own) return RELAY_WAVES;
-  return [[{n: '自分の中継', u: x => own + '/?url=' + encodeURIComponent(x)}]].concat(RELAY_WAVES);
+  const waves = own ? [[{n: '自分の中継', u: x => own + '/?url=' + encodeURIComponent(x)}]].concat(RELAY_WAVES) : RELAY_WAVES;
+  if(all) return waves;
+  const live = waves.map(w => w.filter(r => !relayResting(r.n))).filter(w => w.length);
+  /* 直接しか残らない(=公開中継が全部休み、自分の中継も無い)なら、休ませずに全部試します */
+  return live.some(w => w.some(r => r.n !== '直接')) ? live : waves;
+}
+/* 自分の中継があるなら、公開中継は予備です。待つのは8秒まで(使えない公開中継を、
+   取得先ごとに15〜18秒ずつ待っていました) */
+function relayTimeout(relay, timeout){
+  return ownRelay() && relay.n !== '自分の中継' && relay.n !== '直接' ? Math.min(timeout, 8000) : timeout;
+}
+/* 1回の試し(中継1つ)。時間切れ・自分で打ち切った(ほかの中継が先に取れた)を区別して記録します */
+async function relayAttempt(relay, url, timeout, ctls, read){
+  const ctl = new AbortController();
+  ctls.push(ctl);
+  let timedOut = false;
+  const t = setTimeout(() => { timedOut = true; ctl.abort(); }, timeout);
+  try{
+    const res = await fetch(relay.u(url), {signal: ctl.signal, referrerPolicy: 'no-referrer'});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const v = await read(res);
+    relayNote(relay.n, true);
+    return {r: relay, v};
+  }catch(e){
+    const aborted = e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')));
+    if(!aborted || timedOut) relayNote(relay.n, false, aborted ? 'timeout' : (e && e.message));
+    throw e;
+  } finally { clearTimeout(t); }
 }
 
 /* Values that will be rendered are narrowed at the boundary as well as
@@ -3109,19 +3180,12 @@ async function relayFetch(url, {text = false, timeout = 8000, trace = null} = {}
   let lastAgg = null;
   for(const wave of relayWaves()){
     const ctls = [];
-    const attempt = async relay => {
-      const ctl = new AbortController();
-      ctls.push(ctl);
-      const t = setTimeout(() => ctl.abort(), timeout);
-      try{
-        const res = await fetch(relay.u(url), {signal: ctl.signal, referrerPolicy: 'no-referrer'});
-        if(!res.ok) throw new Error('HTTP ' + res.status);
-        let body = await readCapped(res, false);
-        if(relay.un) body = relay.un(body);
-        if(!body || body.length < 24) throw new Error('空の応答');
-        return {r: relay, v: text ? body : JSON.parse(body)};   /* JSON.parse throws on an HTML error page */
-      } finally { clearTimeout(t); }
-    };
+    const attempt = relay => relayAttempt(relay, url, relayTimeout(relay, timeout), ctls, async res => {
+      let body = await readCapped(res, false);
+      if(relay.un) body = relay.un(body);
+      if(!body || body.length < 24) throw new Error('空の応答');
+      return text ? body : JSON.parse(body);     /* JSON.parse throws on an HTML error page */
+    });
     try{
       const win = await Promise.any(wave.map(attempt));
       ctls.forEach(c => { try{ c.abort(); }catch(e){} });
@@ -3344,7 +3408,10 @@ async function fetchStooq(sym, trace){
   const s = stooqSymbol(sym);
   if(!s) throw new Error('この銘柄は代替ソース非対応');
   const body = await relayFetch(`https://stooq.com/q/d/l/?s=${encodeURIComponent(s)}&i=d`, {text:true, trace});
-  if(/^\s*<|no data/i.test(body)) throw new Error('代替ソースにデータがありません');
+  /* 何が返ってきたかで言い分けます(診断で、直せるものか分かるように) */
+  if(/^\s*</.test(body)) throw new Error('代替ソース(Stooq)が、データではなくWebページを返しました(確認画面やアクセス制限の可能性)');
+  if(/limit/i.test(body.slice(0, 300))) throw new Error('代替ソース(Stooq)の1日の取得回数の上限に達しています');
+  if(/no data/i.test(body.slice(0, 300))) throw new Error('代替ソース(Stooq)に、この銘柄のデータがありません');
   const parsed = parseCSV(body);
   if(!parsed.bars.length) throw new Error('代替ソースの解析に失敗');
   stampBars(parsed.bars, null);
@@ -8053,25 +8120,59 @@ function sortNewsNewestFirst(items){
 async function fetchNews(name, code){
   const qs = newsQueries(name, code);
   let lastErr = null, best = null;
+  search:
   for(const win of NEWS_WINDOWS){
     for(let i = 0; i < qs.length; i++){
       const q = win ? qs[i] + ' ' + win : qs[i];
       const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent(q)
                 + '&hl=ja&gl=JP&ceid=JP:ja';
       let xml = null;
+      /* 取得そのものが失敗したら、検索語や期間を変えても同じです(Google が中継を断っている
+         など)。続けて試すと、その回数だけ待たされるので、ここでやめて予備へ移ります */
       try { xml = await relayFetch(url, {text: true, timeout: i ? 12000 : 18000}); }
-      catch(e){ lastErr = e; continue; }
+      catch(e){ lastErr = e; break search; }
       const got = sortNewsNewestFirst(parseNewsXml(xml));
       if(got.length){
         got.win = win === 'when:7d' ? '直近7日' : win === 'when:30d' ? '直近30日' : '期間指定なし';
-        best = got; break;
+        best = got; break search;
       }
     }
-    if(best) break;
   }
-  if(!best) throw lastErr || new Error('見出しが取得できませんでした');
+  if(!best && lastErr){
+    /* 予備: Yahoo Finance のニュース(株価と同じ取得先なので、自分の中継でも通ります) */
+    try { return await fetchYahooNews(code); }
+    catch(e2){ throw new Error(`Googleニュース: ${lastErr.message} / Yahoo Finance: ${cleanText(e2 && e2.message, 60)}`); }
+  }
+  if(!best) throw new Error('見出しが取得できませんでした');
   const out = best.slice(0, 12);
   out.win = best.win;
+  return out;
+}
+
+/* ニュースの予備(v67)。Google がニュースの取得を断ったとき(2026年12月、自分の中継に
+   「HTTP 503」)用。記事は英語が中心で、日本の小さな銘柄では少なめです。 */
+function parseYahooNews(j){
+  const list = j && Array.isArray(j.news) ? j.news : [];
+  return list.slice(0, 40).map(n => {
+    const t = n && isNum(+n.providerPublishTime) ? new Date(+n.providerPublishTime * 1000) : null;
+    return {
+      title: cleanText(n && n.title, 200),
+      link: safeUrl(n && n.link),
+      date: t && !isNaN(t) ? t : null,
+      source: cleanText(n && n.publisher, 40)
+    };
+  }).filter(n => n.title);
+}
+async function fetchYahooNews(code, trace){
+  const s = normalizeSymbol(String(code || ''));
+  if(!s) throw new Error('コードが不正です');
+  const url = 'https://query2.finance.yahoo.com/v1/finance/search?q=' + encodeURIComponent(s.y)
+            + '&quotesCount=0&newsCount=12&enableFuzzyQuery=false';
+  const got = sortNewsNewestFirst(parseYahooNews(await relayFetch(url, {timeout: 12000, trace})));
+  if(!got.length) throw new Error('この銘柄のニュースがありません');
+  const out = got.slice(0, 12);
+  out.win = '';
+  out.src = 'yahoo';
   return out;
 }
 
@@ -8092,7 +8193,10 @@ function renderNews(items){
   const now = Date.now();
   /* which window these came from — otherwise a quiet stock's three-month-old
      headline looks like the panel is broken */
-  const head = items.win
+  const head = items.src === 'yahoo'
+    ? '<p class="qsrc" style="margin:0 0 8px">新しい順 ・ <b>Googleニュースが取得を断ったため、Yahoo Finance のニュース</b>'
+      + 'を出しています(英語の記事が中心です)。</p>'
+    : items.win
     ? `<p class="qsrc" style="margin:0 0 8px">新しい順 ・ ${esc(items.win, 12)}`
       + `${items.win === '直近7日' ? '' : '(直近7日に記事がなかったため広げています)'}</p>`
     : '';
@@ -8117,18 +8221,11 @@ async function relayFetchBinary(url, timeout = 12000, trace = null){
     const usable = wave.filter(r => !r.un);
     if(!usable.length) continue;
     const ctls = [];
-    const attempt = async relay => {
-      const ctl = new AbortController();
-      ctls.push(ctl);
-      const t = setTimeout(() => ctl.abort(), timeout);
-      try{
-        const res = await fetch(relay.u(url), {signal: ctl.signal, referrerPolicy: 'no-referrer'});
-        if(!res.ok) throw new Error('HTTP ' + res.status);
-        const buf = await readCapped(res, true);
-        if(buf.byteLength < 512) throw new Error('空の応答');
-        return {r: relay, v: buf};
-      } finally { clearTimeout(t); }
-    };
+    const attempt = relay => relayAttempt(relay, url, relayTimeout(relay, timeout), ctls, async res => {
+      const buf = await readCapped(res, true);
+      if(buf.byteLength < 512) throw new Error('空の応答');
+      return buf;
+    });
     try{
       const win = await Promise.any(usable.map(attempt));
       ctls.forEach(c => { try{ c.abort(); }catch(e){} });    /* stop the losers mid-download */
@@ -17649,7 +17746,11 @@ async function diagProbeRelay(relay, timeout){
     if(relay.un) body = relay.un(body);
     const j = JSON.parse(body);
     if(!(j && j.chart && j.chart.result && j.chart.result[0])) throw new Error('株価が入っていない応答でした');
+    relayNote(relay.n, true);
     return '株価が返ってきました';
+  }catch(e){
+    relayNote(relay.n, false, e && e.name === 'AbortError' ? 'timeout' : (e && e.message));
+    throw e;
   } finally { clearTimeout(t); }
 }
 
@@ -17685,6 +17786,10 @@ function diagChecks(){
     const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent(c.code) + '&hl=ja&gl=JP&ceid=JP:ja';
     const xml = await relayFetch(url, {text: true, timeout: 15000, trace: c.t('取得')});
     return `見出し ${parseNewsXml(xml).length}件`;
+  });
+  add('ニュースの予備(Yahoo Finance)', async c => {
+    const got = await fetchYahooNews(c.code, c.t('取得'));
+    return `見出し ${got.length}件(英語中心)`;
   });
   add('空売り残高(JPX)', async c => {
     const out = [], seen = new Set();
@@ -17768,8 +17873,8 @@ function diagChecks(){
 }
 
 function diagRelayRows(){
-  return relayWaves().flat().map(r => ({
-    name: r.n === '直接' ? '直接(中継なし)' : r.n, group: 'relay', relay: r,
+  return relayWaves(true).flat().map(r => ({
+    name: r.n === '直接' ? '直接(中継なし)' : r.n + (relayResting(r.n) ? '(続けて失敗したので休ませ中)' : ''), group: 'relay', relay: r,
     /* Yahoo は直接の取得を許していないので、ここは✗がふつうです */
     soft: r.n === '直接'
   }));
@@ -17871,6 +17976,14 @@ async function runDiag(deep, checks){
     r.via = used.length === 1 && traces.length === 1 ? used[0].via + '経由'
           : used.map(x => `${x.label}=${x.via}`).join('・');
     r.fails = traces.reduce((a, x) => a.concat(x.via ? [] : x.fails), []);
+    /* 自分の中継までは届いて、相手のサイトに断られた場合は、そう書きます */
+    const own = r.st === 'ng' && r.fails.map(f => /^自分の中継: HTTP (\d{3})$/.exec(f)).find(Boolean);
+    if(own){
+      const c = +own[1];
+      r.msg += c === 403 ? '(自分の中継が断ったか、相手のサイトが自分の中継からの取得を断っています。worker.js の ALLOW も確かめてください)'
+             : c === 429 || c >= 500 ? '(相手のサイトが、自分の中継サーバーからの取得を断っています。こちらの設定では直せません)'
+             : `(相手のサイトが「${c}」を返しました)`;
+    }
     renderDiag();
   };
   try{
@@ -19449,6 +19562,8 @@ async function runSelfTests(){
     storeRestore(snap);
     ({baseScale, baseOrder, panelScale, panelOrder, viewActive, viewCur} = keep);
     Book.favs = keep.favs; Book.groups = keep.groups; userSets = keep.sets;
+    /* 試験でわざと失敗させた中継を、休ませたままにしません(保存領域から読み直します) */
+    relayHealthCache = null;
     selfTesting = false;
     try { renderBook(); redraw(); } catch(e){}
   }
@@ -20763,6 +20878,163 @@ async function runSelfTestsInner(){
     eq(/```csv\n日付,始値,高値,安値,終値,出来高\n/.test(t), true, 'CSV');
     return true;
   });
+
+  tgroup('中継の休ませ方・ニュースの予備');
+  test('中継: 続けて失敗した公開中継は30分休ませる(自分の中継と直接は休ませない、相手の404は数えない)', () => {
+    const prevRelay = Store.get('relay', '');
+    try{
+      Store.set('relay', '');
+      relayHealthReset();
+      relayNote('corsproxy.io', false, 'HTTP 401');
+      eq(relayResting('corsproxy.io'), false, '1回で休ませた');
+      relayNote('corsproxy.io', false, 'timeout');
+      eq(relayResting('corsproxy.io'), true, '2回続けても休ませない');
+      relayNote('codetabs', false, 'HTTP 404'); relayNote('codetabs', false, 'HTTP 404');
+      eq(relayResting('codetabs'), false, '相手のサイトの404で休ませた');
+      relayNote('自分の中継', false, 'timeout'); relayNote('自分の中継', false, 'timeout');
+      eq(relayResting('自分の中継'), false, '自分の中継を休ませた');
+      relayNote('corsproxy.io', true);
+      eq(relayResting('corsproxy.io'), false, '取れたのに休ませたまま');
+      relayNote('allorigins', false, 'timeout'); relayNote('allorigins', false, 'timeout');
+      relayHealth().allorigins.at = Date.now() - RELAY_REST_MS - 1000;
+      eq(relayResting('allorigins'), false, '30分たっても休ませたまま');
+      /* 3回以上続けて失敗したら6時間 */
+      relayNote('codetabs', false, 'timeout'); relayNote('codetabs', false, 'timeout'); relayNote('codetabs', false, 'timeout');
+      relayHealth().codetabs.at = Date.now() - RELAY_REST_MS - 1000;
+      eq(relayResting('codetabs'), true, '何度も失敗しているのに30分で戻した');
+      relayHealth().codetabs.at = Date.now() - RELAY_REST_LONG_MS - 1000;
+      eq(relayResting('codetabs'), false, '6時間たっても休ませたまま');
+      /* 自分の中継があるなら、公開中継は1回の失敗で休ませる */
+      Store.set('relay', 'https://my-relay.example.workers.dev');
+      relayHealthReset();
+      relayNote('allorigins', false, 'timeout');
+      eq(relayResting('allorigins'), true, '自分の中継があるのに、1回で休ませない');
+      return true;
+    } finally { Store.set('relay', prevRelay); relayHealthReset(); }
+  });
+  test('中継: 休ませている中継は試さない。全部が休みなら全部試す', () => {
+    const prevRelay = Store.get('relay', '');
+    try{
+      Store.set('relay', '');
+      relayHealthReset();
+      for(const n of ['corsproxy.io', 'allorigins']) { relayNote(n, false, 'timeout'); relayNote(n, false, 'timeout'); }
+      const names = relayWaves().map(w => w.map(r => r.n).join('+')).join(' | ');
+      eq(names, '直接 | codetabs+allorigins(JSON)', '休ませた中継が残っている');
+      for(const n of ['codetabs', 'allorigins(JSON)']) { relayNote(n, false, 'timeout'); relayNote(n, false, 'timeout'); }
+      eq(relayWaves().flat().length, RELAYS.length, '全部休みのときに全部を試さない');
+      Store.set('relay', 'https://my-relay.example.workers.dev');
+      eq(relayWaves().map(w => w.map(r => r.n).join('+')).join(' | '), '自分の中継 | 直接', '自分の中継があるのに休みの公開中継を試す');
+      eq(relayWaves(true).flat().length, RELAYS.length + 1, '診断(全部)で休みの中継が抜けた');
+      const rw = relayWaves(true).flat();
+      eq(rw.map(r => relayTimeout(r, 18000)).join(','), '18000,18000,8000,8000,8000,8000', '自分の中継があるときの公開中継の待ち時間');
+      Store.set('relay', '');
+      eq(relayTimeout(RELAYS[1], 18000), 18000, '自分の中継が無いのに公開中継を早く打ち切る');
+      return true;
+    } finally { Store.set('relay', prevRelay); relayHealthReset(); }
+  });
+  /* 本物の fetch の代わりに、印の付いた URL だけ答える偽物を入れて試します */
+  let relayAbort = '走りませんでした', newsFall = '走りませんでした', stooqMsg = '走りませんでした';
+  {
+    const realFetch = window.fetch, prevRelay = Store.get('relay', '');
+    const calls = [];
+    let route = () => Promise.reject(new TypeError('Failed to fetch'));
+    window.fetch = function(u, o){
+      const str = String(u);
+      if(str.indexOf('__rt__') < 0 && str.indexOf('my-relay.example') < 0 && str.indexOf('stooq.com') < 0)
+        return realFetch.call(window, u, o);
+      calls.push(str);
+      return route(str, o || {});
+    };
+    try{
+      relayHealthReset();
+      Store.set('relay', '');
+      /* (1) 先に取れた中継があって、ほかを打ち切っても、打ち切った中継は「失敗」に数えない */
+      route = (str, o) => {
+        if(str.startsWith('https://corsproxy.io/')) return Promise.resolve(new Response('{"ok":1,"pad":"' + 'x'.repeat(30) + '"}', {status: 200}));
+        if(str.startsWith('https://api.allorigins.win/raw')) return new Promise((res, rej) => {
+          o.signal && o.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')));
+        });
+        return Promise.reject(new TypeError('Failed to fetch'));
+      };
+      await relayFetch('https://example.invalid/__rt__a.json', {timeout: 4000});
+      await relayFetch('https://example.invalid/__rt__b.json', {timeout: 4000});
+      await new Promise(r => setTimeout(r, 0));
+      relayAbort = !relayHealth().allorigins && !relayHealth()['corsproxy.io'] ? true
+        : '打ち切っただけの中継を失敗に数えた: ' + JSON.stringify(relayHealth());
+
+      /* (2) ニュース: 自分の中継に Google が 503 → 検索語を変えて試し続けず、Yahoo Finance の予備へ */
+      relayHealthReset();
+      Store.set('relay', 'https://my-relay.example.workers.dev');
+      calls.length = 0;
+      const yj = JSON.stringify({news: [
+        {title: 'AEON raises outlook', publisher: 'Reuters', link: 'https://example.com/a', providerPublishTime: 1764500000},
+        {title: '<img src=x onerror=alert(1)> hostile', publisher: 'X', link: 'javascript:alert(1)', providerPublishTime: 1764400000}]});
+      route = str => {
+        if(str.startsWith('https://my-relay.example.workers.dev/')){
+          const target = decodeURIComponent(str.split('url=')[1] || '');
+          if(/news\.google\.com/.test(target)) return Promise.resolve(new Response('busy', {status: 503}));
+          if(/query2\.finance\.yahoo\.com\/v1\/finance\/search/.test(target)) return Promise.resolve(new Response(yj, {status: 200}));
+        }
+        return Promise.reject(new TypeError('Failed to fetch'));
+      };
+      const errs = [];
+      const items = await fetchNews('イオン', '8267');
+      const googleTries = calls.filter(c => /news\.google\.com/.test(decodeURIComponent(c))).length;
+      if(items.src !== 'yahoo') errs.push('予備に切り替わらない');
+      if(items.length !== 2 || items[0].title !== 'AEON raises outlook') errs.push('予備の記事 ' + JSON.stringify(items.map(i => i.title)));
+      if(items[1].link !== null) errs.push('javascript: のリンクが残った');
+      if(/[<>]/.test(items[1].title)) errs.push('見出しにタグの記号が残った');
+      /* 自分の中継に Google を聞くのは1回だけ(断られたら、検索語や期間を変えて試し続けない) */
+      if(googleTries !== 1) errs.push(`自分の中継にGoogleを${googleTries}回聞いた(検索語を変えて試し続けている)`);
+      renderNews(items);
+      if(!/Yahoo Finance/.test($('#newsList').textContent)) errs.push('予備だと書いていない');
+      if($('#newsList').querySelector('img, script')) errs.push('見出しがタグとして入った');
+      newsFall = errs.length ? errs.join(' / ') : true;
+
+      /* (3) Stooq: 返ってきたものを言い分ける */
+      Store.set('relay', '');
+      relayHealthReset();
+      const stooqSays = async body => {
+        route = str => str.startsWith('https://corsproxy.io/') && /stooq\.com/.test(decodeURIComponent(str))
+          ? Promise.resolve(new Response(body, {status: 200})) : Promise.reject(new TypeError('Failed to fetch'));
+        try { await fetchStooq('8267.T'); return 'エラーにならない'; } catch(e){ return e.message; }
+      };
+      const m1 = await stooqSays('<!doctype html><html><body>Please verify you are human ...........</body></html>');
+      const m2 = await stooqSays('No data ...............................');
+      const m3 = await stooqSays('Exceeded the daily hits limit .................');
+      stooqMsg = /Webページ/.test(m1) && /この銘柄のデータがありません/.test(m2) && /上限/.test(m3) ? true
+        : `ページ: ${m1} / データなし: ${m2} / 上限: ${m3}`;
+    }catch(e){
+      const msg = (e && e.message) || String(e);
+      if(relayAbort === '走りませんでした') relayAbort = msg;
+      if(newsFall === '走りませんでした') newsFall = msg;
+      if(stooqMsg === '走りませんでした') stooqMsg = msg;
+    }finally{
+      window.fetch = realFetch;
+      Store.set('relay', prevRelay);
+      relayHealthReset();
+      renderNews(null);
+    }
+  }
+  test('中継: ほかの中継が先に取れて打ち切った中継は、失敗に数えない', () => relayAbort);
+  test('ニュース: Googleが断ったら、試し続けずに Yahoo Finance の予備へ(見出しとリンクは確かめる)', () => newsFall);
+  test('株価の予備(Stooq): Webページ・データなし・回数の上限を言い分ける', () => stooqMsg);
+  let diagOwn = '走りませんでした';
+  {
+    const keep = {rows: Diag.rows, code: Diag.code, deep: Diag.deep, at: Diag.at};
+    try{
+      const rows = await runDiag(false, [
+        {name: 'G', run: async c => { c.t('取得').fails.push('自分の中継: HTTP 503', 'corsproxy.io: HTTP 401'); throw new Error('HTTP 503'); }},
+        {name: 'F', run: async c => { c.t('取得').fails.push('自分の中継: HTTP 403'); throw new Error('HTTP 403'); }},
+        {name: 'N', run: async c => { c.t('取得').fails.push('corsproxy.io: HTTP 401'); throw new Error('HTTP 401'); }}
+      ]);
+      const by = n => rows.find(r => r.name === n) || {};
+      diagOwn = /こちらの設定では直せません/.test(by('G').msg) && /ALLOW/.test(by('F').msg) && !/断って/.test(by('N').msg)
+        ? true : JSON.stringify(rows.map(r => r.msg));
+    }catch(e){ diagOwn = (e && e.message) || String(e); }
+    finally { Object.assign(Diag, keep); renderDiag(); }
+  }
+  test('診断: 自分の中継が相手のサイトに断られたら、そう書く', () => diagOwn);
 
   tgroup('作図・お気に入りの一覧');
   /* 作図の試験は、試験用の線を引いて、最後に元の線へ戻します */
