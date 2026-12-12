@@ -872,6 +872,15 @@ body.botnav #setMore{order:-1}
 /* --- いちばん下の注意書き --- */
 .fnotes{margin-top:6px}
 .fnotes>summary{cursor:pointer;color:var(--ink-2);font-weight:600}
+/* ---- v69: AIに分析を頼む ---- */
+#aiCard details.aitips{margin:10px 0 0;border-top:1px solid var(--hairline);padding-top:8px}
+#aiCard details.aitips summary{cursor:pointer;font-size:13px;font-weight:650;color:var(--ink-2);list-style:none;padding:4px 0}
+#aiCard details.aitips summary::-webkit-details-marker{display:none}
+#aiCard details.aitips summary::before{content:"▸ ";color:var(--ink-3)}
+#aiCard details.aitips[open] summary::before{content:"▾ "}
+#aiCard details.aitips ol{margin:6px 0 0;padding-left:1.4em;font-size:13px;line-height:1.7;color:var(--ink-2)}
+#aiCard details.aitips li{margin:2px 0}
+#aiCard a.chip{text-decoration:none;display:inline-flex;align-items:center}
 </style>
 </head>
 <body>
@@ -1164,6 +1173,40 @@ body.botnav #setMore{order:-1}
     <div class="filters" style="margin:10px 0 0">
       <button class="chip" id="sigMore" aria-pressed="false">各項目の説明を表示</button>
     </div>
+  </div>
+
+  <div class="card" id="aiCard">
+    <h2>AIに分析を頼む</h2>
+    <p class="qsrc" style="margin:0 0 10px">この銘柄のデータ(シグナル・指標の数値・決算・需給・取得したニュース・直近120本の値動き)に
+      <b>AIへの依頼文</b>を付けてコピーします。Claude などのAIのチャットに貼ると、ニュース・決算・マクロ経済・為替を
+      Web検索で集めて、<b>現状分析と今後の見通し(強気・基本・弱気の3つのシナリオ)を図つきで</b>書いてくれます。</p>
+    <div class="filters" style="margin-bottom:8px;align-items:flex-end">
+      <label class="opt">見通しの期間
+        <select class="mini" id="aiSpan">
+          <option value="short">1週間・1か月</option>
+          <option value="std" selected>1週間・1か月・3か月</option>
+          <option value="long">1か月・3か月・1年</option>
+        </select>
+      </label>
+    </div>
+    <div class="filters" style="margin-bottom:6px">
+      <button class="chip" id="aiCopy">依頼文つきでコピー</button>
+      <a class="chip" id="aiOpen" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claudeを開く ↗</a>
+      <button class="chip" id="aiTxt" style="border-style:dashed">.txt で保存</button>
+    </div>
+    <p class="qsrc" id="aiMsg" role="status" style="margin:0"></p>
+    <details class="aitips">
+      <summary>使い方とコツ</summary>
+      <ol>
+        <li>「依頼文つきでコピー」→「Claudeを開く」→ 入力欄に貼り付けて送ります。</li>
+        <li>Claude では<b>ウェブ検索がオン</b>になっているか確かめてください(入力欄のツールのメニュー)。
+          オフだと、ニュース・決算・為替を調べられず、貼ったデータだけで答えます。</li>
+        <li>先に「比べる」の<b>関連ニュース</b>や、「吸い出し」の<b>株価指標・決算・信用残</b>を取っておくと、その数値も一緒に渡せます。</li>
+        <li>図は貼ったデータの数値から描くので、チャートの画像を渡すより正確です。PDF(1ページ目がチャート)を一緒に添付してもかまいません。</li>
+        <li>途中で止まったら「続けて」と送ってください。</li>
+        <li>AIの見通しは当たる保証がありません。日付と株価を控えておき、あとで答え合わせすると、どこまで信じてよいかが分かります。</li>
+      </ol>
+    </details>
   </div>
 
   <div class="card" id="cmpPickCard">
@@ -1837,7 +1880,7 @@ body.botnav #setMore{order:-1}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v68';
+const APP_VER = 'v69';
 const APP_DATE = '2026-12-12';
 
 /* ============================================================
@@ -9767,7 +9810,7 @@ function pctlOf(arr, qs){
    どちらも中身は移動するだけで、IDも処理もそのままです。
    ============================================================ */
 const SECTIONS = [
-  {k:'read',  label:'判定',    cards:['sigCard', 'histCard']},
+  {k:'read',  label:'判定',    cards:['sigCard', 'aiCard', 'histCard']},
   {k:'fetch', label:'吸い出し', cards:['fundCard', 'sectorCard', 'rateCard', 'shortCard',
                                       'marginCard', 'gyakuCard', 'earnCard', 'kenriCard', 'diagCard']},
   {k:'cmp',   label:'比べる',   cards:['cmpPickCard', 'cmpCard', 'newsCard', 'linkCard']},
@@ -17931,6 +17974,212 @@ function downloadReportText(){
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   return txt.length;
 }
+
+/* ============================================================
+   AIに分析を頼む(v69)
+
+   AI に「調べて・考えて・書いて」もらうための依頼文と、その材料。
+   API は使いません(鍵も料金も要らない)。コピーして Claude などの
+   チャットに貼ると、AI がWeb検索でニュース・決算・マクロ・為替を集め、
+   ここで渡した数値を土台に分析と見通しを書き、図も描きます。
+   材料は PDF の2ページ目以降と同じ節(reportSections)から作るので、
+   数値が PDF と食い違いません。違うのは、図を描くための
+   「直近120本の値動き(移動平均つき)」と、取得済みのニュース・金利を足すことです。
+   ============================================================ */
+const AI_SPANS = {
+  short: ['1週間', '1か月'],
+  std:   ['1週間', '1か月', '3か月'],
+  long:  ['1か月', '3か月', '1年']
+};
+const AI_TAIL = 120;
+
+/* 何の値動きか。調べてもらう中身(決算・金利差・指数など)が変わります */
+function aiMarket(){
+  const code = String((state.raw && state.raw.code) || '').toUpperCase();
+  if(code === 'DEMO') return 'demo';
+  if(code === 'CSV') return 'csv';
+  if(isFxCode(code)) return 'fx';
+  if(isFutureCode(code)) return 'future';
+  if(/^\^/.test(code)) return 'index';
+  if(/-USD$/.test(code)) return 'crypto';
+  if(isJpCode(code.replace(/\.T$/, ''))) return 'jp';
+  if(isUsEquity(code)) return 'us';
+  return 'other';
+}
+
+/* 調べてほしいこと。市場ごとに、株価を動かすものが違います */
+const AI_RESEARCH = {
+  jp: [
+    'この会社の最近のニュースと適時開示(直近3か月ほど)',
+    '直近の決算: 売上・営業利益の前年同期比、会社の通期予想に対する進捗、業績予想や配当の修正。次の決算発表日と、市場の予想(コンセンサス)',
+    '業界・競合の動きと、関係するテーマや材料',
+    'マクロ経済: 日銀と米国FRBの金融政策、日米の金利、景気の指標',
+    '為替: ドル円の水準と方向。この会社は円安と円高のどちらで得をするか(会社の想定為替レートが分かれば、いまのレートとの差も)',
+    '市場全体: 日経平均・TOPIXの地合い、海外投資家の売買の動き'
+  ],
+  us: [
+    'この会社の最近のニュースとSECへの提出書類(8-Kなど)',
+    '直近の決算: 売上・EPSが市場予想を上回ったか、会社のガイダンス(見通し)。次の決算発表日と市場予想',
+    '業界・競合の動きと、関係するテーマや材料',
+    'マクロ経済: FRBの金融政策、米国の金利(10年債)、雇用・物価などの景気の指標',
+    '為替: ドルの強さ。日本から円で持つ場合、ドル円の動きが円での損益にどう効くか',
+    '市場全体: S&P500・NASDAQの地合い'
+  ],
+  fx: [
+    '両方の通貨の中央銀行の方針と、次の会合で予想されていること',
+    '2つの国の金利差(2年債・10年債)の動き',
+    '重要な経済指標(雇用・物価・GDPなど)の最近の結果と、これからの予定',
+    '要人の発言や、為替介入の可能性',
+    'リスク選好(株価・原油・金など)とのつながりと、投機筋の持ち高(CFTC)'
+  ],
+  future: [
+    'この先物の対象(株価指数・原油・金など)の需給と最近のニュース',
+    'マクロ経済: 金融政策、金利、景気の指標、ドルの強さ',
+    '限月の乗り換え(データはいちばん近い限月をつないだもの)の影響'
+  ],
+  index: [
+    'この指数に関わる最近のニュース',
+    '主な構成銘柄の決算の流れと、指数全体の割安・割高(PERなど)',
+    'マクロ経済: 金融政策、金利、景気の指標',
+    '為替: ドル円など、この指数に効く通貨の動き'
+  ],
+  crypto: [
+    '最近のニュース(規制、ETFの資金の出入り、大口の動き)',
+    'マクロ経済: FRBの金融政策、ドルの強さ、株式市場のリスク選好'
+  ],
+  other: [
+    'この銘柄の最近のニュースと、業績・決算(株式なら)',
+    'マクロ経済: 金融政策、金利、景気の指標',
+    '為替: この銘柄に効く通貨の動き',
+    '市場全体の地合い'
+  ]
+};
+AI_RESEARCH.csv = AI_RESEARCH.other;
+
+/* 図を描くための値動き。PDF の「直近30本」より長く、移動平均の値も入れます
+   (AI が自分で移動平均を計算すると、最初の何本かが欠けて、アプリの線と合いません)。
+   画面に出している通貨(換算していれば換算後)の値です */
+function aiTail(count){
+  const d = state.ind, b = state.raw.bars, n = b.length;
+  const from = Math.max(0, n - (count || AI_TAIL));
+  const mas = P.ma.map((p, i) => ({p, arr: d.ma && d.ma[i]}));
+  const rows = ['日付,始値,高値,安値,終値,出来高,' + mas.map(m => 'MA' + m.p).join(',')];
+  for(let i = from; i < n; i++){
+    rows.push([fmtStamp(b[i], true), csvNum(d.o[i]), csvNum(d.h[i]), csvNum(d.l[i]), csvNum(d.c[i]),
+               Math.round(d.v[i] || 0)].concat(mas.map(m => csvNum(m.arr ? m.arr[i] : NaN))).join(','));
+  }
+  return rows;
+}
+
+/* 取得済みのニュースの見出し。いま出している銘柄のものだけ
+   (同じタブで銘柄を替えると、前の銘柄の見出しが残っていることがあるので) */
+function aiNews(){
+  const t = Tabs.list[Tabs.active];
+  const items = t && t.news;
+  if(!Array.isArray(items) || !items.length || items.error) return [];
+  if(items.code !== undefined && items.code !== Ext.codeKey()) return [];
+  const day = dt => dt instanceof Date && !isNaN(dt)
+    ? `${dt.getFullYear()}/${String(dt.getMonth() + 1).padStart(2, '0')}/${String(dt.getDate()).padStart(2, '0')} ` : '';
+  return items.slice(0, 12).map(x => `- ${day(x.date)}${cleanText(x.title, 200)}${x.source ? '(' + cleanText(x.source, 40) + ')' : ''}`);
+}
+
+/* アプリで取得済みの日米10年債の利回り(「吸い出し」の金利) */
+function aiMacro(){
+  const r = state.ind && state.ind.rates, n = state.raw.bars.length - 1;
+  if(!r) return [];
+  const last = arr => { for(let i = n; i >= 0; i--) if(arr && isNum(arr[i])) return arr[i]; return null; };
+  const us = last(r.us), jp = last(r.jp), sp = last(r.sp), L = [];
+  if(isNum(us)) L.push(`米国10年債利回り: ${us.toFixed(3)}%`);
+  if(isNum(jp)) L.push(`日本10年債利回り: ${jp.toFixed(3)}%`);
+  if(isNum(sp)) L.push(`日米の金利差(米−日): ${sp.toFixed(3)}ポイント`);
+  if(L.length) L.push('(最新の足の時点。アプリで取得した値)');
+  return L;
+}
+
+function aiPrompt(opts){
+  if(!state.raw) throw new Error('先に銘柄を読み込んでください');
+  const o = opts || {};
+  const spans = AI_SPANS[o.span] || AI_SPANS.std;
+  const kind = aiMarket();
+  const r = buildReport({withChart: false});
+  const b = state.raw.bars, last = fmtStamp(b[b.length - 1]);
+  const name = `${state.raw.name}(${state.raw.code})`;
+  const stock = ['jp', 'us', 'csv', 'other'].includes(kind);
+  const tail = aiTail(o.tail || AI_TAIL);
+  const news = aiNews(), macro = aiMacro();
+  const L = [];
+  L.push(`# 依頼: ${name} の現状分析と今後の見通し`, '');
+  L.push('あなたは経験のある証券アナリストです。下の「データ」は、私が使っているテクニカル分析ツールが'
+    + `${reportStamp()} に出力したものです(最終足は ${last}・${IV_LABEL[state.interval] || state.interval})。`);
+  if(kind === 'demo'){
+    L.push('これは練習用のサンプルデータで、実在の銘柄ではありません。Web検索はせず、データだけを使って、'
+      + 'テクニカルの面から現状分析と今後の見通しをレポートにまとめてください。', '');
+  }else{
+    L.push('これを土台に、Web検索で最新の情報を集めて、現状分析と今後の値動きの見通しをレポートにまとめてください。');
+    if(kind === 'csv') L.push('データは私が読み込んだCSVファイルで、銘柄名はファイル名です。銘柄が分かれば調べ、分からなければテクニカルの面だけで分析してください。');
+    L.push('');
+    L.push('## 1. 情報を集める(Web検索で)');
+    L.push(...AI_RESEARCH[kind].map(x => '- ' + x));
+    L.push('- 調べた情報には、日付と出典(リンク)を付けてください。古い情報は古いと分かるように');
+    L.push(`- Web検索で最新の値段が分かれば、データの最終足(${last})からどれだけ動いたかも確かめてください`);
+    L.push('');
+  }
+  const h = kind === 'demo' ? 1 : 2;
+  L.push(`## ${h}. 現状分析`);
+  L.push('- テクニカル: トレンド、勢い、出来高、節目(支持線・抵抗線)。数値はデータの値を使い、データにない数値は作らないでください');
+  L.push(`- データの「総合判定」と「シグナル」は${r.items}項目を機械的に集計したものです。うのみにせず、あなたの目で検討し直してください`);
+  if(stock && kind !== 'demo') L.push('- ファンダメンタル: 業績の勢いと、割安か割高か(PER・PBRなどを同業他社や過去と比べて)');
+  if((kind === 'jp' || kind === 'us') && r.facts.groups.supply.length) L.push('- 需給: 信用残・空売り(データの値)');
+  if(kind !== 'demo') L.push('- ニュース・決算・マクロ経済・為替が、いまの値動きにどう効いているか');
+  L.push('');
+  L.push(`## ${h + 1}. 今後の見通し`);
+  L.push(`- 期間: ${spans.join('・')}`);
+  L.push('- 強気・基本・弱気の3つのシナリオ。それぞれの起こりやすさ(%の目安、合計100%)、期間ごとに想定する価格帯、そうなるきっかけ');
+  L.push('- 見方を切り替える価格(この値を下回ったら・上回ったら)');
+  if(kind !== 'demo') L.push('- これからの予定(決算発表、配当の権利日、中央銀行の会合、重要な経済指標など)と、それぞれの影響');
+  L.push('');
+  L.push(`## ${h + 2}. 図`);
+  L.push('描ける環境なら、下の「データ」の数値から実際に図を描いてください(Claude ならアーティファクトで)。値は推測せず、データの値を使ってください。');
+  L.push(`- 価格の図: 「チャート用の値動き」(直近${tail.length - 1}本)のローソク足か終値の線と移動平均、支持線・抵抗線、`
+    + '右側に3つのシナリオの価格帯(期間ごと)');
+  L.push('- シナリオの表: 期間ごとの価格帯と起こりやすさ');
+  L.push('- ほかに分かりやすくなる図があれば自由に(指標の推移、業績の推移など)');
+  L.push('');
+  L.push('## 書き方');
+  L.push('- 日本語で、見出しを付けて。いちばん最初に「結論」を3行で');
+  L.push('- 事実(データや出典のある情報)と、あなたの推測を分けて書いてください');
+  L.push('- 見通しは外れることがある前提で、どのくらい確かか(自信の度合い)も書いてください');
+  L.push('- 最後に、投資の助言ではないことを一言');
+  L.push('');
+  L.push('---', '', '## データ', '');
+  for(const x of r.sections){
+    if(x.k === 'about' || x.k === 'chart') continue;      /* PDF の読み方と図の色は、文字だけなら要りません */
+    if(x.k === 'tail'){
+      L.push(`### チャート用の値動き(直近${tail.length - 1}本・古い順・CSV)`, '```csv', ...tail, '```', '');
+      if(macro.length) L.push('### 金利', ...macro, '');
+      if(news.length) L.push('### この銘柄のニュースの見出し(アプリで取得・新しい順)', ...news, '');
+      continue;
+    }
+    L.push('### ' + x.h);
+    L.push(...x.lines.map(l => x.sig ? '- ' + l : l));
+    L.push('');
+  }
+  const text = L.join('\n').replace(/\n+$/, '\n');
+  return {text, kind, news: news.length, macro: macro.length > 0, rows: tail.length - 1};
+}
+
+/* 書き込み口を1つにしておきます(セルフテストで差し替えるため) */
+async function aiClip(t){ await navigator.clipboard.writeText(t); }
+
+function aiDownload(text){
+  const blob = new Blob([text], {type: 'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${(state.raw.code || 'chart').replace(/[^0-9A-Za-z.\-]/g, '')}-ai-request.txt`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
 /* ============================================================
    17. Watchlist, alerts, and the relay setting
    Three things that share one piece of machinery: fetching a lot
@@ -21764,6 +22013,138 @@ async function runSelfTestsInner(){
     eq(!!d && !d.open, true, '注意書きが畳まれていない');
     eq(/Lorentzian/.test(d ? d.textContent : ''), true, '中身が無い');
     return true;
+  });
+
+  tgroup('AIに分析を頼む(v69)');
+  /* 銘柄を差し替えて依頼文を作り、必ず元に戻します */
+  const aiAs = (code, name, fn) => {
+    const keep = {code: state.raw.code, name: state.raw.name};
+    try { state.raw.code = code; state.raw.name = name; return fn(); }
+    finally { state.raw.code = keep.code; state.raw.name = keep.name; }
+  };
+  test('AI: カードは「判定」の束の、シグナル判定のすぐ下にある', () => {
+    const c = $('#aiCard');
+    eq(!!c, true, 'カードがない');
+    eq(c.parentElement && c.parentElement.id, 'sec_read', '束');
+    eq(c.previousElementSibling && c.previousElementSibling.id, 'sigCard', '並び');
+    const a = $('#aiOpen');
+    eq(a.getAttribute('href'), 'https://claude.ai/new', 'Claudeを開くリンク');
+    eq(a.target, '_blank', '新しいタブ');
+    eq(/noopener/.test(a.rel) && /noreferrer/.test(a.rel), true, 'rel');
+    return true;
+  });
+  test('AI: 依頼文に、調べること・見通し・図・書き方と、PDFと同じ数値が入る', () => {
+    const p = aiAs('7203', 'トヨタ自動車', () => aiPrompt({span: 'std'}));
+    const t = p.text, r = buildReport({withChart: false});
+    eq(p.kind, 'jp', '日本株と分からない');
+    for(const w of ['## 1. 情報を集める(Web検索で)', '## 2. 現状分析', '## 3. 今後の見通し', '## 4. 図', '## 書き方', '## データ'])
+      eq(t.includes(w), true, '見出しがない: ' + w);
+    eq(t.includes('期間: 1週間・1か月・3か月'), true, '期間');
+    eq(/強気・基本・弱気の3つのシナリオ/.test(t), true, 'シナリオ');
+    eq(/日経平均・TOPIX/.test(t) && /日銀/.test(t) && /ドル円/.test(t) && /決算/.test(t), true, '日本株で調べること');
+    eq(t.includes(`${r.items}項目を機械的に集計`), true, 'シグナルの数');
+    /* PDF の節がそのまま入る(図の色の説明と PDF の読み方は除く) */
+    for(const x of r.sections.filter(x => !['about', 'chart', 'tail'].includes(x.k)))
+      eq(t.includes('### ' + x.h), true, '節がない: ' + x.h);
+    eq(t.includes('### 図の見方') || t.includes('このPDFについて'), false, '文字だけには要らない節');
+    const sig = r.sections.find(x => x.k === 'signals');
+    eq(t.includes('- ' + sig.lines[0]), true, 'シグナルの行');
+    eq(t.includes('トヨタ自動車(7203)'), true, '銘柄名');
+    return true;
+  });
+  test('AI: 図のための値動きは120本・移動平均つきで、画面の値と同じ', () => {
+    const rows = aiTail(120), d = state.ind, b = state.raw.bars, n = b.length;
+    eq(rows.length, Math.min(120, n) + 1, '本数');
+    eq(rows[0], '日付,始値,高値,安値,終値,出来高,' + P.ma.map(p => 'MA' + p).join(','), '見出し');
+    const cols = rows[0].split(',').length;
+    eq(rows.every(x => x.split(',').length === cols), true, '列の数がそろわない');
+    const lastRow = rows[rows.length - 1].split(',');
+    eq(lastRow[4], csvNum(d.c[n - 1]), '最新の終値');
+    eq(lastRow[6], csvNum(d.ma[0][n - 1]), '最新の短期移動平均');
+    const p = aiPrompt({});
+    eq(p.rows, Math.min(120, n), '依頼文の本数');
+    eq(p.text.includes('```csv\n' + rows[0]), true, 'CSVの囲み');
+    eq(p.text.length < 30000, true, '長すぎる: ' + p.text.length);
+    return true;
+  });
+  test('AI: 市場ごとに調べることが変わる(米国株・為替・サンプル)', () => {
+    const us = aiAs('AAPL', 'Apple Inc.', () => aiPrompt({}));
+    eq(us.kind, 'us', '米国株');
+    eq(/S&P500/.test(us.text) && /FRB/.test(us.text) && /EPS/.test(us.text), true, '米国株で調べること');
+    const fx = aiAs('USDJPY=X', 'USD/JPY', () => aiPrompt({}));
+    eq(fx.kind, 'fx', '為替');
+    eq(/金利差/.test(fx.text) && /中央銀行/.test(fx.text), true, '為替で調べること');
+    eq(/ファンダメンタル/.test(fx.text), false, '為替に業績の分析を頼んでいる');
+    const demo = aiAs('DEMO', 'サンプル銘柄', () => aiPrompt({span: 'long'}));
+    eq(demo.kind, 'demo', 'サンプル');
+    eq(/Web検索はせず/.test(demo.text) && !/情報を集める/.test(demo.text), true, 'サンプルで検索を頼んでいる');
+    eq(demo.text.includes('期間: 1か月・3か月・1年'), true, '期間の選択');
+    eq(aiPrompt({span: 'short'}).text.includes('期間: 1週間・1か月\n'), true, '短い期間');
+    eq(aiAs('^N225', '日経平均', () => aiMarket()), 'index', '指数');
+    eq(aiAs('BTC-USD', 'Bitcoin', () => aiMarket()), 'crypto', '暗号資産');
+    eq(aiAs('ES=F', 'S&P先物', () => aiMarket()), 'future', '先物');
+    eq(aiAs('285A', '新しいコード', () => aiMarket()), 'jp', '英字入りの東証コード');
+    return true;
+  });
+  test('AI: 取得済みのニュースを渡す(別の銘柄の見出しは混ぜない・タグにならない)', () => {
+    const t = Tabs.list[Tabs.active], keep = t.news;
+    try{
+      const items = [{title: XSS, source: 'テスト新聞', date: new Date(2026, 11, 10)}, {title: '決算を発表', source: '', date: null}];
+      items.code = Ext.codeKey();
+      t.news = items;
+      const p = aiPrompt({});
+      eq(p.news, 2, '見出しの数');
+      eq(p.text.includes('### この銘柄のニュースの見出し'), true, '節がない');
+      eq(p.text.includes('- 2026/12/10 ' + cleanText(XSS, 200) + '(テスト新聞)'), true, '見出しの行');
+      items.code = 'OTHER';
+      eq(aiPrompt({}).news, 0, '別の銘柄の見出しが入った');
+      t.news = Object.assign([], {error: '取得できません'});
+      eq(aiPrompt({}).news, 0, '失敗した取得が入った');
+      return true;
+    } finally { t.news = keep; }
+  });
+  test('AI: 取得済みの日米金利を渡す', () => {
+    const keep = state.ind.rates, n = state.raw.bars.length;
+    try{
+      const arr = v => new Array(n).fill(v);
+      state.ind.rates = {us: arr(4.25), jp: arr(1.5), sp: arr(2.75), hasSpread: true};
+      const p = aiPrompt({});
+      eq(p.macro, true, '金利が入らない');
+      eq(p.text.includes('米国10年債利回り: 4.250%') && p.text.includes('日米の金利差(米−日): 2.750ポイント'), true, '金利の行');
+      state.ind.rates = null;
+      eq(aiPrompt({}).text.includes('### 金利'), false, '無いのに節がある');
+      return true;
+    } finally { state.ind.rates = keep; }
+  });
+  let aiClick = '(未完了)';
+  {
+    const keepClip = aiClip, keepNews = Tabs.list[Tabs.active].news;
+    try{
+      let got = '';
+      aiClip = async t => { got = t; };
+      Tabs.list[Tabs.active].news = null;
+      $('#aiSpan').value = 'long';
+      $('#aiCopy').click();
+      await new Promise(r => setTimeout(r, 30));
+      const msg = $('#aiMsg').textContent;
+      if(!got.includes('# 依頼:')) aiClick = 'コピーされない';
+      else if(!got.includes('期間: 1か月・3か月・1年')) aiClick = '期間の選択が効かない';
+      else if(!/文字をコピーしました/.test(msg)) aiClick = 'お知らせ: ' + msg;
+      else if(!/サンプルデータ|ニュースの見出しはまだ/.test(msg)) aiClick = '足りない材料の一言がない: ' + msg;
+      else{
+        aiClip = async () => { throw new Error('denied'); };
+        $('#aiCopy').click();
+        await new Promise(r => setTimeout(r, 30));
+        aiClick = /\.txt で保存/.test($('#aiMsg').textContent) ? true : '拒否されたときの案内: ' + $('#aiMsg').textContent;
+      }
+    }catch(e){ aiClick = (e && e.message) || String(e); }
+    finally{ aiClip = keepClip; Tabs.list[Tabs.active].news = keepNews; $('#aiSpan').value = 'std'; $('#aiMsg').textContent = ''; }
+  }
+  test('AI: ボタンで依頼文をコピーし、断られたら .txt を案内する', () => aiClick);
+  test('AI: 銘柄を替えたタブに、前の銘柄の見出しを残さない', () => {
+    /* 読み込みの後始末の1行(run の中)が残っていること */
+    const src = String(run);
+    return eq(/op\.tab\.news\.code !== Ext\.codeKey\(\)\) op\.tab\.news = null/.test(src), true, '後始末がない');
   });
 
   tgroup('保存と復元');
@@ -26078,6 +26459,9 @@ async function run(switched){
       : '';
     notice(swapped || data.note || '', false);
     renderNews(null);
+    /* 画面の見出しだけ消して、タブには前の銘柄の見出しが残っていました
+       (タブを切り替えて戻ると、別の銘柄のニュースが出ました) */
+    if(op.tab && op.tab.news && op.tab.news.code !== Ext.codeKey()) op.tab.news = null;
     if(Compare.active.length) await Compare.refresh();
     if($('#liveSel').value === 'stream'){
       const sym = normalizeSymbol(raw);
@@ -26222,6 +26606,7 @@ $('#newsBtn').addEventListener('click', async () => {
   try{
     const items = await fetchNews(state.raw.name, state.raw.code);
     if(!opValid(op)) return;
+    items.code = op.code;          /* どの銘柄の見出しか(AIへの依頼文に、別の銘柄の見出しを混ぜないため) */
     op.tab.news = items;
     renderNews(items);
   }catch(e){
@@ -26872,6 +27257,34 @@ $('#rptCopy').addEventListener('click', async () => {
 $('#rptTxt').addEventListener('click', () => {
   try{ rptMsg(`${downloadReportText()}文字のテキストを保存しました。`); }
   catch(e){ rptMsg('保存できませんでした: ' + esc(e.message, 90), true); }
+});
+
+/* ---- AIに分析を頼む(v69) ---- */
+const aiMsg = (m, err) => {
+  const el = $('#aiMsg');
+  if(el){ el.textContent = m || ''; el.style.color = err ? 'var(--critical)' : 'var(--ink-2)'; }
+};
+/* 足りない材料を一言。AI が自分で調べはしますが、アプリで取れる数字は渡したほうが確かです */
+function aiHint(p){
+  if(p.kind === 'demo') return 'サンプルデータなので、AIにはWeb検索をせずテクニカルだけで答えるよう頼んでいます。';
+  return p.news ? '' : 'ニュースの見出しはまだ取っていません(「比べる」の関連ニュースで取ると一緒に渡せます)。';
+}
+$('#aiCopy').addEventListener('click', async () => {
+  let p;
+  try { p = aiPrompt({span: $('#aiSpan').value}); }
+  catch(e){ aiMsg('作れませんでした: ' + cleanText(e.message, 90), true); return; }
+  try{
+    await aiClip(p.text);
+    aiMsg(`${p.text.length.toLocaleString('ja-JP')}文字をコピーしました。「Claudeを開く」で新しいチャットを開き、`
+      + `入力欄に貼り付けて送ってください(ウェブ検索はオンに)。${aiHint(p)}`);
+  }catch(e){ aiMsg('コピーできませんでした(ブラウザに拒否されました)。「.txt で保存」をお使いください。', true); }
+});
+$('#aiTxt').addEventListener('click', () => {
+  try{
+    const p = aiPrompt({span: $('#aiSpan').value});
+    aiDownload(p.text);
+    aiMsg(`${p.text.length.toLocaleString('ja-JP')}文字の依頼文を保存しました。中身をAIのチャットに貼り付けてください。`);
+  }catch(e){ aiMsg('保存できませんでした: ' + cleanText(e.message, 90), true); }
 });
 
 $('#diagRun').addEventListener('click', () => { runDiag(false).catch(() => {}); });
