@@ -907,7 +907,7 @@ body.botnav #setMore{order:-1}
             title="銘柄メニュー" aria-label="銘柄メニュー">☰</button>
     <h1>テクニカル分析<span class="sub" id="verTag" title="この版の番号と作成日">Technical Analysis</span></h1>
     <div class="symwrap">
-      <input type="text" id="sym" value="7203" placeholder="トヨタ / 7203 / ドル円 / AAPL"
+      <input type="text" id="sym" value="7203" placeholder="トヨタ / 7203 / ドル円 / エヌビディア"
              aria-label="銘柄名または銘柄コード" autocomplete="off" spellcheck="false" enterkeyhint="search"
              role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="symSug">
       <div id="symSug" class="hide" role="listbox" aria-label="候補"></div>
@@ -1924,7 +1924,7 @@ body.botnav #setMore{order:-1}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v73';
+const APP_VER = 'v74';
 const APP_DATE = '2026-12-12';
 
 /* ============================================================
@@ -17404,7 +17404,7 @@ const JP_STOCKS = [["1332","ニッスイ","日本水産","にっすい"],["1333"
    US Treasury yields, indices and ETFs. Verified against Yahoo's own
    pages — symbols that could not be confirmed were left out rather
    than shipped to 404. */
-const ASSETS = [["USDJPY=X","ドル円","fx","ドル/円","USDJPY","米ドル円","ドルエン"],["EURJPY=X","ユーロ円","fx","ユーロ/円","EURJPY","欧州ユーロ円"],["EURUSD=X","ユーロドル","fx","ユーロ/ドル","EURUSD","ユーロ米ドル"],["GBPJPY=X","ポンド円","fx","ポンド/円","GBPJPY","英ポンド円"],["GBPUSD=X","ポンドドル","fx","ポンド/ドル","GBPUSD","英ポンドドル","ケーブル"],["AUDJPY=X","豪ドル円","fx","オージー円","AUDJPY","オーストラリアドル円"],["NZDJPY=X","NZドル円","fx","ニュージーランドドル円","NZDJPY","キウイ円"],["CADJPY=X","カナダドル円","fx","カナダ円","CADJPY","加ドル円"],["CHFJPY=X","スイスフラン円","fx","フラン円","CHFJPY","スイス円"],["CNYJPY=X","人民元円","fx","元円","CNYJPY","中国元円","人民元"],["KRWJPY=X","韓国ウォン円","fx","ウォン円","KRWJPY","ウォン"],["TRYJPY=X","トルコリラ円","fx","リラ円","TRYJPY","トルコリラ"],["MXNJPY=X","メキシコペソ円","fx","ペソ円","MXNJPY","メキシコペソ"],["ZARJPY=X","南アフリカランド円","fx","ランド円","南アランド円","ZARJPY","南アフリカランド"],["DX-Y.NYB","ドルインデックス","fx","ドル指数","DXY","ドルインデクス","米ドル指数"],["BTC-USD","ビットコイン／ドル","crypto","BTC","BTCUSD","ビット","ビットコイン","ビットコインドル"],["BTC-JPY","ビットコイン／円","crypto","BTC","BTCJPY","ビット","ビットコイン","ビットコイン円"],["ETH-USD","イーサリアム／ドル","crypto","ETH","ETHUSD","イーサ","イーサリアム","イーサリアムドル"],["ETH-JPY","イーサリアム／円","crypto","ETH","ETHJPY","イーサ","イーサリアム","イーサリアム円"],["XRP-USD","リップル／ドル","crypto","XRP","XRPUSD","エックスアールピー","リップル","リップルドル"],["XRP-JPY","リップル／円","crypto","XRP","XRPJPY","エックスアールピー","リップル","リップル円"],["SOL-USD","ソラナ／ドル","crypto","SOL","SOLUSD","ソラナ","ソラナドル","ソラーナ"],["SOL-JPY","ソラナ／円","crypto","SOL","SOLJPY","ソラナ","ソラナ円","ソラーナ"],["DOGE-USD","ドージコイン／ドル","crypto","DOGE","DOGEUSD","ドージ","ドージコイン","ドージコインドル"],["DOGE-JPY","ドージコイン／円","crypto","DOGE","DOGEJPY","ドージ","ドージコイン","ドージコイン円"],["ADA-USD","カルダノ／ドル","crypto","ADA","ADAUSD","エイダ","エイダコイン","カルダノ"],["ADA-JPY","カルダノ／円","crypto","ADA","ADAJPY","エイダ","エイダコイン","カルダノ"],["BNB-USD","バイナンスコイン／ドル","crypto","BNB","BNBUSD","バイナンス","バイナンスコイン","バイナンスコインドル"],["BNB-JPY","バイナンスコイン／円","crypto","BNB","BNBJPY","バイナンス","バイナンスコイン","バイナンスコイン円"],["CL=F","WTI原油","commodity","原油","WTI","石油","クルード"],["BZ=F","ブレント原油","commodity","ブレント","北海ブレント","Brent"],["GC=F","金（ゴールド）","commodity","金","ゴールド","gold","金先物","キン"],["SI=F","銀（シルバー）","commodity","銀","シルバー","silver","銀先物"],["PL=F","プラチナ","commodity","白金","platinum","プラチナ先物"],["HG=F","銅","commodity","カッパー","copper","銅先物"],["NG=F","天然ガス","commodity","ガス","ナチュラルガス","天然ガス先物"],["ZC=F","とうもろこし","commodity","コーン","トウモロコシ","corn"],["ZW=F","小麦","commodity","こむぎ","ウィート","wheat"],["ZS=F","大豆","commodity","だいず","ソイビーン","soybean"],["^IRX","米13週国債利回り","bond","米13週","13週財務省証券","短期金利","IRX","米短期債"],["^FVX","米5年債利回り","bond","米5年債","5年債利回り","FVX","米国5年債"],["^TNX","米10年債利回り","bond","米10年債","10年債利回り","TNX","米国10年債","長期金利"],["^TYX","米30年債利回り","bond","米30年債","30年債利回り","TYX","米国30年債","超長期金利"],["^N225","日経平均株価","index","日経平均","日経225","日経","N225","にっけい"],["^GSPC","S&P500","index","SP500","エスアンドピー500","米国株指数"],["^IXIC","ナスダック総合指数","index","ナスダック","ナスダック総合","NASDAQ","ナスダック指数"],["^NDX","ナスダック100","index","NDX","NASDAQ100","ナス100"],["^DJI","NYダウ（ダウ平均）","index","ダウ","NYダウ","ダウ平均","ダウ工業株30種","DJIA"],["^RUT","ラッセル2000","index","ラッセル","RUT","米小型株"],["^VIX","VIX指数（恐怖指数）","index","VIX","恐怖指数","ビックス","ボラティリティ指数"],["^FTSE","FTSE100（英国）","index","FTSE100","イギリス株","英国株価指数","フッツィー"],["^GDAXI","DAX（ドイツ）","index","DAX","ダックス","ドイツ株","ドイツ株価指数"],["^FCHI","CAC40（フランス）","index","CAC40","カック40","フランス株","フランス株価指数"],["^HSI","ハンセン指数（香港）","index","ハンセン","ハンセン指数","香港株","HSI"],["000001.SS","上海総合指数","index","上海総合","上海株","中国株","上海指数"],["^KS11","韓国総合株価指数（KOSPI）","index","KOSPI","コスピ","韓国株","韓国総合株価指数"],["^BSESN","SENSEX（インド）","index","SENSEX","センセックス","インド株","ムンバイ"],["^BVSP","ボベスパ指数（ブラジル）","index","ボベスパ","ブラジル株","BOVESPA","ブラジル指数"],["1321.T","NEXT FUNDS 日経225連動型ETF","etf","日経225ETF","1321","日経ETF","ノムラ日経225"],["1306.T","NEXT FUNDS TOPIX連動型ETF","etf","TOPIX ETF","1306","トピックスETF","東証株価指数ETF"],["1655.T","iShares S&P500 ETF（東証上場）","etf","1655","S&P500 ETF","米国株ETF","iシェアーズS&P500"],["1545.T","NEXT FUNDS NASDAQ-100 ETF（為替ヘッジなし）","etf","1545","ナスダック100ETF","NASDAQ100 ETF","ナスダックETF"],["1540.T","純金上場信託（現物国内保管型）","etf","1540","金ETF","純金上場信託","ゴールドETF"],["1489.T","NEXT FUNDS 日経平均高配当株50指数ETF","etf","1489","高配当ETF","日経高配当50","高配当株ETF"],["1478.T","iShares MSCI ジャパン高配当ETF","etf","1478","高配当ETF","MSCI高配当","日本高配当ETF"],["1591.T","NEXT FUNDS JPX日経400連動型ETF","etf","1591","JPX400 ETF","JPX日経400","日経400ETF"],["2516.T","東証グロース250 ETF","etf","2516","グロース250","マザーズETF","グロースETF"],["SPY","SPDR S&P500 ETF","etf","SPY","スパイダー","S&P500 ETF","スパイ"],["VOO","バンガード S&P500 ETF","etf","VOO","バンガードS&P500","ブイオーオー"],["QQQ","インベスコ QQQ（ナスダック100）","etf","QQQ","キューキューキュー","ナスダック100ETF"],["VTI","バンガード 全米株式 ETF","etf","VTI","全米株式","バンガード全米","ブイティーアイ"],["VT","バンガード 全世界株式 ETF","etf","VT","全世界株式","オルカンETF","バンガード全世界"],["IVV","iShares コア S&P500 ETF","etf","IVV","iシェアーズS&P500","コアS&P500"],["GLD","SPDR ゴールド・シェア","etf","GLD","金ETF","ゴールドETF","スパイダーゴールド"],["TLT","iShares 米国債20年超 ETF","etf","TLT","米国債ETF","長期国債ETF","20年超米国債"],["ARKK","ARK イノベーション ETF","etf","ARKK","アーク","アークイノベーション","ARK"],["ES=F","S&P500 Eミニ先物","future","SP500先物","S&P先物","ES","イーエス","エスピー先物","米株先物"],["NQ=F","ナスダック100 Eミニ先物","future","ナスダック先物","NQ","ナス先","NASDAQ先物"],["YM=F","ダウ Eミニ先物","future","ダウ先物","YM","NYダウ先物"],["RTY=F","ラッセル2000 Eミニ先物","future","ラッセル先物","RTY","米小型株先物"],["NIY=F","日経225先物(円建て・CME)","future","日経先物","日経平均先物","NIY","日経225先物","日経先","N225先物"],["NKD=F","日経225先物(ドル建て・CME)","future","日経ドル建て先物","NKD","ドル建て日経先物"],["ZN=F","米10年国債先物","future","10年債先物","ZN","米国債先物","Tノート先物"],["ZB=F","米30年国債先物","future","30年債先物","ZB","超長期国債先物","Tボンド先物"],["ZF=F","米5年国債先物","future","5年債先物","ZF"],["ZT=F","米2年国債先物","future","2年債先物","ZT"],["PA=F","パラジウム","commodity","パラジューム","palladium","PA"],["HO=F","ヒーティングオイル(灯油)","commodity","暖房油","ヒーティングオイル","HO"],["RB=F","ガソリン(RBOB)","commodity","ガソリン先物","RBOB","RB"],["KC=F","コーヒー","commodity","珈琲","coffee","KC","アラビカ"],["SB=F","砂糖","commodity","さとう","sugar","SB","粗糖"],["CC=F","ココア","commodity","cocoa","CC","カカオ"],["CT=F","綿(コットン)","commodity","めん","cotton","CT","綿花"]];
+const ASSETS = [["USDJPY=X","ドル円","fx","ドル/円","USDJPY","米ドル円","ドルエン"],["EURJPY=X","ユーロ円","fx","ユーロ/円","EURJPY","欧州ユーロ円"],["EURUSD=X","ユーロドル","fx","ユーロ/ドル","EURUSD","ユーロ米ドル"],["GBPJPY=X","ポンド円","fx","ポンド/円","GBPJPY","英ポンド円"],["GBPUSD=X","ポンドドル","fx","ポンド/ドル","GBPUSD","英ポンドドル","ケーブル"],["AUDJPY=X","豪ドル円","fx","オージー円","AUDJPY","オーストラリアドル円"],["NZDJPY=X","NZドル円","fx","ニュージーランドドル円","NZDJPY","キウイ円"],["CADJPY=X","カナダドル円","fx","カナダ円","CADJPY","加ドル円"],["CHFJPY=X","スイスフラン円","fx","フラン円","CHFJPY","スイス円"],["CNYJPY=X","人民元円","fx","元円","CNYJPY","中国元円","人民元"],["KRWJPY=X","韓国ウォン円","fx","ウォン円","KRWJPY","ウォン"],["TRYJPY=X","トルコリラ円","fx","リラ円","TRYJPY","トルコリラ"],["MXNJPY=X","メキシコペソ円","fx","ペソ円","MXNJPY","メキシコペソ"],["ZARJPY=X","南アフリカランド円","fx","ランド円","南アランド円","ZARJPY","南アフリカランド"],["DX-Y.NYB","ドルインデックス","fx","ドル指数","DXY","ドルインデクス","米ドル指数"],["BTC-USD","ビットコイン／ドル","crypto","BTC","BTCUSD","ビット","ビットコイン","ビットコインドル"],["BTC-JPY","ビットコイン／円","crypto","BTC","BTCJPY","ビット","ビットコイン","ビットコイン円"],["ETH-USD","イーサリアム／ドル","crypto","ETH","ETHUSD","イーサ","イーサリアム","イーサリアムドル"],["ETH-JPY","イーサリアム／円","crypto","ETH","ETHJPY","イーサ","イーサリアム","イーサリアム円"],["XRP-USD","リップル／ドル","crypto","XRP","XRPUSD","エックスアールピー","リップル","リップルドル"],["XRP-JPY","リップル／円","crypto","XRP","XRPJPY","エックスアールピー","リップル","リップル円"],["SOL-USD","ソラナ／ドル","crypto","SOL","SOLUSD","ソラナ","ソラナドル","ソラーナ"],["SOL-JPY","ソラナ／円","crypto","SOL","SOLJPY","ソラナ","ソラナ円","ソラーナ"],["DOGE-USD","ドージコイン／ドル","crypto","DOGE","DOGEUSD","ドージ","ドージコイン","ドージコインドル"],["DOGE-JPY","ドージコイン／円","crypto","DOGE","DOGEJPY","ドージ","ドージコイン","ドージコイン円"],["ADA-USD","カルダノ／ドル","crypto","ADA","ADAUSD","エイダ","エイダコイン","カルダノ"],["ADA-JPY","カルダノ／円","crypto","ADA","ADAJPY","エイダ","エイダコイン","カルダノ"],["BNB-USD","バイナンスコイン／ドル","crypto","BNB","BNBUSD","バイナンス","バイナンスコイン","バイナンスコインドル"],["BNB-JPY","バイナンスコイン／円","crypto","BNB","BNBJPY","バイナンス","バイナンスコイン","バイナンスコイン円"],["CL=F","WTI原油","commodity","原油","WTI","石油","クルード"],["BZ=F","ブレント原油","commodity","ブレント","北海ブレント","Brent"],["GC=F","金（ゴールド）","commodity","金","ゴールド","gold","金先物","キン"],["SI=F","銀（シルバー）","commodity","銀","シルバー","silver","銀先物"],["PL=F","プラチナ","commodity","白金","platinum","プラチナ先物"],["HG=F","銅","commodity","カッパー","copper","銅先物"],["NG=F","天然ガス","commodity","ガス","ナチュラルガス","天然ガス先物"],["ZC=F","とうもろこし","commodity","コーン","トウモロコシ","corn"],["ZW=F","小麦","commodity","こむぎ","ウィート","wheat"],["ZS=F","大豆","commodity","だいず","ソイビーン","soybean"],["^IRX","米13週国債利回り","bond","米13週","13週財務省証券","短期金利","IRX","米短期債"],["^FVX","米5年債利回り","bond","米5年債","5年債利回り","FVX","米国5年債"],["^TNX","米10年債利回り","bond","米10年債","10年債利回り","TNX","米国10年債","長期金利"],["^TYX","米30年債利回り","bond","米30年債","30年債利回り","TYX","米国30年債","超長期金利"],["^N225","日経平均株価","index","日経平均","日経225","日経","N225","にっけい"],["^GSPC","S&P500","index","SP500","エスアンドピー500","米国株指数"],["^IXIC","ナスダック総合指数","index","ナスダック","ナスダック総合","NASDAQ","ナスダック指数"],["^NDX","ナスダック100","index","NDX","NASDAQ100","ナス100"],["^DJI","NYダウ（ダウ平均）","index","ダウ","NYダウ","ダウ平均","ダウ工業株30種","DJIA"],["^RUT","ラッセル2000","index","ラッセル","RUT","米小型株"],["^VIX","VIX指数（恐怖指数）","index","VIX","恐怖指数","ビックス","ボラティリティ指数"],["^FTSE","FTSE100（英国）","index","FTSE100","イギリス株","英国株価指数","フッツィー"],["^GDAXI","DAX（ドイツ）","index","DAX","ダックス","ドイツ株","ドイツ株価指数"],["^FCHI","CAC40（フランス）","index","CAC40","カック40","フランス株","フランス株価指数"],["^HSI","ハンセン指数（香港）","index","ハンセン","ハンセン指数","香港株","HSI"],["000001.SS","上海総合指数","index","上海総合","上海株","中国株","上海指数"],["^KS11","韓国総合株価指数（KOSPI）","index","KOSPI","コスピ","韓国株","韓国総合株価指数"],["^BSESN","SENSEX（インド）","index","SENSEX","センセックス","インド株","ムンバイ"],["^BVSP","ボベスパ指数（ブラジル）","index","ボベスパ","ブラジル株","BOVESPA","ブラジル指数"],["1321.T","NEXT FUNDS 日経225連動型ETF","etf","日経225ETF","1321","日経ETF","ノムラ日経225"],["1306.T","NEXT FUNDS TOPIX連動型ETF","etf","TOPIX ETF","1306","トピックスETF","東証株価指数ETF"],["1655.T","iShares S&P500 ETF（東証上場）","etf","1655","S&P500 ETF","米国株ETF","iシェアーズS&P500"],["1545.T","NEXT FUNDS NASDAQ-100 ETF（為替ヘッジなし）","etf","1545","ナスダック100ETF","NASDAQ100 ETF","ナスダックETF"],["1540.T","純金上場信託（現物国内保管型）","etf","1540","金ETF","純金上場信託","ゴールドETF"],["1489.T","NEXT FUNDS 日経平均高配当株50指数ETF","etf","1489","高配当ETF","日経高配当50","高配当株ETF"],["1478.T","iShares MSCI ジャパン高配当ETF","etf","1478","高配当ETF","MSCI高配当","日本高配当ETF"],["1591.T","NEXT FUNDS JPX日経400連動型ETF","etf","1591","JPX400 ETF","JPX日経400","日経400ETF"],["2516.T","東証グロース250 ETF","etf","2516","グロース250","マザーズETF","グロースETF"],["SPY","SPDR S&P500 ETF","etf","SPY","スパイダー","S&P500 ETF","スパイ"],["VOO","バンガード S&P500 ETF","etf","VOO","バンガードS&P500","ブイオーオー"],["QQQ","インベスコ QQQ（ナスダック100）","etf","QQQ","キューキューキュー","ナスダック100ETF"],["VTI","バンガード 全米株式 ETF","etf","VTI","全米株式","バンガード全米","ブイティーアイ"],["VT","バンガード 全世界株式 ETF","etf","VT","全世界株式","オルカンETF","バンガード全世界"],["IVV","iShares コア S&P500 ETF","etf","IVV","iシェアーズS&P500","コアS&P500"],["GLD","SPDR ゴールド・シェア","etf","GLD","金ETF","ゴールドETF","スパイダーゴールド"],["TLT","iShares 米国債20年超 ETF","etf","TLT","米国債ETF","長期国債ETF","20年超米国債"],["ARKK","ARK イノベーション ETF","etf","ARKK","アーク","アークイノベーション","ARK"],["ES=F","S&P500 Eミニ先物","future","SP500先物","S&P先物","ES","イーエス","エスピー先物","米株先物"],["NQ=F","ナスダック100 Eミニ先物","future","ナスダック先物","NQ","ナス先","NASDAQ先物"],["YM=F","ダウ Eミニ先物","future","ダウ先物","YM","NYダウ先物"],["RTY=F","ラッセル2000 Eミニ先物","future","ラッセル先物","RTY","米小型株先物"],["NIY=F","日経225先物(円建て・CME)","future","日経先物","日経平均先物","NIY","日経225先物","日経先","N225先物"],["NKD=F","日経225先物(ドル建て・CME)","future","日経ドル建て先物","NKD","ドル建て日経先物"],["ZN=F","米10年国債先物","future","10年債先物","ZN","米国債先物","Tノート先物"],["ZB=F","米30年国債先物","future","30年債先物","ZB","超長期国債先物","Tボンド先物"],["ZF=F","米5年国債先物","future","5年債先物","ZF"],["ZT=F","米2年国債先物","future","2年債先物","ZT"],["PA=F","パラジウム","commodity","パラジューム","palladium","PA"],["HO=F","ヒーティングオイル(灯油)","commodity","暖房油","ヒーティングオイル","HO"],["RB=F","ガソリン(RBOB)","commodity","ガソリン先物","RBOB","RB"],["KC=F","コーヒー","commodity","珈琲","coffee","KC","アラビカ"],["SB=F","砂糖","commodity","さとう","sugar","SB","粗糖"],["CC=F","ココア","commodity","cocoa","CC","カカオ"],["CT=F","綿(コットン)","commodity","めん","cotton","CT","綿花"],["NVDA","エヌビディア","us","NVIDIA","エヌヴィディア"],["AAPL","アップル","us","Apple","iPhone"],["MSFT","マイクロソフト","us","Microsoft"],["AMZN","アマゾン・ドット・コム","us","アマゾン","Amazon"],["GOOGL","アルファベット(クラスA)","us","グーグル","Google","Alphabet"],["GOOG","アルファベット(クラスC)","us","Alphabet C"],["META","メタ・プラットフォームズ","us","メタ","Meta","フェイスブック","Facebook","インスタグラム"],["TSLA","テスラ","us","Tesla"],["AVGO","ブロードコム","us","Broadcom"],["TSM","TSMC(台湾セミコンダクター)","us","台湾積体電路製造","台積電"],["ORCL","オラクル","us","Oracle"],["AMD","アドバンスト・マイクロ・デバイセズ","us","AMD"],["INTC","インテル","us","Intel"],["QCOM","クアルコム","us","Qualcomm"],["MU","マイクロン・テクノロジー","us","マイクロン","Micron"],["ARM","アーム・ホールディングス","us","Arm"],["ASML","ASML","us","エーエスエムエル"],["AMAT","アプライド・マテリアルズ","us","Applied Materials"],["LRCX","ラムリサーチ","us","Lam Research"],["KLAC","KLA","us","ケーエルエー"],["TXN","テキサス・インスツルメンツ","us","Texas Instruments"],["MRVL","マーベル・テクノロジー","us","Marvell"],["SMCI","スーパー・マイクロ・コンピューター","us","スーパーマイクロ","Supermicro"],["DELL","デル・テクノロジーズ","us","Dell"],["ANET","アリスタ・ネットワークス","us","Arista"],["VRT","バーティブ・ホールディングス","us","Vertiv"],["PLTR","パランティア・テクノロジーズ","us","パランティア","Palantir"],["CRM","セールスフォース","us","Salesforce"],["ADBE","アドビ","us","Adobe"],["NOW","サービスナウ","us","ServiceNow"],["SNOW","スノーフレイク","us","Snowflake"],["CRWD","クラウドストライク","us","CrowdStrike"],["PANW","パロアルトネットワークス","us","Palo Alto Networks"],["CSCO","シスコシステムズ","us","シスコ","Cisco"],["IBM","IBM","us","アイビーエム"],["NFLX","ネットフリックス","us","Netflix"],["SPOT","スポティファイ","us","Spotify"],["RBLX","ロブロックス","us","Roblox"],["SHOP","ショッピファイ","us","Shopify"],["UBER","ウーバー・テクノロジーズ","us","ウーバー","Uber"],["ABNB","エアビーアンドビー","us","Airbnb"],["PYPL","ペイパル","us","PayPal"],["XYZ","ブロック(旧スクエア)","us","Block","スクエア","Square"],["COIN","コインベース・グローバル","us","コインベース","Coinbase"],["HOOD","ロビンフッド・マーケッツ","us","ロビンフッド","Robinhood"],["MSTR","ストラテジー(旧マイクロストラテジー)","us","マイクロストラテジー","MicroStrategy"],["IONQ","アイオンキュー","us","IonQ"],["RKLB","ロケット・ラボ","us","Rocket Lab"],["BRK-B","バークシャー・ハサウェイ(B株)","us","バークシャー","Berkshire","バフェット"],["JPM","JPモルガン・チェース","us","JPモルガン","JPMorgan"],["BAC","バンク・オブ・アメリカ","us","バンカメ","Bank of America"],["GS","ゴールドマン・サックス","us","Goldman Sachs"],["MS","モルガン・スタンレー","us","Morgan Stanley"],["WFC","ウェルズ・ファーゴ","us","Wells Fargo"],["C","シティグループ","us","Citigroup","シティ"],["BLK","ブラックロック","us","BlackRock"],["V","ビザ","us","Visa"],["MA","マスターカード","us","Mastercard"],["AXP","アメリカン・エキスプレス","us","アメックス","American Express"],["WMT","ウォルマート","us","Walmart"],["COST","コストコ・ホールセール","us","コストコ","Costco"],["HD","ホーム・デポ","us","Home Depot"],["MCD","マクドナルド(米国本社)","us","McDonald's"],["KO","コカ・コーラ(米国本社)","us","Coca-Cola"],["PEP","ペプシコ","us","PepsiCo","ペプシ"],["PG","プロクター・アンド・ギャンブル","us","P&G","Procter & Gamble"],["NKE","ナイキ","us","Nike"],["SBUX","スターバックス","us","Starbucks","スタバ"],["DIS","ウォルト・ディズニー","us","Disney"],["MO","アルトリア・グループ","us","アルトリア","Altria"],["PM","フィリップ・モリス・インターナショナル","us","フィリップモリス","Philip Morris"],["LLY","イーライリリー","us","Eli Lilly","リリー"],["NVO","ノボ・ノルディスク","us","Novo Nordisk"],["UNH","ユナイテッドヘルス・グループ","us","UnitedHealth"],["JNJ","ジョンソン・エンド・ジョンソン","us","J&J","Johnson & Johnson"],["PFE","ファイザー","us","Pfizer"],["MRK","メルク","us","Merck"],["ABBV","アッヴィ","us","AbbVie"],["MRNA","モデルナ","us","Moderna"],["XOM","エクソンモービル","us","Exxon Mobil","エクソン"],["CVX","シェブロン","us","Chevron"],["NEE","ネクステラ・エナジー","us","NextEra"],["O","リアルティ・インカム","us","Realty Income"],["BA","ボーイング","us","Boeing"],["LMT","ロッキード・マーチン","us","Lockheed Martin"],["RTX","RTX(旧レイセオン)","us","レイセオン","Raytheon"],["CAT","キャタピラー","us","Caterpillar"],["DE","ディア・アンド・カンパニー","us","ジョンディア","John Deere","Deere"],["GE","GEエアロスペース","us","ゼネラル・エレクトリック","General Electric"],["GEV","GEベルノバ","us","GE Vernova"],["HON","ハネウェル","us","Honeywell"],["UPS","ユナイテッド・パーセル・サービス","us","UPS"],["F","フォード・モーター","us","フォード","Ford"],["GM","ゼネラル・モーターズ","us","General Motors"],["RIVN","リビアン・オートモーティブ","us","リビアン","Rivian"],["T","AT&T","us","エーティーアンドティー"],["VZ","ベライゾン・コミュニケーションズ","us","ベライゾン","Verizon"],["TMUS","Tモバイル US","us","T-Mobile"],["BABA","アリババ・グループ","us","アリババ","Alibaba"],["PDD","PDDホールディングス","us","Temu","ティームー","拼多多"],["JD","JDドットコム(京東)","us","京東","JD.com"],["BIDU","バイドゥ(百度)","us","百度","Baidu"],["NIO","NIO(上海蔚来汽車)","us","ニオ","蔚来"],["VYM","バンガード 米国高配当株式ETF","etf","VYM"],["HDV","iShares コア 米国高配当株ETF","etf","HDV"],["SPYD","SPDR ポートフォリオS&P500高配当株式ETF","etf","SPYD"],["VIG","バンガード 米国増配株式ETF","etf","VIG"],["SMH","ヴァンエック 半導体ETF","etf","SMH"],["SOXX","iShares 半導体ETF","etf","SOXX"],["SOXL","Direxion 半導体ブル3倍ETF","etf","SOXL"],["TQQQ","プロシェアーズ ウルトラプロQQQ(ナスダック100の3倍)","etf","TQQQ"],["AGG","iShares コア 米国総合債券ETF","etf","AGG"],["BND","バンガード 米国トータル債券ETF","etf","BND"]];
 
 /* ---- matching -------------------------------------------------------
    Japanese input arrives in whatever the IME produced: half-width kana,
@@ -17454,7 +17454,7 @@ function symIndex(){
   return SYM_INDEX;
 }
 
-const KIND_LABEL = {jp:'日本株', fx:'為替', crypto:'暗号資産', commodity:'商品',
+const KIND_LABEL = {jp:'日本株', us:'米国株', fx:'為替', crypto:'暗号資産', commodity:'商品',
                     bond:'債券利回り', index:'指数', etf:'ETF', future:'先物'};
 
 /* Ranked: an exact hit beats a prefix, a prefix beats "contains". Without
@@ -17515,6 +17515,17 @@ async function resolveInput(raw){
   if(direct && looksLikeTicker && (/^\d{3}[0-9A-Za-z]$/.test(s) || /[.^=]/.test(s) || /^[A-Za-z]{1,6}$/.test(s))){
     const known = searchLocal(s, 1);
     if(known.length && known[0].score === 3) return {pick: known[0]};
+    /* 5〜6文字の英字は、コードより会社名(NVIDIA・Intuit など)のことが多いので、先に検索します。
+       同じコードが返ればそれを、別の銘柄が返れば選んでもらいます。
+       検索できないとき・何も返らないときは、これまでどおりコードとして取りにいきます(v74) */
+    if(/^[A-Za-z]{5,6}$/.test(s)){
+      try{
+        const remote = await searchYahoo(s);
+        const same = remote.find(r => r.y === direct.y);
+        if(same) return {pick: same};
+        if(remote.length) return {options: remote};
+      }catch(e){}
+    }
     return {pick: {y: direct.y, code: direct.y, name: direct.label, kind: direct.jp ? 'jp' : 'foreign', jp: direct.jp}};
   }
 
@@ -25139,6 +25150,65 @@ async function runSelfTestsInner(){
     const miss = [...new Set(ASSETS.map(r => r[2]))].filter(k => !KIND_LABEL[k]);
     return miss.length ? '名前が無い種類: ' + miss.join(',') : true;
   });
+  /* v74: 米国株は銘柄表に無く、「エヌビディア」「NVIDIA」では見つからなかった(NVDA と打てば出た) */
+  test('米国株が日本語名・英語名・コードで見つかる', () => {
+    const q = t => (searchLocal(t, 3)[0] || {}).y || '';
+    const want = {'エヌビディア': 'NVDA', 'えぬびでぃあ': 'NVDA', 'ｴﾇﾋﾞﾃﾞｨｱ': 'NVDA', 'NVIDIA': 'NVDA', 'nvidia': 'NVDA', 'NVDA': 'NVDA',
+      'アップル': 'AAPL', 'グーグル': 'GOOGL', 'テスラ': 'TSLA', 'マイクロソフト': 'MSFT', 'フェイスブック': 'META',
+      'バークシャー': 'BRK-B', 'パランティア': 'PLTR', 'イーライリリー': 'LLY', 'VYM': 'VYM'};
+    for(const k in want) if(q(k) !== want[k]) return k + ' → ' + (q(k) || 'なし');
+    const us = ASSETS.filter(r => r[2] === 'us');
+    eq(us.length >= 100, true, '米国株の数 ' + us.length);
+    const bad = us.filter(r => !isUsEquity(r[0]) || !normalizeSymbol(r[0]));
+    eq(bad.map(r => r[0]).join(','), '', '米国株として扱えないコード');
+    return eq(KIND_LABEL.us, '米国株', '種類の名前');
+  });
+  test('米国株: 日本株と同じ名前なら日本株が先。米国の会社も候補には出す', () => {
+    const top = t => (searchLocal(t, 8)[0] || {}).y;
+    const has = (t, y) => searchLocal(t, 8).some(e => e.y === y);
+    eq(top('マクドナルド'), '2702.T', 'マクドナルド');
+    eq(top('コカコーラ'), '2579.T', 'コカ・コーラ');
+    eq(top('ディズニー'), '4661.T', 'ディズニー');
+    eq(top('トヨタ'), '7203.T', 'トヨタ');
+    eq(has('マクドナルド', 'MCD') && has('コカコーラ', 'KO') && has('ディズニー', 'DIS'), true, '米国の会社が候補に出ない');
+    /* 打っている途中の候補に「米国株」と出す */
+    renderSuggest(searchLocal('エヌビ', 8), '');
+    const t = $('#symSug').textContent;
+    hideSuggest();
+    return eq(/エヌビディア\s*米国株 ・ NVDA/.test(t.replace(/\s+/g, ' ')), true, '候補: ' + t.trim().slice(0, 60));
+  });
+  {
+    /* 分析を押したときの決め方。検索(通信)は差し替えて、呼ばれたかと返す値を決めます */
+    var usResolve = '(未完了)';
+    const keepY = searchYahoo;
+    {
+      let calls = 0, reply = () => [];
+      searchYahoo = async q => { calls++; return reply(q); };
+      const pick = r => r.pick ? r.pick.y : r.options ? 'options:' + r.options.map(x => x.y).join(',') : 'none';
+      const mk = y => ({y, code: y, name: y, kind: 'foreign', jp: false, remote: true});
+      try{
+        const out = [];
+        for(const s of ['NVIDIA', 'エヌビディア', 'nvidia', 'NVDA', 'AAPL', 'GOOGL']) out.push(s + '=' + pick(await resolveInput(s)));
+        if(out.join(' ') !== 'NVIDIA=NVDA エヌビディア=NVDA nvidia=NVDA NVDA=NVDA AAPL=AAPL GOOGL=GOOGL') throw new Error('表にある名前: ' + out.join(' '));
+        if(calls !== 0) throw new Error('表にあるのに検索した');
+        reply = () => [mk('INTU'), mk('INTUIX')];
+        let r = pick(await resolveInput('Intuit'));
+        if(r !== 'options:INTU,INTUIX') throw new Error('表に無い会社名: ' + r);
+        reply = () => [mk('INTU'), mk('INTUIT')];
+        r = pick(await resolveInput('Intuit'));
+        if(r !== 'INTUIT') throw new Error('同じコードが返ったとき: ' + r);
+        reply = () => []; r = pick(await resolveInput('ABCDE'));
+        if(r !== 'ABCDE') throw new Error('検索で何も無いとき: ' + r);
+        reply = () => { throw new Error('接続できません'); }; r = pick(await resolveInput('ABCDE'));
+        if(r !== 'ABCDE') throw new Error('検索できないとき: ' + r);
+        calls = 0; r = pick(await resolveInput('ABCD'));
+        if(r !== 'ABCD' || calls !== 0) throw new Error('4文字のコードで検索した');
+        usResolve = true;
+      }catch(e){ usResolve = (e && e.message) || String(e); }
+      finally{ searchYahoo = keepY; }
+    }
+  }
+  test('米国株: 「NVIDIA」を押すとエヌビディアに決まる。表に無い5〜6文字の英字は、先に検索して選んでもらう', () => usResolve);
   test('お気に入りをフォルダで束ねる', () => {
     const kf = Book.favs.slice(), kg = Book.groups.slice(), kFil = favFilter;
     Book.favs = [{code:'8267.T', name:'イオン', at:1}, {code:'7203.T', name:'トヨタ', at:2}];
