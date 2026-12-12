@@ -1190,8 +1190,25 @@ body.botnav #setMore{order:-1}
   <!-- v71: アプリだけで出すチャートパターンの判定。押すとチャートに線を描きます -->
   <div class="card" id="patCard">
     <h2>チャートパターン</h2>
-    <p class="qsrc" style="margin:0 0 10px">最新の足までの山と谷(高値・安値の転換点)の並びから、近い形をアプリが計算しています。
+    <p class="qsrc" style="margin:0 0 10px">山と谷(高値・安値の転換点)の並びから、近い形をアプリが計算しています。
       「近さ」は形の条件をどれだけ満たしているかの目安で、当たる確率ではありません。押すとチャートに線を描きます。</p>
+    <!-- v72: 見る範囲。期間を選ぶか、チャートで出している範囲(過去でもよい)で判定します -->
+    <div class="filters" style="margin:0 0 6px;align-items:flex-end">
+      <label class="opt">見る範囲
+        <select class="mini" id="patSpan">
+          <option value="auto" selected>自動(大きな流れと最近の形)</option>
+          <option value="1mo">直近1か月</option>
+          <option value="2mo">直近2か月</option>
+          <option value="3mo">直近3か月</option>
+          <option value="6mo">直近6か月</option>
+          <option value="1y">直近1年</option>
+          <option value="2y">直近2年</option>
+          <option value="view">チャートに表示中の範囲</option>
+        </select>
+      </label>
+      <button class="chip hide" id="patGrab">表示中の範囲に合わせ直す</button>
+    </div>
+    <p class="qsrc" id="patNote" role="status" style="margin:0 0 10px"></p>
     <div class="patlist" id="patList"><p class="patnone">銘柄を読み込むと、ここに出ます。</p></div>
     <div class="filters" style="margin:10px 0 0">
       <button class="chip" id="patShow" aria-pressed="false">チャートに線を描く</button>
@@ -1904,7 +1921,7 @@ body.botnav #setMore{order:-1}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v71';
+const APP_VER = 'v72';
 const APP_DATE = '2026-12-12';
 
 /* ============================================================
@@ -17867,10 +17884,11 @@ function reportSections(o){
   const pos = reportPosition();
   if(pos.length) S.push({k: 'pos', h: '価格の位置', lines: pos});
   const pats = patterns();
-  S.push({k: 'pattern', h: 'チャートパターン(アプリの判定)', lines: pats.length
+  const spn = patSpanName(), rnote = patSpan === 'auto' ? [] : [patRangeNote()];
+  S.push({k: 'pattern', h: `チャートパターン(アプリの判定${spn ? '・' + spn : ''})`, lines: rnote.concat(pats.length
     ? pats.map((x, k) => `${k + 1}. ${patHead(x)}: ${patDescribe(x)}`)
         .concat(['山と谷(高値・安値の転換点)の並びを、決まったルールで点数にした目安です。「近さ」は当たる確率ではありません。'])
-    : ['はっきり当てはまるパターンは見つかりませんでした(山と谷の並びから計算)。']});
+    : ['はっきり当てはまるパターンは見つかりませんでした(山と谷の並びから計算)。'])});
   const dl = drawReportLines();
   if(dl.length) S.push({k: 'draw', h: '自分で引いた線', lines: dl});
   S.push({k: 'ind', h: '指標の数値(最新の足)', lines: G.ind});
@@ -18354,7 +18372,7 @@ const PAT_LINE_KEYS = ['tri_sym', 'tri_asc', 'tri_desc', 'wedge_up', 'wedge_down
 const PAT_MIN = 50, PAT_MIN_LINE = 55, PAT_TOP = 3;
 const PAT_STATUS = {forming: '形の途中', done: '完成', failed: '崩れた'};
 const PAT_TONE = {bull: '強気', bear: '弱気', flat: '方向は中立'};
-const PAT_LV = {big: '大きな流れ', fine: '最近の形'};
+const PAT_LV = {big: '大きな流れ', fine: '最近の形', wbig: '範囲の大きな形', wfine: '範囲の細かな形'};
 
 /* 0〜1 の傾き。lo 以下で0、hi 以上で1 */
 const patR = (v, lo, hi) => clamp((v - lo) / (hi - lo), 0, 1);
@@ -18424,7 +18442,7 @@ function patTurned(P, e, S, height){
 }
 
 /* 山と谷のあいだは3本以上、左右の長さは4倍以内(1本差の山と谷は、形ではなく揺れです) */
-const patSpan = (g1, g2) => Math.min(g1, g2) >= 3 && Math.min(g1, g2) >= 0.25 * Math.max(g1, g2);
+const patLegs = (g1, g2) => Math.min(g1, g2) >= 3 && Math.min(g1, g2) >= 0.25 * Math.max(g1, g2);
 
 /* ダブルトップ・ダブルボトム: 山(谷)が2つ、ほぼ同じ高さ */
 function patDouble(P, e, S, th){
@@ -18437,7 +18455,7 @@ function patDouble(P, e, S, th){
   /* その前の山(谷)も同じ高さなら、トリプルか2本の線の形のほうです */
   if(e >= 4 && patEq(P[e - 4].p, mid, 0.7 * th) > 0.5) return null;
   const g1 = N.i - A.i, g2 = B.i - N.i;
-  if(!patSpan(g1, g2)) return null;
+  if(!patLegs(g1, g2)) return null;
   const pre = e >= 3 ? P[e - 3] : null;
   const trend = pre ? patR(Math.abs(A.p - pre.p) / height, 0.5, 1.5) : 0.3;
   const score = 100 * (0.45 * eq + 0.15 * patR(height / mid / th, 1, 2)
@@ -18457,7 +18475,7 @@ function patTriple(P, e, S, th){
   const mid = (A.p + B.p + D.p) / 3, height = Math.abs(mid - neck);
   if(!patTurned(P, e, S, height)) return null;
   const g1 = B.i - A.i, g2 = D.i - B.i;
-  if(!patSpan(g1, g2) || Math.min(N1.i - A.i, B.i - N1.i, N2.i - B.i, D.i - N2.i) < 2) return null;
+  if(!patLegs(g1, g2) || Math.min(N1.i - A.i, B.i - N1.i, N2.i - B.i, D.i - N2.i) < 2) return null;
   const pre = e >= 5 ? P[e - 5] : null;
   const trend = pre ? patR(Math.abs(A.p - pre.p) / height, 0.5, 1.5) : 0.3;
   const score = 100 * (0.35 * eq + 0.25 * patEq(N1.p, N2.p, th)
@@ -18482,7 +18500,7 @@ function patHS(P, e, S, th){
   const side = q => top ? q.p > neckAt(q.i) : q.p < neckAt(q.i);
   if(!side(LS) || !side(RS) || !(hh > 0) || !patTurned(P, e, S, hh)) return null;
   const g1 = Hd.i - LS.i, g2 = RS.i - Hd.i;
-  if(!patSpan(g1, g2) || Math.min(N1.i - LS.i, Hd.i - N1.i, N2.i - Hd.i, RS.i - N2.i) < 2) return null;
+  if(!patLegs(g1, g2) || Math.min(N1.i - LS.i, Hd.i - N1.i, N2.i - Hd.i, RS.i - N2.i) < 2) return null;
   const pre = e >= 5 ? P[e - 5] : null;
   const trend = pre ? patR(Math.abs(LS.p - pre.p) / hh, 0.3, 1) : 0.3;
   const score = 100 * (0.25 * patR(margin / th, 0.25, 0.8) + 0.3 * eq
@@ -18699,7 +18717,8 @@ function patDetect(P, S, lv, th){
    山と谷をほとんど共有している形は、同じ山と谷の読み方違いなので、近いほうだけ残します */
 function patRank(all){
   const ok = all.filter(x => x.score >= (PAT_LINE_KEYS.includes(x.key) ? PAT_MIN_LINE : PAT_MIN));
-  ok.sort((a, b) => b.score - a.score || (a.lv === b.lv ? 0 : a.lv === 'big' ? -1 : 1));
+  const coarse = lv => lv === 'big' || lv === 'wbig' ? 0 : 1;
+  ok.sort((a, b) => b.score - a.score || coarse(a.lv) - coarse(b.lv));
   const out = [], keys = new Set(), ends = new Set();
   /* 同じ段で山と谷をほとんど共有している形(ボックスの中のトリプルトップなど)も、読み方違いです */
   const shares = (x, y) => x.lv === y.lv && x.pts.filter(q => y.pts.some(r => r.i === q.i)).length
@@ -18723,29 +18742,159 @@ function patFind(S, levels){
       .map(q => ({i: q.i, k: q.k, p: q.k === 'H' ? S.H[q.i] : S.L[q.i], open: !!q.open}));
     all.push(...patDetect(P, S, L.lv, L.th));
   }
-  return patRank(all);
+  const out = patRank(all);
+  for(const x of out) x.endI = S.n - 1;                  /* 判定した時点(範囲の終わり)の足 */
+  return out;
 }
 
-/* いまの銘柄の判定。足と指標が変わらないあいだは計算し直しません */
+/* 見る範囲(v72)。「自動」は v71 の2段(全期間の大きな流れ+直近120本)。
+   期間を選ぶと、その範囲だけで山と谷を取り直し、範囲に合った細かさで形を探します。
+   「表示中の範囲」は、チャートを拡大・移動して出した範囲(過去でもよい)。
+   範囲が過去で終わるときは、その時点で判定し、その後どうなったか(答え合わせ)も出します */
+const PAT_SPANS = {
+  auto: ['自動(大きな流れと最近の形)', 0], '1mo': ['直近1か月', 1], '2mo': ['直近2か月', 2],
+  '3mo': ['直近3か月', 3], '6mo': ['直近6か月', 6], '1y': ['直近1年', 12], '2y': ['直近2年', 24],
+  view: ['チャートに表示中の範囲', 0]
+};
+const PAT_MIN_BARS = 15;
+/* 表示中の範囲は覚えません(銘柄や表示が変わると意味がないため)。期間だけ次回も使います */
+let patSpan = (v => owns(PAT_SPANS, v) && v !== 'view' ? v : 'auto')(Store.get('patSpan', 'auto'));
+let patRange = null;                                     /* {t0, t1} 表示中の範囲を押さえた時の日時 */
+function patGrabView(){
+  const {ts} = drawTimes(), n = ts.length;
+  if(!n) return false;
+  const i0 = clamp(Math.floor(state.i0), 0, n - 1), i1 = clamp(Math.ceil(state.i1), 0, n - 1);
+  patRange = {t0: ts[i0], t1: ts[i1]};
+  return true;
+}
+/* いまの設定で判定する足の範囲 {mode, from, to, clip} か、判定できない理由 {mode, err} */
+function patWindow(){
+  const n = state.raw.bars.length, {ts} = drawTimes();
+  if(patSpan === 'auto') return {mode: 'auto', from: 0, to: n - 1};
+  let from, to = n - 1, clip = false;
+  if(patSpan === 'view'){
+    if(!patRange) return {mode: 'view', err: 'チャートを拡大・移動して見たい範囲を出してから、「表示中の範囲に合わせ直す」を押してください。'};
+    from = ts.findIndex(t => t >= patRange.t0);
+    to = -1;
+    for(let i = n - 1; i >= 0; i--) if(ts[i] <= patRange.t1){ to = i; break; }
+    if(from < 0 || to < from) return {mode: 'view', err: 'その範囲には、この銘柄の足がありません。「表示中の範囲に合わせ直す」を押してください。'};
+  }else{
+    const d = new Date(ts[n - 1]);
+    d.setMonth(d.getMonth() - PAT_SPANS[patSpan][1]);
+    const t0 = d.getTime();
+    if(!isNum(t0)) return {mode: patSpan, err: '足に日付がないため、期間で区切れません。「自動」か「表示中の範囲」をお使いください。'};
+    from = Math.max(0, ts.findIndex(t => t >= t0));
+    clip = ts[0] > t0 + 3 * 864e5;                       /* 読み込んだ期間のほうが短い */
+  }
+  const cnt = to - from + 1;
+  if(cnt < PAT_MIN_BARS) return {mode: patSpan, from, to,
+    err: `範囲の足が${cnt}本しかありません(${PAT_MIN_BARS}本以上いります)。範囲を広げるか、足種を細かくしてください。`};
+  return {mode: patSpan, from, to, clip};
+}
+/* 範囲の山と谷が want 個以下になる、いちばん細かい区切り。範囲が長くても短くても、
+   形がつかめるくらいの点の数にそろえます(短い範囲で山が1つも出ない、長い範囲で揺れが全部山になる、を防ぐ)。
+   floor より細かくはしません(1本の値幅程度の揺れは山と呼びません) */
+function patThFor(S, from, to, want, floor){
+  const cnt = th => aiZigzag(S.H, S.L, from, to, th).length;
+  let lo = floor, hi = 0.6;
+  if(cnt(lo) <= want) return lo;
+  if(cnt(hi) > want) return hi;
+  for(let k = 0; k < 24; k++){
+    const m = Math.sqrt(lo * hi);
+    if(cnt(m) > want) lo = m; else hi = m;
+  }
+  return hi;
+}
+
+/* いまの銘柄の判定。足と指標と範囲が変わらないあいだは計算し直しません */
 let patCache = null, patSel = 0;
 function patterns(){
   const d = state.ind, b = state.raw && state.raw.bars;
   if(!d || !b) return [];
-  const n = b.length;
-  if(patCache && patCache.d === d && patCache.n === n && patCache.c === d.c[n - 1]) return patCache.list;
-  let list = [];
+  const n = b.length, w = patWindow();
+  const key = [patSpan, w.from, w.to, w.err || ''].join('|');
+  if(patCache && patCache.d === d && patCache.n === n && patCache.c === d.c[n - 1] && patCache.key === key) return patCache.list;
+  let list = [], th = null;
   try{
-    const th = swingTh(d, n);
-    if(th) list = patFind({H: d.h, L: d.l, C: d.c, V: d.v, n}, [
-      {lv: 'big', th: th.big, from: 0},
-      {lv: 'fine', th: th.fine, from: Math.max(0, n - AI_TAIL)}
-    ]);
+    if(w.err) list = [];
+    else if(w.mode === 'auto'){
+      th = swingTh(d, n);
+      if(th) list = patFind({H: d.h, L: d.l, C: d.c, V: d.v, n}, [
+        {lv: 'big', th: th.big, from: 0},
+        {lv: 'fine', th: th.fine, from: Math.max(0, n - AI_TAIL)}
+      ]);
+    }else{
+      const m = w.to + 1;
+      const S = {H: d.h.slice(0, m), L: d.l.slice(0, m), C: d.c.slice(0, m), V: d.v ? d.v.slice(0, m) : null, n: m};
+      let s2 = 0, k = 0;
+      for(let i = w.from; i <= w.to; i++){
+        if(isNum(d.h[i]) && isNum(d.l[i]) && d.c[i] > 0){ s2 += (d.h[i] - d.l[i]) / d.c[i]; k++; }
+      }
+      const floor = Math.max(0.002, (k ? s2 / k : 0.01) * 1.5);
+      const big = patThFor(S, w.from, w.to, 6, floor), fine = patThFor(S, w.from, w.to, 10, floor);
+      th = {big, fine: fine < big ? fine : null};
+      list = patFind(S, [{lv: 'wbig', th: big, from: w.from}]
+        .concat(th.fine ? [{lv: 'wfine', th: fine, from: w.from}] : []));
+      if(w.to < n - 1) for(const x of list) x.after = patAfter(x, {H: d.h, L: d.l, C: d.c, n}, w.to);
+    }
   }catch(e){
     list = [];
     try { console.warn('[pattern]', e); } catch(e2){}
   }
-  patCache = {d, n, c: d.c[n - 1], list};
+  patCache = {d, n, c: d.c[n - 1], key, list, w, th};
   return list;
+}
+/* 判定に使った範囲と区切りの説明(欄・PDF・依頼文で同じ文) */
+function patRangeNote(){
+  patterns();
+  const c = patCache;
+  if(!c || !state.raw) return '';
+  const b = state.raw.bars, n = b.length, w = c.w, day = i => fmtStamp(b[i]);
+  const pc = v => `${(v * 100).toFixed(1)}%`;
+  if(w.err) return w.err;
+  if(w.mode === 'auto'){
+    if(!c.th) return '';
+    return `全期間(${day(0)}〜${day(n - 1)}・${n}本)を${pc(c.th.big)}で、直近${Math.min(n, AI_TAIL)}本を${pc(c.th.fine)}で区切った山と谷から判定しています。`;
+  }
+  return `${day(w.from)}〜${day(w.to)}(${w.to - w.from + 1}本)を、${pc(c.th.big)}`
+    + (c.th.fine ? `と${pc(c.th.fine)}` : '') + 'で区切った山と谷から判定しています。'
+    + (w.clip ? '読み込んだ期間がそれより短いので、読み込んだ全期間で見ています。' : '')
+    + (w.to < n - 1 ? `範囲より後の${n - 1 - w.to}本は「答え合わせ」に使います。` : '');
+}
+/* 見出しに付ける範囲の名前 */
+function patSpanName(){
+  const c = (patterns(), patCache);
+  if(patSpan === 'auto' || !c) return '';
+  if(patSpan === 'view' && !c.w.err) return `${fmtStamp(state.raw.bars[c.w.from])}〜${fmtStamp(state.raw.bars[c.w.to])}`;
+  return PAT_SPANS[patSpan][0];
+}
+
+/* 答え合わせ: 範囲の終わりより後の値動きで、形どおりに進んだか。
+   最初に起きたほうで止めます(目標に届いた / 崩れる値段を超えた)。抜けた日も控えます */
+function patAfter(x, F, to){
+  if(x.status === 'failed' || to >= F.n - 1) return null;
+  const seg = r => { const g = (x.lines || []).find(l => l.role === r); return g ? patLine(g.a, g.b) : null; };
+  const U = seg('upper'), D = seg('lower'), N = seg('neck');
+  const lineFam = PAT_LINE_KEYS.includes(x.key) || x.key.startsWith('flag');
+  const dir = x.tone === 'bull' ? 1 : x.tone === 'bear' ? -1 : 0;
+  const a = {bars: F.n - 1 - to, brk: -1, hit: -1, fail: -1, dir};
+  for(let j = to + 1; j < F.n; j++){
+    const c = F.C[j];
+    if(!isNum(c)) continue;
+    if(!dir){                                            /* 方向が中立の形は、どちらへ抜けたかだけ */
+      if(U && c > U(j)) a.dir = 1;
+      else if(D && c < D(j)) a.dir = -1;
+      else continue;
+      a.brk = j;
+      break;
+    }
+    const nk = N ? N(j) : dir > 0 ? (U ? U(j) : NaN) : (D ? D(j) : NaN);
+    if(a.brk < 0 && x.status !== 'done' && isNum(nk) && (dir > 0 ? c > nk : c < nk)) a.brk = j;
+    if(isNum(x.target) && (dir > 0 ? F.H[j] >= x.target : F.L[j] <= x.target)){ a.hit = j; break; }
+    const iv = lineFam ? (dir > 0 ? (D ? D(j) : NaN) : (U ? U(j) : NaN)) : x.inval;
+    if(isNum(iv) && (dir > 0 ? c < iv : c > iv)){ a.fail = j; break; }
+  }
+  return a;
 }
 
 /* 文字の説明。形の点・状態・目安の値段を、画面とPDFとAIへの依頼文で同じ言い方にします */
@@ -18755,10 +18904,13 @@ function patDescribe(x){
   const pts = x.pts.filter(q => q.tag).map(q => `${q.tag} ${f(q.p)}(${day(q.i)})`).join(' → ');
   const L = [];
   const lineFam = PAT_LINE_KEYS.includes(x.key);
+  const past = isNum(x.endI) && x.endI < b.length - 1;   /* 過去の範囲で判定した形 */
   if(lineFam){
     const hs = x.pts.filter(q => q.k === 'H').length, ls = x.pts.length - hs;
-    L.push(`${day(x.pts[0].i)}からの山${hs}つ・谷${ls}つに線を引くと、いまの上の線は ${f(x.upper)}、下の線は ${f(x.lower)}。`);
+    L.push(`${day(x.pts[0].i)}からの山${hs}つ・谷${ls}つに線を引くと、${past ? day(x.endI) + '時点の' : 'いまの'}`
+      + `上の線は ${f(x.upper)}、下の線は ${f(x.lower)}。`);
   }else if(pts) L.push(pts + '。');
+  if(past) L.push(`${day(x.endI)}の時点では、`);
   const up = x.tone === 'bull';
   const nk = x.key.startsWith('flag') ? '旗の線' : x.key.startsWith('v') ? '下げ始めの値段' : 'ネックライン';
   if(x.status === 'done'){
@@ -18781,6 +18933,22 @@ function patDescribe(x){
   if(isNum(x.target)) lv.push(`目標の目安 ${f(x.target)}`);
   if(isNum(x.inval) && x.status !== 'failed') lv.push(`${f(x.inval)} を${up ? '下回る' : '上回る'}と崩れ`);
   if(lv.length) L.push(lv.join('、') + '。');
+  const a = x.after;
+  if(a){
+    const P = [];
+    if(!a.dir) P.push('まだどちらの線も抜けていません');
+    else if(x.tone === 'flat') P.push(`${day(a.brk)}に${a.dir > 0 ? '上の線を上' : '下の線を下'}に抜けました`);
+    else{
+      const edge = lineFam || x.key.startsWith('flag') ? (up ? '上の線' : '下の線') : nk;
+      if(a.brk >= 0) P.push(`${day(a.brk)}に${edge}を終値で${up ? '上抜け' : '割り込み'}`);
+      if(a.hit >= 0) P.push(`${day(a.hit)}に目標 ${f(x.target)} に届きました`);
+      else if(a.fail >= 0) P.push(`${day(a.fail)}に`
+        + (lineFam || x.key.startsWith('flag') ? (up ? '下の線を割り込み' : '上の線を上抜け') : `${f(x.inval)} を${up ? '下回り' : '上回り'}`)
+        + '、形は外れました');
+      else P.push(a.brk >= 0 ? 'まだ目標には届いていません' : `まだ${edge}を抜けていません`);
+    }
+    L.push(`答え合わせ(範囲より後の${a.bars}本): ${P.join('、')}。`);
+  }
   return L.join('');
 }
 /* 1行の見出し: 「ダブルトップ(弱気・近さ72%・最近の形・形の途中)」 */
@@ -18790,6 +18958,7 @@ const patHead = x => `${x.name}(${PAT_TONE[x.tone]}・近さ${x.score}%・${PAT_
    山と谷を結ぶ線、ネックライン(または上下の線)を右端まで、目標=破線、崩れる値段=点線 */
 function drawPatterns(g){
   state._pat = null;
+  state._patMarks = [];
   if(!state.toggles.pattern || !state.raw || !state.ind || typeof state._mainY !== 'function' || !LAY) return;
   const p = panel('main');
   if(!p) return;
@@ -18804,6 +18973,24 @@ function drawPatterns(g){
   g.save();
   clipPanel(g, p);
   g.font = `600 ${sz}px ${cssVar('--font') || 'system-ui'}`;
+  /* 範囲を選んで判定したときは、その範囲の始めと終わりに縦の点線(v72) */
+  const w = patCache && patCache.w;
+  state._patMarks = [];
+  if(w && w.mode !== 'auto' && !w.err){
+    for(const [i, txt] of [[w.from, '範囲の始め'], [w.to, '範囲の終わり']]){
+      if(i === n - 1) continue;
+      const X = Math.round(xAt(p, i)) + .5;
+      if(!isNum(X) || X < p.x || X > xr) continue;
+      g.save();
+      g.strokeStyle = C.ink3; g.globalAlpha = .8; g.lineWidth = 1; g.setLineDash([2, 3]);
+      g.beginPath(); g.moveTo(X, p.y); g.lineTo(X, p.y + p.h); g.stroke();
+      g.setLineDash([]); g.globalAlpha = 1; g.fillStyle = C.ink3;
+      g.textAlign = i === w.to ? 'right' : 'left'; g.textBaseline = 'bottom';
+      g.fillText(txt, X + (i === w.to ? -3 : 3), p.y + p.h - 3);
+      g.restore();
+      state._patMarks.push(i);
+    }
+  }
   g.textBaseline = 'bottom';
   const label = (txt, X, Y, c) => {
     if(!isNum(X) || !isNum(Y) || Y < p.y + sz + 4 || Y > p.y + p.h - 2) return;
@@ -18881,15 +19068,24 @@ function renderPatterns(){
   if(!box) return;
   const list = state.raw ? patterns() : [];
   if(patSel >= list.length) patSel = 0;
+  const sel = $('#patSpan'), grab = $('#patGrab'), note = $('#patNote');
+  if(sel && sel.value !== patSpan) sel.value = patSpan;
+  if(grab) grab.classList.toggle('hide', patSpan !== 'view');
+  if(note){
+    const err = !!(state.raw && patCache && patCache.w && patCache.w.err);
+    note.textContent = state.raw ? patRangeNote() : '';
+    note.style.color = err ? 'var(--warn)' : '';
+  }
   if(btn){
     const on = !!state.toggles.pattern;
     btn.setAttribute('aria-pressed', String(on));
     btn.textContent = on ? 'チャートの線を消す' : 'チャートに線を描く';
   }
   if(!state.raw){ box.innerHTML = '<p class="patnone">銘柄を読み込むと、ここに出ます。</p>'; return; }
+  if(patCache && patCache.w && patCache.w.err){ box.innerHTML = ''; return; }
   if(!list.length){
-    box.innerHTML = '<p class="patnone">いまの値動きには、はっきり当てはまるパターンが見つかりませんでした'
-      + '(山と谷が少ない、または形がはっきりしない)。足種や期間を変えると見つかることがあります。</p>';
+    box.innerHTML = `<p class="patnone">${patSpan === 'auto' ? 'いまの値動き' : 'この範囲'}には、はっきり当てはまるパターンが見つかりませんでした`
+      + '(山と谷が少ない、または形がはっきりしない)。見る範囲や足種を変えると見つかることがあります。</p>';
     return;
   }
   box.innerHTML = list.map((x, k) =>
@@ -22905,6 +23101,9 @@ async function runSelfTestsInner(){
   });
 
   tgroup('チャートパターン(v71)');
+  /* 判定の範囲は「自動」で試します(使っている人が選んだ範囲は、v72 の試験のあとで戻します) */
+  var patSpanKeep = patSpan, patRangeKeep = patRange;
+  patSpan = 'auto'; patCache = null;
   /* 折れ線の節 [[値段, 次の節までの本数], ...] から、高値・安値・終値を作ります */
   const patMk = (wp, nulls) => {
     const C = [];
@@ -23118,6 +23317,123 @@ async function runSelfTestsInner(){
     } finally { state.toggles.pattern = keepT; renderBase(); }
     return true;
   });
+
+  tgroup('チャートパターンの範囲(v72)');
+  {
+    var p72Keep = {store: Store.get('patSpan', null), i0: state.i0, i1: state.i1, tog: state.toggles.pattern};
+  }
+  test('パターン範囲: 見る範囲の選択があり、既定は自動。期間は次回も使い、表示中の範囲は覚えない', () => {
+    const sel = $('#patSpan');
+    eq(!!sel, true, '選択がない');
+    eq([...sel.options].map(o => o.value).join(','), Object.keys(PAT_SPANS).join(','), '選べる範囲');
+    eq(sel.querySelector('option[selected]').value, 'auto', '既定');
+    sel.value = '3mo'; sel.dispatchEvent(new Event('change'));
+    eq(patSpan, '3mo', '選んだ範囲');
+    eq(Store.get('patSpan', null), '3mo', '覚えていない');
+    eq($('#patGrab').classList.contains('hide'), true, '合わせ直すボタンが出ている');
+    eq(/〜.*本\)を、/.test($('#patNote').textContent), true, '範囲の説明: ' + $('#patNote').textContent);
+    sel.value = 'view'; sel.dispatchEvent(new Event('change'));
+    eq(patSpan === 'view' && !!patRange, true, '表示中の範囲を押さえていない');
+    eq(Store.get('patSpan', null), '3mo', '表示中の範囲を覚えた');
+    eq($('#patGrab').classList.contains('hide'), false, '合わせ直すボタンがない');
+    sel.value = 'auto'; sel.dispatchEvent(new Event('change'));
+    return eq(patSpan, 'auto', '自動に戻らない');
+  });
+  test('パターン範囲: 区切りは、範囲の山と谷がほどよい数になる細かさ', () => {
+    const S = patMk(PW.hs), th = patThFor(S, 0, S.n - 1, 4, 0.002);
+    eq(aiZigzag(S.H, S.L, 0, S.n - 1, th).length <= 4, true, '点が多すぎる');
+    eq(aiZigzag(S.H, S.L, 0, S.n - 1, th * 0.97).length > 4, true, 'もっと細かくできる');
+    eq(patThFor(S, 0, S.n - 1, 100, 0.05), 0.05, '下限より細かくした');
+    return true;
+  });
+  test('パターン範囲: 期間を選ぶと、その範囲だけで山と谷を取り直す', () => {
+    patSpan = '6mo'; patCache = null;
+    const list = patterns(), w = patCache.w, {ts} = drawTimes(), n = ts.length;
+    const d = new Date(ts[n - 1]); d.setMonth(d.getMonth() - 6);
+    eq(w.from, ts.findIndex(t => t >= d.getTime()), '範囲の始め');
+    eq(w.to, n - 1, '範囲の終わり');
+    eq(list.every(x => x.pts.every(q => q.i >= w.from && q.i <= w.to)), true, '範囲の外の点');
+    eq(list.every(x => x.lv === 'wbig' || x.lv === 'wfine'), true, '段の名前');
+    const D = state.ind;
+    eq(aiZigzag(D.h, D.l, w.from, w.to, patCache.th.big).length <= 6, true, '大きな形の点が多すぎる');
+    return true;
+  });
+  test('パターン範囲: 過去の範囲はその時点で判定し、その後を答え合わせする', () => {
+    const full = patMk([[100,30],[130,15],[115,15],[130.5,4],[123,20],[95,0]]), to = 64;
+    const cut = {H: full.H.slice(0, to + 1), L: full.L.slice(0, to + 1), C: full.C.slice(0, to + 1), V: null, n: to + 1};
+    const x = patFind(cut, [{lv: 'wbig', th: .05, from: 0}]).find(q => q.key === 'dtop');
+    eq(!!x && x.status, 'forming', '範囲の終わりではまだ途中');
+    eq(x.endI, to, '判定した時点');
+    const a = patAfter(x, full, to);
+    eq(a.brk, 70, 'ネックラインを割った足');
+    eq(a.hit, 82, '目標に届いた足');
+    eq(a.fail, -1, '崩れていない');
+    x.after = a;
+    const t = patDescribe(x);
+    eq(t.includes(`${fmtStamp(state.raw.bars[to])}の時点では、`) && /答え合わせ\(範囲より後の20本\)/.test(t) && /目標 .* に届きました/.test(t), true, '説明: ' + t);
+    const full2 = patMk([[100,30],[130,15],[115,15],[130.5,4],[123,10],[140,0]]);
+    const a2 = patAfter(x, full2, to);
+    eq(a2.fail > to && a2.hit === -1, true, '上に抜けたら外れ');
+    x.after = a2;
+    eq(/を上回り、形は外れました/.test(patDescribe(x)), true, '外れの説明');
+    const box = {key: 'box', tone: 'flat', status: 'forming', lines: [
+      {role: 'upper', a: {i: 0, p: 110}, b: {i: 10, p: 110}}, {role: 'lower', a: {i: 0, p: 100}, b: {i: 10, p: 100}}]};
+    const C = new Array(11).fill(105).concat([108, 111]);
+    const a3 = patAfter(box, {C, H: C, L: C, n: C.length}, 10);
+    eq(a3.dir === 1 && a3.brk === 12, true, '中立の形はどちらへ抜けたか');
+    eq(patAfter({...x, status: 'failed'}, full, to), null, '崩れた形は答え合わせしない');
+    /* 下げの形の目標は安値で届いたかを見ます(ひげだけ届いた足も「届いた」) */
+    const F3 = {H: full.H.slice(0, to + 1), L: full.L.slice(0, to + 1), C: full.C.slice(0, to + 1)};
+    for(const [h, l, c] of [[106, 104, 105], [106, 104, 105], [106, x.target - 0.5, 104], [100, 96, 97]]){ F3.H.push(h); F3.L.push(l); F3.C.push(c); }
+    F3.n = F3.C.length;
+    const a4 = patAfter(x, F3, to);
+    eq(`${a4.brk},${a4.hit}`, `${to + 1},${to + 3}`, '安値で目標に届いた足');
+    return true;
+  });
+  test('パターン範囲: チャートに表示中の範囲で判定し、範囲の始めと終わりに印', () => {
+    const n = state.raw.bars.length, {ts} = drawTimes();
+    state.i0 = n - 220; state.i1 = n - 120;
+    patGrabView(); patSpan = 'view'; patCache = null;
+    const list = patterns(), w = patCache.w;
+    eq(w.from === n - 220 && w.to === n - 120, true, `範囲 ${w.from}-${w.to}`);
+    eq(patSpanName(), `${fmtStamp(state.raw.bars[n - 220])}〜${fmtStamp(state.raw.bars[n - 120])}`, '範囲の名前');
+    eq(list.length > 0, true, 'サンプルのこの範囲で形が出ない');
+    eq(list.every(x => x.endI === n - 120), true, '判定した時点');
+    eq(list.filter(x => x.status !== 'failed').every(x => x.after && x.after.bars === 119), true, '答え合わせがない');
+    eq(/答え合わせ/.test(patRangeNote()), true, '範囲の説明');
+    state.toggles.pattern = true;
+    renderBase();
+    eq(state._patMarks.join(','), `${n - 220},${n - 120}`, '範囲の印');
+    return true;
+  });
+  test('パターン範囲: 範囲の足が少なすぎる・範囲が無いときは、理由を出す', () => {
+    const {ts} = drawTimes(), n = ts.length;
+    /* 計算の控え(前の試験の範囲)は消さずに、範囲だけ変えます。控えが古いまま使われないこと */
+    patSpan = 'view'; patRange = {t0: ts[n - 10], t1: ts[n - 1]};
+    eq(patterns().length, 0, '少ないのに判定した(古い範囲の控えを使った)');
+    eq(/10本しかありません/.test(patCache.w.err), true, '理由: ' + patCache.w.err);
+    renderPatterns();
+    eq($('#patNote').textContent, patCache.w.err, '欄に理由がない');
+    eq($$('#patList .patitem').length, 0, '欄に形が残っている');
+    patRange = null;
+    patterns();
+    eq(/合わせ直す/.test(patCache.w.err), true, '範囲が無いときの案内');
+    return true;
+  });
+  test('パターン範囲: PDF・文字のコピー・依頼文の見出しに範囲が入る', () => {
+    patSpan = '3mo'; patCache = null;
+    const r = buildReport({withChart: false}), sec = r.sections.find(x => x.k === 'pattern');
+    eq(sec.h, 'チャートパターン(アプリの判定・直近3か月)', '見出し');
+    eq(sec.lines[0], patRangeNote(), '範囲の行');
+    eq(aiPrompt({}).text.includes('### チャートパターン(アプリの判定・直近3か月)\n' + patRangeNote()), true, '依頼文');
+    return true;
+  });
+  {
+    patSpan = patSpanKeep; patRange = patRangeKeep; patCache = null;
+    if(p72Keep.store === null) Store.del('patSpan'); else Store.set('patSpan', p72Keep.store);
+    state.i0 = p72Keep.i0; state.i1 = p72Keep.i1; state.toggles.pattern = p72Keep.tog;
+    try { renderPatterns(); redraw(); } catch(e){}
+  }
 
   tgroup('保存と復元');
   test('信用残: 札が合っていても桁の違う点は外す', () => {
@@ -28271,6 +28587,23 @@ $('#patList').addEventListener('click', e => {
   renderPatterns();
   redraw();
   patGoChart();
+});
+/* 見る範囲(v72) */
+$('#patSpan').addEventListener('change', e => {
+  const v = e.target.value;
+  patSpan = owns(PAT_SPANS, v) ? v : 'auto';
+  if(patSpan === 'view'){ if(state.raw) patGrabView(); }
+  else Store.set('patSpan', patSpan);
+  patSel = 0;
+  renderPatterns();
+  if(state.raw) redraw();
+});
+$('#patGrab').addEventListener('click', () => {
+  if(!state.raw) return;
+  patGrabView();
+  patSel = 0;
+  renderPatterns();
+  redraw();
 });
 $('#patShow').addEventListener('click', () => {
   if(!state.raw) return;
