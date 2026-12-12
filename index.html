@@ -211,8 +211,8 @@ body.two #colSide::-webkit-scrollbar-thumb{background:var(--hairline);border-rad
 body.chart-full{overflow-x:hidden}
 body.chart-full #fullExit{display:inline-flex}
 body.chart-full .wrap{max-width:none;padding:0 6px}
-body.chart-full header,body.chart-full .book,body.chart-full .notice,body.chart-full #favBox,
-body.chart-full #tabs,body.chart-full #colSide,body.chart-full details.tv,
+body.chart-full header,body.chart-full .notice,body.chart-full #stockNav,body.chart-full #botNav,
+body.chart-full #colSide,body.chart-full details.tv,
 body.chart-full footer,body.chart-full .legend,body.chart-full .hint{display:none!important}
 body.chart-full .quote{margin:4px 0 2px;gap:10px;align-items:center}
 body.chart-full .qsrc,body.chart-full #qPreset{display:none}
@@ -382,16 +382,27 @@ select.livesel{min-height:30px;padding:3px 6px;font-size:12.5px;background:var(-
   border:1px solid var(--hairline);color:var(--ink-1)}
 #liveTxt{color:var(--ink-2);font-variant-numeric:tabular-nums}
 
-/* ---------- tabs ---------- */
-#tabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 0 0}
-.tab{display:inline-flex;align-items:center;border:1px solid var(--hairline);border-radius:10px 10px 0 0;
-  background:var(--page);overflow:hidden}
-.tab.on{background:var(--surface-1);border-color:var(--axis);border-bottom-color:var(--surface-1)}
-.tab .tlabel{border:0;background:transparent;font-size:13px;min-height:34px;padding:5px 10px;color:var(--ink-2);border-radius:0}
-.tab.on .tlabel{color:var(--ink-1);font-weight:650}
-.tab .tclose{border:0;background:transparent;min-height:34px;min-width:26px;padding:0 7px 0 0;color:var(--ink-3);font-size:15px;border-radius:0}
-.tab .tclose:hover{color:var(--critical)}
-.tadd{min-height:34px;min-width:34px;padding:4px 9px;font-size:15px;color:var(--ink-2)}
+/* ---------- 開いている銘柄(v68: 横のタブから、銘柄メニューの縦の一覧へ) ---------- */
+#tabs{display:flex;flex-direction:column;gap:2px}
+.tabrow{display:flex;align-items:stretch;border-radius:10px}
+.tabrow.on{background:var(--wash);box-shadow:inset 3px 0 0 var(--ink-1)}
+.tabrow .tlabel{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;
+  align-items:center;border:0;background:transparent;text-align:left;padding:5px 4px 5px 10px;min-height:44px;
+  border-radius:10px;color:var(--ink-1);font-size:13px}
+.tabrow .tlabel:hover{background:var(--wash)}
+.tn{min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.tn b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabrow:not(.on) .tn b{font-weight:500}
+.tc{font-size:11px;color:var(--ink-3)}
+.tq{display:flex;flex-direction:column;align-items:flex-end;line-height:1.3;font-variant-numeric:tabular-nums}
+.tpx{font-size:12.5px;white-space:nowrap}
+.tch{font-size:11px;color:var(--ink-2);white-space:nowrap}
+.tch.wup{color:var(--up)} .tch.wdn{color:var(--down)}
+.tabrow .tclose{flex:0 0 auto;border:0;background:transparent;min-width:30px;min-height:44px;padding:0;
+  color:var(--ink-3);font-size:15px;border-radius:10px}
+.tabrow .tclose:hover{color:var(--critical);background:transparent}
+.tadd{width:100%;min-height:36px;margin-top:4px;font-size:12.5px;color:var(--ink-2);border-style:dashed;
+  border-radius:10px;padding:4px 10px;text-align:left}
 
 /* ---------- favourites & history ---------- */
 .book{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 0}
@@ -712,14 +723,166 @@ footer{font-size:12px;color:var(--ink-3);line-height:1.75;padding:6px 0 0;border
   .card{padding:12px}
 }
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+
+/* ============================================================
+   v68 画面の整理
+   ・左の銘柄メニュー(開いている銘柄・お気に入り・最近見た)
+     広い画面では出しっぱなし、狭い画面では ☰ で引き出します
+   ・ヘッダは「検索・分析・☆・⚙」だけ。ほかは ⚙ 表示と設定 の中へ
+   ・スマホは下のメニューで、チャートと5つの束を切り替えます
+   チャートの上に積んでいた段をなくして、チャートが最初の画面に入るように
+   しました(v67 の実測: パソコン 932px、スマホ 1351px の位置から始まっていました)。
+   ============================================================ */
+:root{--navw:236px}
+
+/* --- ヘッダ --- */
+#navBtn{font-size:17px;line-height:1}
+.setwrap{position:relative}
+#setBtn{display:inline-flex;align-items:center;gap:6px}
+#setBtn[aria-expanded="true"]{background:var(--wash);border-color:var(--axis)}
+.setmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:65;width:min(300px,calc(100vw - 24px));
+  background:var(--surface-1);border:1px solid var(--hairline);border-radius:12px;
+  box-shadow:0 12px 32px rgba(0,0,0,.28);padding:8px;display:flex;flex-direction:column;gap:6px}
+.smrow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;
+  color:var(--ink-2);padding:2px 4px}
+.smrow select{max-width:170px}
+.smbtn{text-align:left;font-size:13.5px;min-height:40px}
+.smver{margin:2px 4px 0;font-size:11.5px;color:var(--ink-3)}
+@media (max-width:899px){
+  .setlbl{display:none}
+  #setBtn{min-width:40px;padding:8px}
+}
+/* スマホのヘッダは1行に。題名は ⚙ の中に版と一緒に出します */
+@media (max-width:699px){
+  header h1{display:none}
+  .hrow{flex-wrap:nowrap;gap:6px}
+  .symwrap{flex:1 1 auto;min-width:0}
+  .symwrap input[type=text]{width:100%}
+  .hrow .spacer{display:none}
+  .hrow > button,.setwrap{flex:0 0 auto}
+  #go{padding:8px 11px;white-space:nowrap}
+}
+
+/* --- 銘柄メニュー --- */
+#stockNav{display:none;flex-direction:column;background:var(--page);overflow-y:auto;
+  overscroll-behavior:contain;padding:6px 10px 14px;scrollbar-width:thin}
+body.navdock #stockNav{display:flex;position:fixed;left:0;top:var(--headh);bottom:0;width:var(--navw);
+  z-index:15;border-right:1px solid var(--hairline)}
+body.navopen #stockNav{display:flex;position:fixed;left:0;top:0;bottom:0;width:min(86vw,330px);z-index:72;
+  border-right:1px solid var(--hairline);box-shadow:8px 0 32px rgba(0,0,0,.3);
+  padding-top:max(8px, env(safe-area-inset-top))}
+#navScrim{display:none}
+body.navopen #navScrim{display:block;position:fixed;inset:0;z-index:71;background:rgba(0,0,0,.42)}
+/* 引き出しているあいだ、後ろのページが一緒に流れないように */
+body.navopen{overflow:hidden}
+.snhead{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 6px}
+.snhead b{font-size:15px}
+body.navdock .snhead{display:none}
+.snsec{padding:8px 0 6px}
+.snsec + .snsec{border-top:1px solid var(--hairline)}
+.snh{font-size:12px;font-weight:700;color:var(--ink-3);display:flex;align-items:center;gap:8px;padding:2px 2px 5px}
+details > summary.snh{cursor:pointer;list-style:none}
+details > summary.snh::-webkit-details-marker{display:none}
+details > summary.snh::after{content:'▾';margin-left:auto;color:var(--ink-3);font-weight:400}
+details[open] > summary.snh::after{content:'▴'}
+.snfoot{margin-top:auto;padding-top:12px;display:flex;justify-content:flex-end}
+body:not(.navdock) .snfoot{display:none}
+#stockNav .chip{min-height:32px;font-size:12px;padding:3px 10px}
+#stockNav select.mini{min-height:32px;font-size:12px;padding:3px 6px}
+/* お気に入りの箱は、メニューの1区画として見せます */
+#stockNav .favbox{border:0;border-radius:0;background:transparent;margin:0;padding:8px 0 6px}
+#stockNav .favbox>summary{font-size:12px;color:var(--ink-3);padding:2px 2px 5px}
+#stockNav .favbox>summary .favttl{color:var(--ink-3);font-weight:700}
+#stockNav .favfolders{margin:4px 0 6px}
+#stockNav .favtools{margin:0 0 2px}
+#stockNav .favrow{flex-wrap:wrap}
+#stockNav .favrow .favsel{max-width:none;flex:1 1 100%}
+#stockNav .favrow .chip.fav{max-width:100%;overflow:hidden}
+/* メニューの幅(240〜330px)では、1行を「名前 | 値段」「RSI | 前日比」の2段にします */
+@container (max-width:340px){
+  .favitem{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm q" "rsi q";gap:1px 8px;padding:6px 4px}
+  .fi-nm{grid-area:nm}
+  .fi-q{grid-area:q}
+  .fi-rsi{grid-area:rsi;justify-self:start;min-width:0;padding:0 6px;font-size:10.5px}
+  .fi-err{grid-column:1 / -1;text-align:left}
+}
+/* 最近見た(v67 までの「履歴から選ぶ…」の置き換え) */
+.histlist{display:flex;flex-direction:column}
+.hitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center;width:100%;
+  border:0;border-bottom:1px solid var(--hairline);border-radius:0;background:none;padding:6px 4px;
+  min-height:40px;text-align:left;color:var(--ink-1);font-size:13px}
+.hitem:hover{background:var(--wash)}
+.hitem.cur{background:color-mix(in srgb,var(--cmp1) 8%,transparent)}
+.hn{min-width:0;display:flex;align-items:baseline;gap:6px}
+.hn b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hc{flex:none;font-size:11px;color:var(--ink-3)}
+.hp{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.histempty{font-size:12px;color:var(--ink-3);margin:2px 2px 0;line-height:1.6}
+
+/* 出しっぱなしのとき、本文はメニューの右側の幅の中で真ん中に置きます */
+body.navdock > .wrap{max-width:1180px;margin-left:max(var(--navw), calc((100vw + var(--navw) - 1180px) / 2));
+  margin-right:auto}
+body.navdock.two > .wrap{max-width:1680px;margin-left:max(var(--navw), calc((100vw + var(--navw) - 1680px) / 2))}
+body.navdock.two .cols{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)}
+body.navdock header .wrap{max-width:none}
+body.navdock #secBarHost{margin-left:var(--navw)}
+
+/* --- 期間・足種の行と、指標の行 --- */
+#ctlTime{margin-bottom:8px}
+
+/* --- スマホの下のメニュー --- */
+#botNav{display:none}
+body.botnav #botNav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;
+  background:var(--surface-1);border-top:1px solid var(--hairline);padding:0 2px env(safe-area-inset-bottom)}
+body.botnav{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.bnbtn{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border:0;border-radius:0;background:transparent;min-height:58px;padding:6px 0 5px;color:var(--ink-3);
+  font-size:10.5px;line-height:1.2;white-space:nowrap}
+.bnbtn svg{width:22px;height:22px;flex:none}
+.bnbtn:hover{background:transparent}
+.bnbtn[aria-current="page"]{color:var(--ink-1);font-weight:700}
+.bnbtn[aria-current="page"] svg{stroke-width:2.2}
+/* 束のタブの帯は、下のメニューが同じ役目をするので出しません */
+body.botnav #secBarHost{display:none}
+/* 「チャート」の画面ではカードを、束の画面ではチャートと操作の行を隠します */
+body.botnav.scr-chart #colSide{display:none}
+body.botnav.scr-sec #colMain,body.botnav.scr-sec .ctlrow,body.botnav.scr-sec #chipAll,
+body.botnav.scr-sec #setBox,body.botnav.scr-sec #drawBox{display:none!important}
+/* 操作の行は、折り返さずに横へ流します(3〜4段に折り返して、チャートを押し下げていました) */
+/* position:relative は、中の読み上げ用の見えないラベル(.sr は position:absolute)を
+   この箱の中に閉じ込めるため。無いと、横に流した先の位置にページの外で置かれて、
+   スマホでページ全体が横に倍の幅に広がっていました。 */
+body.botnav .ctlrow{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;gap:6px;padding-bottom:2px;position:relative}
+body.botnav .ctlrow::-webkit-scrollbar{display:none}
+body.botnav .ctlrow .seg{flex:0 0 auto;max-width:none;overflow:hidden}
+body.botnav #chipNow{flex-wrap:nowrap}
+/* よく押すものを先頭に(右に流れた先だと気づけません) */
+body.botnav #drawToggle{order:-3}
+body.botnav #chipMore{order:-2}
+body.botnav #setMore{order:-1}
+
+/* --- 値段の帯(スマホでは名前と値段を1行に) --- */
+@media (max-width:699px){
+  .quote{margin:10px 0 8px;gap:2px 12px}
+  .quote > div:first-child{display:flex;align-items:baseline;gap:2px 10px;flex-wrap:wrap}
+  .qprice{font-size:24px}
+}
+
+/* --- いちばん下の注意書き --- */
+.fnotes{margin-top:6px}
+.fnotes>summary{cursor:pointer;color:var(--ink-2);font-weight:600}
 </style>
 </head>
 <body>
 
 <header>
   <div class="wrap hrow">
+    <!-- 銘柄メニュー(v68)。広い画面では左に出しっぱなしで、ここで畳む/出すを切り替えます。
+         狭い画面では、押すと左から引き出します。 -->
+    <button class="icon" id="navBtn" aria-controls="stockNav" aria-expanded="false"
+            title="銘柄メニュー" aria-label="銘柄メニュー">☰</button>
     <h1>テクニカル分析<span class="sub" id="verTag" title="この版の番号と作成日">Technical Analysis</span></h1>
-    <div class="spacer"></div>
     <div class="symwrap">
       <input type="text" id="sym" value="7203" placeholder="トヨタ / 7203 / ドル円 / AAPL"
              aria-label="銘柄名または銘柄コード" autocomplete="off" spellcheck="false" enterkeyhint="search"
@@ -728,59 +891,48 @@ footer{font-size:12px;color:var(--ink-3);line-height:1.75;padding:6px 0 0;border
     </div>
     <button class="primary" id="go">分析</button>
     <button class="icon" id="favBtn" aria-pressed="false" title="お気に入りに追加">☆</button>
-    <label for="layoutSel" class="sr">画面レイアウト</label>
-    <select class="mini" id="layoutSel" title="画面レイアウト">
-      <option value="auto">レイアウト: 自動</option>
-      <option value="one">1カラム(縦)</option>
-      <option value="two">2カラム(横)</option>
-      <option value="full">チャート全画面</option>
-    </select>
-    <label for="curSel" class="sr">表示する通貨</label>
-    <select class="mini" id="curSel" title="表示する通貨">
-      <option value="">通貨: そのまま</option>
-      <option value="JPY">円建てで見る</option>
-      <option value="USD">ドル建てで見る</option>
-    </select>
-    <button class="icon" id="selfBtn" title="セルフテストを実行" aria-label="セルフテストを実行">✓</button>
-    <button class="icon" id="theme" title="表示テーマを切り替え" aria-label="表示テーマを切り替え">◐</button>
+    <div class="spacer"></div>
+    <!-- 表示と設定(v68)。ヘッダに並んでいたレイアウト・通貨・テーマ・セルフテストと、
+         CSVの読み込みをここへまとめました。IDはそのままです。 -->
+    <div class="setwrap">
+      <button id="setBtn" aria-expanded="false" aria-controls="setMenu" title="表示と設定">
+        <span aria-hidden="true">⚙</span><span class="setlbl">表示と設定</span></button>
+      <div id="setMenu" class="setmenu hide" role="group" aria-label="表示と設定">
+        <label class="smrow" for="layoutSel"><span>画面レイアウト</span>
+          <select class="mini" id="layoutSel">
+            <option value="auto">自動</option>
+            <option value="one">1カラム(縦)</option>
+            <option value="two">2カラム(横)</option>
+            <option value="full">チャート全画面</option>
+          </select></label>
+        <label class="smrow" for="curSel"><span>表示する通貨</span>
+          <select class="mini" id="curSel">
+            <option value="">そのまま</option>
+            <option value="JPY">円建てで見る</option>
+            <option value="USD">ドル建てで見る</option>
+          </select></label>
+        <button class="smbtn" id="theme" title="表示テーマを切り替え">◐ 表示テーマ: 端末に合わせる</button>
+        <button class="smbtn" id="csvBtn">CSVを読み込む(通信なしで見る)</button>
+        <input type="file" id="csvFile" accept=".csv,.txt,text/csv" class="sr" aria-hidden="true" tabindex="-1">
+        <button class="smbtn" id="selfBtn" title="セルフテストを実行">✓ セルフテストを実行</button>
+        <p class="smver" id="menuVer"></p>
+      </div>
+    </div>
   </div>
 </header>
 
-  <!-- 1カラムのとき、カードの束のタブがここへ移ってきます(2カラムでは
-       右の列の上に戻ります)。中身が無いときは高さを持ちません。 -->
-  <div id="secBarHost"></div>
-
-<button class="primary" id="fullExit">全画面を終了</button>
-
-<div class="wrap">
-
-  <div id="tabs" role="tablist" aria-label="銘柄タブ"></div>
-
-  <div class="quote">
-    <div>
-      <div class="qname"><span id="qName">サンプルデータ</span><span class="code" id="qCode"></span></div>
-      <div class="qprice" id="qPrice">—</div>
-    </div>
-    <div>
-      <div class="qdelta" id="qDelta">—</div>
-      <div class="qsrc" id="qSrc">読み込み中…</div>
-      <div class="qsrc hide" id="qFresh"></div>
-      <div class="hide" id="qLive"></div>
-      <div class="qsrc hide" id="qDelay" style="line-height:1.7"></div>
-      <div class="qsrc" id="qPreset"></div>
-    </div>
+<!-- 銘柄メニュー(v68)。開いている銘柄(タブ)・お気に入り・最近見た銘柄を1か所に。
+     チャートの上に積んでいた3段(タブ・履歴・お気に入り)をここへ移しました。 -->
+<aside id="stockNav" aria-label="銘柄メニュー">
+  <div class="snhead">
+    <b>銘柄</b>
+    <button class="icon snx" id="navClose" aria-label="銘柄メニューを閉じる">×</button>
   </div>
-
-  <div class="book">
-    <label for="histSel" class="sr">閲覧履歴</label>
-    <select class="mini" id="histSel" style="max-width:260px"></select>
-    <button class="chip" id="histClear" style="border-style:dashed">履歴を消す</button>
-  </div>
-
-  <!-- The ★ used to drop a bare chip into the row above, where it read as
-       one more button rather than "a list of my stocks". Its own labelled
-       drawer, with the count on the outside. -->
-  <details class="favbox" id="favBox">
+  <section class="snsec">
+    <div class="snh">開いている銘柄</div>
+    <div id="tabs" role="tablist" aria-label="開いている銘柄"></div>
+  </section>
+  <details class="favbox snsec" id="favBox">
     <summary><span class="favttl">★ お気に入り</span>
       <span class="favn" id="favCount">0</span></summary>
     <div id="favFolders" class="filters favfolders" role="group" aria-label="フォルダ"></div>
@@ -803,6 +955,43 @@ footer{font-size:12px;color:var(--ink-3);line-height:1.75;padding:6px 0 0;border
       <button class="chip" id="favClearAll" style="border-style:dashed">すべて外す</button>
     </div>
   </details>
+  <details class="snsec histbox" id="histBox" open>
+    <summary class="snh"><span>最近見た</span><span class="favn" id="histCount">0</span></summary>
+    <div id="histList" class="histlist"></div>
+    <button class="chip" id="histClear" style="border-style:dashed;margin-top:8px">履歴を消す</button>
+  </details>
+  <div class="snfoot">
+    <button class="chip" id="navFold" title="メニューを畳んでチャートを広く">≪ 畳む</button>
+  </div>
+</aside>
+<div id="navScrim" aria-hidden="true"></div>
+
+<!-- スマホの下のメニュー(v68)。チャートと5つの束を切り替えます。中身は JS が作ります。 -->
+<nav id="botNav" aria-label="画面の切り替え"></nav>
+
+  <!-- 1カラムのとき、カードの束のタブがここへ移ってきます(2カラムでは
+       右の列の上に戻ります)。中身が無いときは高さを持ちません。 -->
+  <div id="secBarHost"></div>
+
+<button class="primary" id="fullExit">全画面を終了</button>
+
+<div class="wrap">
+
+  <div class="quote">
+    <div>
+      <div class="qname"><span id="qName">サンプルデータ</span><span class="code" id="qCode"></span></div>
+      <div class="qprice" id="qPrice">—</div>
+    </div>
+    <div>
+      <div class="qdelta" id="qDelta">—</div>
+      <div class="qsrc" id="qSrc">読み込み中…</div>
+      <div class="qsrc hide" id="qFresh"></div>
+      <div class="hide" id="qLive"></div>
+      <div class="qsrc hide" id="qDelay" style="line-height:1.7"></div>
+      <div class="qsrc" id="qPreset"></div>
+    </div>
+  </div>
+
 
   <!-- 新しい版が届いたときだけ出ます。開きっぱなしのアプリは、置き換えても
        自分からは新しくならないので(再読み込みするまで前の版のまま)。 -->
@@ -828,7 +1017,7 @@ footer{font-size:12px;color:var(--ink-3);line-height:1.75;padding:6px 0 0;border
       style="padding:2px 9px;align-self:flex-start">閉じる</button>
   </div>
 
-  <div class="filters" role="group" aria-label="表示設定">
+  <div class="filters ctlrow" id="ctlTime" role="group" aria-label="期間と足種">
     <div class="seg" id="rangeSeg" role="group" aria-label="表示期間">
       <button data-r="3mo">3ヶ月</button><button data-r="6mo">6ヶ月</button>
       <button data-r="1y" aria-pressed="true">1年</button><button data-r="2y">2年</button>
@@ -852,6 +1041,8 @@ footer{font-size:12px;color:var(--ink-3);line-height:1.75;padding:6px 0 0;border
       <span id="liveTxt"></span>
     </span>
     <span class="live" id="saveBox"><i class="dot" aria-hidden="true"></i><span id="saveState"></span></span>
+  </div>
+  <div class="filters ctlrow" id="ctlInd" role="group" aria-label="指標">
     <button class="chip" data-t="ma" aria-pressed="true"><i class="sw" style="background:var(--ma2)"></i>移動平均</button>
     <button class="chip" data-t="bb" aria-pressed="true"><i class="sw" style="background:var(--band)"></i>ボリンジャー</button>
     <button class="chip" data-t="ichimoku" aria-pressed="false"><i class="sw" style="background:var(--ich1)"></i>一目均衡表</button>
@@ -882,9 +1073,8 @@ footer{font-size:12px;color:var(--ink-3);line-height:1.75;padding:6px 0 0;border
     <button class="chip" data-t="sectorAvg" aria-pressed="false"><i class="sw" style="background:var(--ink-3)"></i>業種平均(PER/PBR)</button>
     <button class="chip" data-t="kenri" aria-pressed="false"><i class="sw" style="background:var(--warn)"></i>権利付最終日</button>
     <button class="chip" data-t="events" aria-pressed="true"><i class="sw" style="background:var(--ink-2)"></i>分割・配当</button>
-    <button id="csvBtn" class="chip" aria-pressed="false" style="border-style:dashed">CSVを読み込む</button>
-    <input type="file" id="csvFile" accept=".csv,.txt,text/csv" class="sr" aria-hidden="true" tabindex="-1">
-    <!-- 作図(v64)。v65 でチャートの下から、ここ(チャートの上)へ移しました -->
+    <!-- 作図(v64)。v65 でチャートの下から、ここ(チャートの上)へ移しました。
+         v68 で「CSVを読み込む」は ⚙ 表示と設定 の中へ移しました -->
     <button class="chip" id="drawToggle" aria-pressed="false" aria-expanded="false" aria-controls="drawBox">✎ 作図</button>
   </div>
   <!-- 作図のツール。チャートのすぐ上に開きます。線は銘柄ごとに保存し、同期で別の端末にも届きます -->
@@ -1592,7 +1782,9 @@ footer{font-size:12px;color:var(--ink-3);line-height:1.75;padding:6px 0 0;border
     データは無料の公開ソースを利用しており、<b>遅延</b>・欠損・調整漏れの可能性があります。
     日本株の無料データは取引所の規定により<b>15〜20分ほど遅れて配信</b>されるのが通常で、
     自動更新やストリームを使ってもこの遅れは縮みません(実際の遅れは価格の下に分数で表示します)。
-    実際の売買判断はご自身の責任で、正式な情報源をご確認ください。<br>
+    実際の売買判断はご自身の責任で、正式な情報源をご確認ください。
+    <details class="fnotes">
+    <summary>くわしい注意事項(OSGFC・Lorentzian・空売り残高・株価指標・通信)</summary>
     <b>OSGFC について:</b> 各構成要素(Kaufman適応平均・Ehlersスーパースムーザー・ガウシアン加重)の公開されている標準式から組み直したもので、
     特定のプラットフォーム上の同名スクリプトと数値が完全一致することは保証しません。<br>
     <b>Lorentzian について:</b> 公開されているオリジナル(jdehorty 版)の<b>コードに合わせて</b>実装しています。
@@ -1615,8 +1807,9 @@ footer{font-size:12px;color:var(--ink-3);line-height:1.75;padding:6px 0 0;border
     分割イベントが取れない読み込み方(CSV・Stooq)では、この直しは行いません。
     決算より前の期間は、いちばん古い決算の数値をそのまま当てはめた<b>参考値</b>です(チャートでは破線、数値には「参考」と表示します)。<br>
     <b>通信について:</b> ブラウザから株価サイトへ直接アクセスできないため、無料の公開中継サーバー(CORSプロキシ)を経由します。
-    <b>その運営者には、あなたのIPアドレスと「どの銘柄を見たか」が渡ります。</b>気になる場合は「CSVを読み込む」だけを使えば通信は一切発生しません。
+    <b>その運営者には、あなたのIPアドレスと「どの銘柄を見たか」が渡ります。</b>気になる場合は「⚙ 表示と設定」の「CSVを読み込む」だけを使えば通信は一切発生しません。
     Excel解析ライブラリ(SheetJS)はCDNから読み込みますが、改ざん検知(SRI)を付けてあるため、内容が1バイトでも異なれば読み込みを拒否します。
+    </details>
   </footer>
 </div>
 
@@ -1644,8 +1837,8 @@ footer{font-size:12px;color:var(--ink-3);line-height:1.75;padding:6px 0 0;border
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v67';
-const APP_DATE = '2026-12-01';
+const APP_VER = 'v68';
+const APP_DATE = '2026-12-12';
 
 /* ============================================================
    1. Small helpers
@@ -7466,7 +7659,7 @@ function renderFavStamp(msg){
 }
 
 function renderBook(){
-  const fav = $('#favList'), his = $('#histSel');
+  const fav = $('#favList'), his = $('#histList');
   /* the company name, not just the ticker: a row of 「★ 8267.T」 is a list
      of codes, and nobody keeps a list of codes in their head */
   renderFavFolders();
@@ -7532,10 +7725,24 @@ function renderBook(){
      an empty header the first time either */
   if(box && Book.favs.length && !box.dataset.touched) box.open = true;
 
+  /* 最近見た(v68)。「履歴から選ぶ…」の選択欄は、開くまで中身が見えず、
+     スマホでは1行に縮んだ名前しか読めませんでした。一覧にして、名前・コード・
+     見たときの値を並べます(値は見たときのもので、いまの値ではありません)。 */
   const cur = state.raw ? state.raw.code : '';
-  his.innerHTML = '<option value="">履歴から選ぶ…</option>' + Book.hist.map(h =>
-    `<option value="${esc(h.code, 24)}"${h.code === cur ? ' selected' : ''}>${esc(h.code, 24)} — ${esc(h.name, 40)}`
-    + `${isNum(h.price) ? ' (' + esc(fmtNum(h.price, h.cur, h.code)) + ')' : ''}</option>`).join('');
+  if(his){
+    his.innerHTML = Book.hist.length
+      ? Book.hist.map(h =>
+          `<button class="hitem${h.code === cur ? ' cur' : ''}" data-code="${esc(h.code, 24)}"`
+          + ` title="${esc(h.name || h.code, 60)}">`
+          + `<span class="hn"><b>${esc(h.name || h.code, 40)}</b>`
+          + (h.name && h.name !== h.code ? `<span class="hc">${esc(h.code, 16)}</span>` : '') + '</span>'
+          + `<span class="hp">${isNum(h.price) ? esc(fmtNum(h.price, h.cur, h.code), 16) : ''}</span></button>`).join('')
+      : '<p class="histempty">開いた銘柄がここに並びます。</p>';
+  }
+  const hc = $('#histCount');
+  if(hc) hc.textContent = String(Book.hist.length);
+  const hb = $('#histClear');
+  if(hb) hb.classList.toggle('hide', !Book.hist.length);
 
   const star = $('#favBtn');
   const on = state.raw && Book.isFav(state.raw.code);
@@ -7683,15 +7890,56 @@ const Tabs = {
     this.restore(this.active);
   },
 
+  /* 銘柄メニューの「開いている銘柄」(v68)。1行に名前・コード・値段・前日比。
+     横に並べたタブではコードしか入らず、どれが何の銘柄か覚えていられませんでした。 */
   render(){
-    $('#tabs').innerHTML = this.list.map((t, i) =>
-      `<span class="tab${i === this.active ? ' on' : ''}" data-i="${i}">
-         <button class="tlabel" data-i="${i}">${esc(t.label || '新規', 20)}</button>
-         ${this.list.length > 1 ? `<button class="tclose" data-close="${i}" aria-label="このタブを閉じる">×</button>` : ''}
-       </span>`).join('')
-      + (this.list.length < this.MAX ? '<button class="tadd" id="tabAdd" aria-label="タブを追加">＋</button>' : '');
+    const el = $('#tabs');
+    if(!el) return;
+    el.innerHTML = this.list.map((t, i) => {
+      const on = i === this.active;
+      const q = tabQuote(t, on);
+      return `<div class="tabrow${on ? ' on' : ''}" data-i="${i}">`
+        + `<button class="tlabel" data-i="${i}" role="tab" aria-selected="${on}">`
+        + `<span class="tn"><b>${esc(q.name, 40)}</b>`
+        + (q.code ? `<span class="tc">${esc(q.code, 16)}</span>` : '') + '</span>'
+        + (q.px ? `<span class="tq"><span class="tpx">${esc(q.px, 16)}</span>`
+               + (q.chg ? `<span class="tch ${q.cls}">${esc(q.chg, 12)}</span>` : '') + '</span>' : '')
+        + '</button>'
+        + (this.list.length > 1
+            ? `<button class="tclose" data-close="${i}" aria-label="${esc(q.name, 40)}を閉じる">×</button>` : '')
+        + '</div>';
+    }).join('')
+      + (this.list.length < this.MAX
+          ? '<button class="tadd" id="tabAdd" aria-label="銘柄を並べて開く(タブを追加)">＋ 並べて開く</button>' : '');
   }
 };
+
+/* タブ1枚ぶんの名前と値段。見ているタブは画面の値(state.raw)、ほかは
+   切り替えたときに預けた値(t.raw)から。前日比は日足以上なら1本前と、
+   分足なら配信元の前日終値と比べます(分足の1本前は「前日」ではないので)。 */
+function tabQuote(t, on){
+  const raw = on ? state.raw : (t.pristine ? null : t.raw);
+  const out = {name: t.label || '新規', code: '', px: '', chg: '', cls: ''};
+  if(!raw || !Array.isArray(raw.bars) || !raw.bars.length) return out;
+  if(raw.code === 'DEMO'){ out.name = 'サンプルデータ'; }
+  else {
+    out.name = raw.name || raw.code || out.name;
+    out.code = raw.code && raw.code !== out.name ? raw.code : '';
+  }
+  const n = raw.bars.length - 1, c = raw.bars[n] && raw.bars[n].c;
+  if(!isNum(c)) return out;
+  out.px = fmtNum(c, raw.currency, raw.code);
+  const iv = on ? state.interval : t.interval;
+  const base = isIntradayIv(iv)
+    ? (isNum(raw.prevClose) && raw.prevClose > 0 ? raw.prevClose : null)
+    : (n > 0 && raw.bars[n - 1] && isNum(raw.bars[n - 1].c) ? raw.bars[n - 1].c : null);
+  if(isNum(base) && base){
+    const pc = (c - base) / base * 100;
+    out.chg = (pc >= 0 ? '+' : '−') + Math.abs(pc).toFixed(2) + '%';
+    out.cls = pc > 0 ? 'wup' : pc < 0 ? 'wdn' : '';
+  }
+  return out;
+}
 
 /* Push the current state onto the visible controls (used after a tab swap) */
 function syncControls(){
@@ -9612,6 +9860,9 @@ function showSection(k, quiet){
      利用者の選んだ束を勝手に書き換えないようにするためです。 */
   if(!quiet) Store.set('section', k);
   secShown = k;
+  /* スマホで束の画面を見ているなら、下のメニューの印も一緒に動かします */
+  if(!quiet && typeof screenNow !== 'undefined' && screenNow !== 'chart' && screenNow !== k
+     && document.body.classList.contains('botnav')){ screenNow = k; syncScreen(); }
   for(const sc of SECTIONS){
     const box = document.getElementById('sec_' + sc.k);
     if(box) box.classList.toggle('hide', sc.k !== k);
@@ -9644,6 +9895,8 @@ function revealCard(id, quiet){
   const sc = SECTIONS.find(x => x.cards.indexOf(id) >= 0);
   if(!sc) return false;
   showSection(sc.k, quiet);
+  /* スマホ(下のメニュー)では、カードはその束の画面にしかありません */
+  if(!quiet && typeof setScreen === 'function' && document.body.classList.contains('botnav')) setScreen(sc.k);
   const el = document.getElementById(id);
   if(el && el.scrollIntoView) el.scrollIntoView({block:'nearest'});
   return true;
@@ -16056,8 +16309,9 @@ function setTheme(v, stamp){
   document.documentElement.setAttribute('data-theme', v);
   const b = $('#theme');
   if(b){
-    b.textContent = v === 'dark' ? '☾' : v === 'light' ? '☀' : '◐';
-    b.title = `表示テーマ: ${v === 'auto' ? '端末に合わせる' : v === 'dark' ? 'ダーク' : 'ライト'}`;
+    const nm = v === 'auto' ? '端末に合わせる' : v === 'dark' ? 'ダーク' : 'ライト';
+    b.textContent = (v === 'dark' ? '☾' : v === 'light' ? '☀' : '◐') + ' 表示テーマ: ' + nm;
+    b.title = `表示テーマ: ${nm}(押すと切り替わります)`;
   }
   if(isNum(stamp)) Store.set('themeAt', stamp);
 }
@@ -19635,7 +19889,7 @@ async function runSelfTestsInner(){
   state.raw = saved.raw;
   renderBook();
   test('お気に入り名が素通りしない', () => noInjection('#favList', 'お気に入り'));
-  test('履歴の銘柄名が素通りしない', () => noInjection('#histSel', '履歴'));
+  test('履歴(最近見た)の銘柄名が素通りしない', () => noInjection('#histList', '履歴'));
   Book.favs = sanitizeBook(Store.get('favs', []));
   Book.hist = sanitizeBook(Store.get('hist', []));
   renderBook();
@@ -21124,9 +21378,9 @@ async function runSelfTestsInner(){
   }catch(e){ drawUi = (e && e.message) || String(e); }
   finally{ drawBack(); }
   test('作図: マウスで引く・選ぶ・端を動かす・Delete で消す(ツールなしならふだんの操作)', () => drawUi);
-  test('作図: ボタンはチャートの上(CSVを読み込むの横)。線を選んでもツールの欄は開かず、チャートはずれない', () => {
+  test('作図: ボタンはチャートの上(指標の行)。線を選んでもツールの欄は開かず、チャートはずれない', () => {
     try{
-      eq($('#drawToggle').parentElement === $('#csvBtn').parentElement, true, 'CSVを読み込むと同じ行にない');
+      eq($('#drawToggle').parentElement === $('#chipMore').parentElement, true, '指標の行にない');
       eq(!!($('#drawBox').compareDocumentPosition($('#chartHost')) & Node.DOCUMENT_POSITION_FOLLOWING), true, 'ツールの欄がチャートより上にない');
       const b = state.raw.bars, n = b.length;
       Draw.open = false; Draw.tool = ''; Draw.sel = '';
@@ -21327,6 +21581,189 @@ async function runSelfTestsInner(){
       Book.favs = keep.favs; watchRows = keep.rows; favSort = keep.sort; favFilter = keep.filter; favTidy = keep.tidy;
       renderBook();
     }
+  });
+
+  tgroup('銘柄メニューと画面の切り替え(v68)');
+  /* v67 では、チャートの上にタブ・履歴・お気に入り・期間・指標の段が積まれて、
+     チャートはパソコンで 932px、スマホで 1351px の位置から始まっていました
+     (どちらも最初の画面の外)。お知らせの箱を除いた高さで、画面の上半分に
+     始まっていることを確かめます。 */
+  test('チャートは最初の画面の上半分から始まる', () => {
+    const keep = layoutMode;
+    try{
+      applyLayout('auto');
+      if(typeof setScreen === 'function') setScreen('chart');
+      const top = $('#chartHost').getBoundingClientRect().top + window.scrollY;
+      let notes = 0;
+      for(const el of document.querySelectorAll('body > .wrap > .notice'))
+        if(getComputedStyle(el).display !== 'none') notes += el.getBoundingClientRect().height + 16;
+      const vh = window.innerHeight || 800;
+      /* スマホで何かが横にはみ出すと、ページ全体の幅が広がって(412px → 832px)
+         すべてが縮んで見えます。そうなっていないことも */
+      if(document.body.classList.contains('botnav') && window.visualViewport)
+        eq(window.innerWidth <= Math.round(window.visualViewport.width) + 1, true,
+           `ページが横にはみ出している(幅 ${window.innerWidth}px)`);
+      return (top - notes) < vh / 2 ? true
+        : tfail(`チャートの上端 ${Math.round(top)}px(お知らせ ${Math.round(notes)}px を除くと ${Math.round(top - notes)}px)、画面の高さ ${vh}px`);
+    } finally { applyLayout(keep); }
+  });
+  test('ヘッダは1行(検索・分析・☆・⚙)。レイアウト・通貨・テーマ・CSV・セルフテストは ⚙ の中', () => {
+    const h = Math.round($('header').getBoundingClientRect().height);
+    eq(h <= HEAD_TALL, true, `ヘッダが折り返している(${h}px)`);
+    for(const id of ['layoutSel', 'curSel', 'theme', 'csvBtn', 'selfBtn'])
+      eq($('#setMenu').contains($('#' + id)), true, id + ' が ⚙ の中にない');
+    eq($('#setMenu').classList.contains('hide'), true, '最初から開いている');
+    $('#setBtn').click();
+    eq($('#setMenu').classList.contains('hide'), false, '⚙ で開かない');
+    eq($('#setBtn').getAttribute('aria-expanded'), 'true', 'aria-expanded');
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    eq($('#setMenu').classList.contains('hide'), true, 'Esc で閉じない');
+    openSetMenu();
+    document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+    eq($('#setMenu').classList.contains('hide'), true, '外を押しても閉じない');
+    eq(/v\d+/.test($('#menuVer').textContent), true, '版が出ていない');
+    return true;
+  });
+  test('銘柄メニュー: 開いている銘柄は名前・値段・前日比の行で、名前は文字のまま', () => {
+    const keepTabs = Tabs.list.slice(), keepActive = Tabs.active;
+    try{
+      const b = state.raw.bars;
+      const raw = (code, name, c0, c1) => ({code, name, currency: 'JPY', bars: [{t: b[0].t, c: c0}, {t: b[1].t, c: c1}]});
+      Tabs.list = [
+        {id: 91, label: '7203', symbol: '7203', interval: '1d', range: '1y', i0: 0, i1: 0, toggles: {}, compare: []},
+        {id: 92, label: '9999', symbol: '9999', interval: '1d', range: '1y', i0: 0, i1: 0, toggles: {}, compare: [],
+         raw: raw('9999', XSS, 100, 90)},
+        {id: 93, label: '新規', symbol: '', interval: '1d', range: '1y', i0: 0, i1: 0, toggles: {}, compare: [], pristine: true}];
+      Tabs.active = 0;
+      Tabs.render();
+      const rows = $$('#tabs .tabrow');
+      eq(rows.length, 3, '行の数');
+      eq(rows[0].classList.contains('on'), true, '見ている銘柄の印');
+      eq(rows[0].querySelector('.tlabel').getAttribute('aria-selected'), 'true', 'aria-selected');
+      eq(rows[1].querySelector('.tpx') && rows[1].querySelector('.tpx').textContent, fmtNum(90, 'JPY', '9999'), '値段');
+      eq(rows[1].querySelector('.tch') && rows[1].querySelector('.tch').textContent, '−10.00%', '前日比');
+      eq(!!rows[1].querySelector('.tch.wdn'), true, '下げの色');
+      eq(rows[2].querySelector('.tn b').textContent, '新規', 'まだ空のタブ');
+      eq(!!rows[2].querySelector('.tpx'), false, '空のタブに値段');
+      eq(!!$('#tabAdd'), true, '＋ が無い');
+      eq($('#stockNav').contains($('#tabs')), true, 'メニューの中に無い');
+      return noInjection('#tabs', '開いている銘柄');
+    } finally { Tabs.list = keepTabs; Tabs.active = keepActive; Tabs.render(); }
+  });
+  test('最近見た: 「履歴から選ぶ」の代わりに一覧で並び、押すとその銘柄を開く', () => {
+    const keepH = Book.hist.slice(), keepRun = run, keepSym = $('#sym').value;
+    let asked = null;
+    try{
+      Book.hist = [{code: 'AAPL', name: 'Apple', price: 231.4, cur: 'USD', at: 2},
+                   {code: '8267', name: 'イオン', price: 3512, cur: 'JPY', at: 1}];
+      renderBook();
+      const items = $$('#histList .hitem');
+      eq(items.length, 2, '行の数');
+      eq(items[0].dataset.code, 'AAPL', '新しい順');
+      eq(items[0].querySelector('.hn b').textContent, 'Apple', '名前');
+      eq(items[0].querySelector('.hc').textContent, 'AAPL', 'コード');
+      eq(items[0].querySelector('.hp').textContent, fmtNum(231.4, 'USD', 'AAPL'), '見たときの値');
+      eq($('#histCount').textContent, '2', '件数');
+      eq($('#histClear').classList.contains('hide'), false, '消すボタン');
+      eq(!!$('#histSel'), false, '古い選択欄が残っている');
+      run = () => { asked = $('#sym').value; };
+      items[1].click();
+      eq(asked, '8267', '押しても開かない');
+      Book.hist = [];
+      renderBook();
+      eq(!!$('#histList .histempty'), true, '空のときの案内');
+      eq($('#histClear').classList.contains('hide'), true, '空なのに消すボタン');
+      return true;
+    } finally {
+      run = keepRun; Book.hist = keepH; $('#sym').value = keepSym; renderBook();
+    }
+  });
+  test('銘柄メニュー: 広い画面は左に出しっぱなし(畳める)、狭い画面は ☰ で引き出し、選ぶと閉じる', () => {
+    const keepPref = navDockPref, keepMode = layoutMode;
+    try{
+      applyLayout('auto');
+      const w = window.innerWidth || 1024;
+      if(navDockable(w)){
+        eq(document.body.classList.contains('navdock'), true, '広い画面で出ていない');
+        const nr = $('#stockNav').getBoundingClientRect();
+        eq(Math.round(nr.width), NAV_W, 'メニューの幅');
+        const wr = document.querySelector('body > .wrap').getBoundingClientRect();
+        eq(wr.left >= nr.right - 1, true, '本文がメニューの下に潜っている');
+        eq(document.documentElement.scrollWidth <= w, true, '横にはみ出している');
+        /* 1カラムでも本文はメニューの右に(2カラムとは別の決まりで置いているので) */
+        applyLayout('one');
+        const wr1 = document.querySelector('body > .wrap').getBoundingClientRect();
+        eq(wr1.left >= $('#stockNav').getBoundingClientRect().right - 1, true, '1カラムで本文がメニューの下に潜っている');
+        applyLayout('auto');
+        setNavDock(false);
+        eq(document.body.classList.contains('navdock'), false, '畳めない');
+        eq(getComputedStyle($('#stockNav')).display, 'none', '畳んだのに見えている');
+        eq(Store.get('navDock', true), false, '畳んだことを覚えない');
+        $('#navBtn').click();
+        eq(document.body.classList.contains('navdock'), true, '☰ で出し直せない');
+      } else {
+        eq(document.body.classList.contains('navdock'), false, '狭い画面で出しっぱなしになっている');
+        eq(getComputedStyle($('#stockNav')).display, 'none', '閉じているのに見えている');
+        $('#navBtn').click();
+        eq(document.body.classList.contains('navopen'), true, '☰ で開かない');
+        eq(getComputedStyle($('#stockNav')).display, 'flex', '開いたのに見えない');
+        eq($('#navBtn').getAttribute('aria-expanded'), 'true', 'aria-expanded');
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        eq(document.body.classList.contains('navopen'), false, 'Esc で閉じない');
+        openNav();
+        $('#navScrim').click();
+        eq(document.body.classList.contains('navopen'), false, '外(暗い所)を押しても閉じない');
+        openNav(); navPicked();
+        eq(document.body.classList.contains('navopen'), false, '選んだあと閉じない');
+      }
+      applyLayout('full');
+      eq(document.body.classList.contains('navdock') || document.body.classList.contains('navopen'), false,
+         '全画面でメニューが出ている');
+      return true;
+    } finally {
+      closeNav(true);
+      navDockPref = keepPref; Store.set('navDock', keepPref); applyLayout(keepMode);
+    }
+  });
+  test('スマホの下のメニュー: チャートと5つの束を画面ごと切り替える', () => {
+    const keepMode = layoutMode, keepSec = Store.get('section', 'read'), keepScr = screenNow;
+    const forced = !document.body.classList.contains('botnav');
+    try{
+      applyLayout('one');
+      /* パソコン幅では出ない場面なので、ここでだけ「狭い画面」にします */
+      if(forced) document.body.classList.add('botnav');
+      setScreen('chart');
+      const vis = el => getComputedStyle(el).display !== 'none';
+      eq($$('#botNav .bnbtn').length, SECTIONS.length + 1, 'ボタンの数');
+      eq(vis($('#botNav')), true, '下のメニューが見えない');
+      eq(vis($('#secBarHost')), false, '束の帯と二重');
+      eq(vis($('#colMain')) && !vis($('#colSide')), true, 'チャートの画面');
+      $('#botNav [data-scr="cmp"]').click();
+      eq(vis($('#colMain')), false, '束の画面でチャートが出ている');
+      eq(vis($('#ctlTime')), false, '束の画面で期間の行が出ている');
+      eq(vis($('#colSide')) && vis($('#cmpPickCard')), true, '比べるのカードが出ない');
+      eq($('#botNav [data-scr="cmp"]').getAttribute('aria-current'), 'page', '押した所の印');
+      eq(!!$('#botNav [data-scr="chart"]').getAttribute('aria-current'), false, '印が2つ');
+      $('#botNav [data-scr="chart"]').click();
+      eq(vis($('#colMain')) && !vis($('#colSide')), true, 'チャートに戻れない');
+      /* チャートの画面から「◯◯のカードを開く」を押したとき */
+      revealCard('alertCard');
+      eq(screenNow, 'set', 'カードへの案内で、その束の画面が開かない');
+      eq(vis($('#alertCard')) && !vis($('#colMain')), true, '案内した先のカードが見えない');
+      eq($('#botNav [data-scr="set"]').getAttribute('aria-current'), 'page', '案内した先の印');
+      return true;
+    } finally {
+      if(forced) document.body.classList.remove('botnav');
+      Store.set('section', keepSec); showSection(keepSec, true);
+      screenNow = keepScr; applyLayout(keepMode);
+    }
+  });
+  test('起動の案内は最初の1回だけ・くわしい注意書きは畳んである', () => {
+    eq(Store.get('introSeen', false), true, '見たことを覚えていない');
+    const d = document.querySelector('footer details.fnotes');
+    eq(!!d && !d.open, true, '注意書きが畳まれていない');
+    eq(/Lorentzian/.test(d ? d.textContent : ''), true, '中身が無い');
+    return true;
   });
 
   tgroup('保存と復元');
@@ -24447,8 +24884,23 @@ cv.addEventListener('keydown', e => {
 function applyLayout(mode){
   if(mode) layoutMode = mode;
   const w = window.innerWidth || 1024;
-  const two = layoutMode === 'two' || (layoutMode === 'auto' && w >= 1180);
+  /* 銘柄メニューを左に出しっぱなしにするか(v68)。そのぶん本文が狭くなるので、
+     2カラムにするかどうかは<b>メニューを除いた幅</b>で決めます。 */
+  const dock = layoutMode !== 'full' && navDockable(w) && navDockPref;
+  document.body.classList.toggle('navdock', dock);
+  if(dock || layoutMode === 'full') closeNav(true);
+  const room = w - (dock ? NAV_W : 0);
+  const two = layoutMode === 'two' || (layoutMode === 'auto' && room >= (dock ? 1000 : 1180));
   document.body.classList.toggle('two', two && layoutMode !== 'full');
+  /* スマホの下のメニュー: 1カラムの狭い画面だけ */
+  const bot = !two && layoutMode !== 'full' && w < BOTNAV_MAX;
+  document.body.classList.toggle('botnav', bot);
+  syncScreen();
+  const nb = $('#navBtn');
+  if(nb){
+    nb.setAttribute('aria-expanded', String(dock || document.body.classList.contains('navopen')));
+    nb.title = navDockable(w) ? (dock ? '銘柄メニューを畳む' : '銘柄メニューを出す') : '銘柄メニュー';
+  }
   const wasFull = document.body.classList.contains('chart-full');
   document.body.classList.toggle('chart-full', layoutMode === 'full');
   /* 全画面に入ったら上から。下へ流れたまま入ると、測った上の余白と合いません */
@@ -24544,6 +24996,153 @@ $('#fullExit').addEventListener('click', () => {
 addEventListener('keydown', e => {
   if(e.key === 'Escape' && layoutMode === 'full'){ applyLayout('auto'); saveWorkspaceSoon(); }
 });
+
+
+/* ============================================================
+   v68 銘柄メニュー・表示と設定・スマホの下のメニュー
+   ============================================================ */
+const NAV_W = 236;             /* CSS の --navw と同じ */
+const NAV_DOCK_MIN = 1100;     /* これより広ければ、メニューを左に出しっぱなしにできます */
+const BOTNAV_MAX = 900;        /* これより狭い1カラムの画面で、下のメニューを出します */
+const navDockable = w => w >= NAV_DOCK_MIN;
+let navDockPref = Store.get('navDock', true) !== false;
+let navReturn = null;          /* 引き出す前にフォーカスがあった場所(閉じたら戻します) */
+
+function navIsDrawer(){ return !document.body.classList.contains('navdock'); }
+function openNav(){
+  if(!navIsDrawer() || layoutMode === 'full') return;
+  if(document.body.classList.contains('navopen')) return;
+  navReturn = document.activeElement;
+  closeSetMenu(true);
+  document.body.classList.add('navopen');
+  $('#navBtn').setAttribute('aria-expanded', 'true');
+  const nav = $('#stockNav');
+  nav.setAttribute('role', 'dialog');
+  nav.setAttribute('aria-modal', 'true');
+  nav.scrollTop = 0;
+  try { $('#navClose').focus({preventScroll: true}); } catch(e){}
+}
+function closeNav(quiet){
+  if(!document.body.classList.contains('navopen')) return;
+  document.body.classList.remove('navopen');
+  const nav = $('#stockNav');
+  nav.removeAttribute('role');
+  nav.removeAttribute('aria-modal');
+  const nb = $('#navBtn');
+  if(nb) nb.setAttribute('aria-expanded', String(document.body.classList.contains('navdock')));
+  if(!quiet && navReturn && navReturn.focus && document.contains(navReturn)){
+    try { navReturn.focus({preventScroll: true}); } catch(e){}
+  }
+  navReturn = null;
+}
+/* 出しっぱなし ⇔ 畳む(広い画面だけ)。端末ごとに覚えます */
+function setNavDock(on){
+  navDockPref = !!on;
+  Store.set('navDock', navDockPref);
+  applyLayout();
+}
+/* メニューで銘柄を選んだあと。引き出していたら閉じ、スマホはチャートの画面へ */
+function navPicked(){
+  closeNav(true);
+  if(document.body.classList.contains('botnav')) setScreen('chart');
+}
+$('#navBtn').addEventListener('click', () => {
+  closeSetMenu(true);
+  const w = window.innerWidth || 1024;
+  if(navDockable(w) && layoutMode !== 'full'){ setNavDock(!document.body.classList.contains('navdock')); return; }
+  if(document.body.classList.contains('navopen')) closeNav(); else openNav();
+});
+$('#navClose').addEventListener('click', () => closeNav());
+$('#navScrim').addEventListener('click', () => closeNav());
+$('#navFold').addEventListener('click', () => { setNavDock(false); try { $('#navBtn').focus(); } catch(e){} });
+
+/* --- ⚙ 表示と設定 --- */
+function closeSetMenu(quiet){
+  const m = $('#setMenu');
+  if(!m || m.classList.contains('hide')) return;
+  m.classList.add('hide');
+  $('#setBtn').setAttribute('aria-expanded', 'false');
+  if(!quiet && m.contains(document.activeElement)){ try { $('#setBtn').focus(); } catch(e){} }
+}
+function openSetMenu(){
+  const m = $('#setMenu');
+  closeNav(true);
+  m.classList.remove('hide');
+  $('#setBtn').setAttribute('aria-expanded', 'true');
+}
+$('#setBtn').addEventListener('click', () => {
+  if($('#setMenu').classList.contains('hide')) openSetMenu(); else closeSetMenu();
+});
+/* 外を押したら閉じます。選択欄(レイアウト・通貨)はその場で変わるので、
+   変えたあとも開いたまま(続けて別のものを変えられるように) */
+addEventListener('pointerdown', e => {
+  if(!e.target.closest('.setwrap')) closeSetMenu(true);
+});
+/* ボタンは押したら閉じます(テーマは続けて押して選ぶので開いたまま) */
+$('#setMenu').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if(b && b.id !== 'theme') closeSetMenu(true);
+});
+addEventListener('keydown', e => {
+  if(e.key !== 'Escape') return;
+  if(!$('#setMenu').classList.contains('hide')){ closeSetMenu(); return; }
+  if(document.body.classList.contains('navopen')) closeNav();
+});
+
+/* --- スマホの下のメニュー ---
+   「チャート」と5つの束(判定・吸い出し・比べる・表示・設定)を画面ごと
+   切り替えます。いままでは束のカードがチャートの下に続いていて、
+   たどり着くまで画面何枚ぶんも流していました。 */
+const BN_ICON = {
+  chart: '<path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/>',
+  read:  '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  fetch: '<path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/>',
+  cmp:   '<path d="M5 8h13"/><path d="M15 4.5L18.5 8 15 11.5"/><path d="M19 16H6"/><path d="M9 12.5L5.5 16 9 19.5"/>',
+  view:  '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  set:   '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/>'
+};
+let screenNow = 'chart';                 /* 'chart' か、束のキー */
+const screenScroll = Object.create(null);  /* 画面ごとのスクロール位置(戻ったとき元の場所へ) */
+function buildBotNav(){
+  const nav = $('#botNav');
+  if(!nav || nav.childElementCount) return;
+  const items = [{k: 'chart', label: 'チャート'}].concat(SECTIONS.map(x => ({k: x.k, label: x.label})));
+  nav.innerHTML = items.map(x =>
+    `<button class="bnbtn" data-scr="${esc(x.k, 10)}">`
+    + `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"`
+    + ` stroke-linejoin="round" aria-hidden="true">${BN_ICON[x.k] || ''}</svg>`
+    + `<span>${esc(x.label, 8)}</span></button>`).join('');
+  nav.addEventListener('click', e => {
+    const b = e.target.closest('[data-scr]');
+    if(b) setScreen(b.dataset.scr);
+  });
+}
+function setScreen(k){
+  const valid = k === 'chart' || SECTIONS.some(x => x.k === k);
+  if(!valid) k = 'chart';
+  const bot = document.body.classList.contains('botnav');
+  const prev = screenNow;
+  if(bot) screenScroll[prev] = window.scrollY || 0;
+  screenNow = k;
+  if(k !== 'chart') showSection(k);
+  syncScreen();
+  if(!bot || prev === k) return;
+  /* 開いた画面の、前に見ていた位置へ(初めてなら一番上) */
+  const y = screenScroll[k] || 0;
+  try { window.scrollTo({top: y, behavior: 'instant'}); } catch(e){ window.scrollTo(0, y); }
+  /* チャートは隠れているあいだに幅を測れないので、戻ったら描き直します */
+  if(k === 'chart') requestAnimationFrame(() => { try { redraw(); paint(); } catch(e){} });
+}
+function syncScreen(){
+  const bot = document.body.classList.contains('botnav');
+  const chart = !bot || screenNow === 'chart';
+  document.body.classList.toggle('scr-chart', bot && chart);
+  document.body.classList.toggle('scr-sec', bot && !chart);
+  for(const b of document.querySelectorAll('#botNav .bnbtn')){
+    const on = bot && (b.dataset.scr === (chart ? 'chart' : screenNow));
+    if(on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+}
 
 /* ---- resize -------------------------------------------------------- */
 let rAF = null;
@@ -25513,7 +26112,7 @@ async function run(switched){
     }
     notice(`<b>${esc(raw, 24)}</b> のデータを取得できませんでした。`
       + `ブラウザから外部サイトへの直接アクセスが制限されている環境では、無料の中継サーバー経由でも取得できないことがあります。`
-      + `その場合は <b>「CSVを読み込む」</b> から、Yahoo!ファイナンスや証券会社でダウンロードした日足CSVを読み込んでください(日付・始値・高値・安値・終値・出来高の列があれば自動判別します)。`
+      + `その場合は <b>「⚙ 表示と設定」→「CSVを読み込む」</b> から、Yahoo!ファイナンスや証券会社でダウンロードした日足CSVを読み込んでください(日付・始値・高値・安値・終値・出来高の列があれば自動判別します)。`
       + (err.detail ? `<br><span style="font-size:11px;opacity:.7">詳細: ${esc(err.detail, 160)}</span>` : ''), true);
   }finally{ setBusy(false); }
 }
@@ -25522,10 +26121,17 @@ async function run(switched){
 $('#tabs').addEventListener('click', e => {
   const close = e.target.closest('[data-close]');
   if(close){ Tabs.close(+close.dataset.close); return; }
-  if(e.target.id === 'tabAdd'){ Tabs.add(''); return; }
+  if(e.target.closest('#tabAdd')){
+    Tabs.add('');
+    /* 引き出したメニューは閉じて、銘柄を入れる欄へ */
+    navPicked();
+    try { $('#sym').focus(); } catch(err){}
+    return;
+  }
   const lab = e.target.closest('.tlabel');
   if(lab){
     const i = +lab.dataset.i;
+    navPicked();
     if(i === Tabs.active) return;
     /* a stream subscribed for the old tab must not feed the new one */
     if(Stream.state !== 'off'){ Stream.disconnect(); $('#liveSel').value = 'off'; stopLive(); }
@@ -25543,6 +26149,7 @@ $('#favList').addEventListener('click', e => {
   const b = e.target.closest('[data-code]');
   if(!b) return;
   $('#sym').value = b.dataset.code;
+  navPicked();
   run();
 });
 /* フォルダの選び直し。「新しいフォルダ…」だけ名前を聞きます。 */
@@ -25581,9 +26188,11 @@ $('#favNewFolder').addEventListener('click', () => {
   setFavFilter(v);
   renderBook();
 });
-$('#histSel').addEventListener('change', e => {
-  if(!e.target.value) return;
-  $('#sym').value = e.target.value;
+$('#histList').addEventListener('click', e => {
+  const b = e.target.closest('[data-code]');
+  if(!b) return;
+  $('#sym').value = b.dataset.code;
+  navPicked();
   run();
 });
 $('#histClear').addEventListener('click', () => Book.clearHist());
@@ -26363,6 +26972,8 @@ $('#updBarX').addEventListener('click', () => Upd.dismiss());
   if(vt) vt.textContent = APP_VER + ' ・ ' + APP_DATE;
   const vl = $('#verLine');
   if(vl) vl.textContent = 'このファイルは ' + APP_VER + '(' + APP_DATE + ')';
+  const mv = $('#menuVer');
+  if(mv) mv.textContent = 'テクニカル分析 ' + APP_VER + ' ・ ' + APP_DATE;
   setPreset(state.interval);
   buildRanges();
   showPreset();
@@ -26395,10 +27006,19 @@ $('#updBarX').addEventListener('click', () => Upd.dismiss());
   renderNews(null);
   renderFundCard();
   apply(demoData());
-  notice('起動時はサンプルデータを表示しています。上の入力欄に銘柄コードを入れて「分析」を押してください。'
-       + ' タブ(＋)で複数銘柄を並行表示、★でお気に入り登録できます。');
+  /* 使いかたの案内は最初の1回だけ(毎回チャートの上に3行ぶん居座っていました) */
+  if(!Store.get('introSeen', false)){
+    notice('上の入力欄に銘柄名かコードを入れて「分析」を押してください(いまはサンプルデータです)。'
+         + ' ☰ の銘柄メニューで、開いている銘柄・お気に入り・最近見た銘柄を切り替えられます。'
+         + '★でお気に入りに入ります。');
+    Store.set('introSeen', true);
+  } else notice('');
   $('#selfBtn').addEventListener('click', async () => {
     $('#selfBtn').disabled = true;
+    /* テストはチャートを測るので、スマホでは走らせるあいだチャートの画面に
+       します。結果のカードは「設定」の束にあるので、終わったらそちらへ。 */
+    const botRun = document.body.classList.contains('botnav');
+    if(botRun) setScreen('chart');
     wsRestoring = true;                    /* freeze persistence for the run */
     $('#selfWrap').classList.remove('hide');
     $('#selfSummary').innerHTML = '<div class="vsub">テストを実行しています…</div>';
@@ -26415,12 +27035,15 @@ $('#updBarX').addEventListener('click', () => Upd.dismiss());
       subOneHold = false; subOneForce = false;
       $('#selfBtn').disabled = false;
     }
+    if(botRun && document.body.classList.contains('botnav')) setScreen('set');
+    else revealCard('selfWrap', true);
     $('#selfWrap').scrollIntoView({block:'start'});
   });
   /* 束は<b>セルフテストより前</b>に組みます。あとに置いていたので、
      テスト用に開いた画面ではカードが束に入っておらず、
      「カードが迷子」の試験がテストのせいで落ちていました。 */
   try { buildChipGroups(); buildSections(); } catch(e){}
+  try { buildBotNav(); syncScreen(); } catch(e){}
 
   if(/(^|[#&])selftest/.test(location.hash)){
     /* running the tests must never stand in for the user's real session */
