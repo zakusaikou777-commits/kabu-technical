@@ -1220,9 +1220,10 @@ body.botnav #setMore{order:-1}
 
   <div class="card" id="aiCard">
     <h2>AIに分析を頼む</h2>
-    <p class="qsrc" style="margin:0 0 10px">この銘柄のデータ(シグナル・指標の数値・決算・需給・取得したニュース・直近120本の値動き)に
-      <b>AIへの依頼文</b>を付けてコピーします。Claude などのAIのチャットに貼ると、ニュース・決算・マクロ経済・為替を
-      Web検索で集めて、<b>現状分析・チャートパターンの判定・今後の見通し(強気・基本・弱気の3つのシナリオ)を図つきで</b>書いてくれます。
+    <p class="qsrc" style="margin:0 0 10px">この銘柄のデータ(シグナル・指標の数値・決算・需給・取得したニュース・直近120本の値動き)と、
+      <b>世界の市場の数字</b>(日経平均・NYダウ・半導体株・ディフェンシブ株・米国債・ドル円・原油など)に
+      <b>AIへの依頼文</b>を付けてコピーします。Claude などのAIのチャットに貼ると、ニュース・決算・マクロ経済・為替に加えて、
+      国際情勢(中東など)・資金の移り方・国内の政策や法案(消費税など)もWeb検索で集めて、<b>現状分析・チャートパターンの判定・今後の見通し(強気・基本・弱気の3つのシナリオ)を図つきで</b>書いてくれます。
       チャートパターンの判定のため、主な山と谷(高値・安値の転換点)と、アプリの判定(上の「チャートパターン」)も渡して、AIに確かめてもらいます。</p>
     <div class="filters" style="margin-bottom:8px;align-items:flex-end">
       <label class="opt">見通しの期間
@@ -1239,6 +1240,10 @@ body.botnav #setMore{order:-1}
       <button class="chip" id="aiTxt" style="border-style:dashed">.txt で保存</button>
     </div>
     <p class="qsrc" id="aiMsg" role="status" style="margin:0"></p>
+    <div class="filters" id="aiMkt" style="margin:8px 0 0;align-items:center">
+      <span class="qsrc" id="aiMktTxt" role="status" style="margin:0;flex:1 1 200px"></span>
+      <button class="chip" id="aiMktGet">市場の数字を取り直す</button>
+    </div>
     <details class="aitips">
       <summary>使い方とコツ</summary>
       <ol>
@@ -1924,7 +1929,7 @@ body.botnav #setMore{order:-1}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v74';
+const APP_VER = 'v75';
 const APP_DATE = '2026-12-12';
 
 /* ============================================================
@@ -7294,6 +7299,7 @@ function renderSignals(){
      </div>`).join('');
   /* 判定の束のチャートパターン(v71)も、同じ時に出し直します */
   try { renderPatterns(); } catch(e){}
+  try { aiMktAuto(); } catch(e){}
 }
 
 /* ---- table view (the WCAG-clean twin of the chart) ------------------ */
@@ -18083,48 +18089,71 @@ function aiMarket(){
 }
 
 /* 調べてほしいこと。市場ごとに、株価を動かすものが違います */
+const AI_WORLD = '世界の株式市場: NYダウ・S&P500・ナスダック・半導体株(SOX指数)の流れ。資金がどこからどこへ動いているか'
+  + '(半導体・ハイテク株から、生活必需品・公益・医薬品・防衛などのディフェンシブ株へ。株から国債へ、など)';
+const AI_GEO = '地政学: 中東(イスラエル・イランなど)、ロシア・ウクライナ、米中の対立など、いま市場が気にしている国際情勢と、その進み具合'
+  + '(停戦・和平への期待や、緊張の高まり)';
 const AI_RESEARCH = {
   jp: [
     'この会社の最近のニュースと適時開示(直近3か月ほど)',
     '直近の決算: 売上・営業利益の前年同期比、会社の通期予想に対する進捗、業績予想や配当の修正。次の決算発表日と、市場の予想(コンセンサス)',
     '業界・競合の動きと、関係するテーマや材料',
-    'マクロ経済: 日銀と米国FRBの金融政策、日米の金利、景気の指標',
+    'マクロ経済: 日銀と米国FRBの金融政策、日米の金利、景気の指標(物価・賃金・個人消費など)',
+    AI_WORLD + '。それがこの銘柄に追い風か向かい風か',
+    AI_GEO + '。原油・為替・物流・景気を通じて、この会社にどう効くか',
+    '商品: 原油(WTI)・金などの値動きと、この会社のコスト(燃料・電気代・原材料・物流費)や、お客の財布(ガソリン代・電気代)への影響',
     '為替: ドル円の水準と方向。この会社は円安と円高のどちらで得をするか(会社の想定為替レートが分かれば、いまのレートとの差も)',
-    '市場全体: 日経平均・TOPIXの地合い、海外投資家の売買の動き'
+    '国内の政策と法案: 税制(消費税の減税など)、補正予算・経済対策、この業界に関わる規制。国会での審議の進み具合と、'
+      + '成立したとき・しなかったときに、この会社の売上・利益や、お客の消費にどう効くか',
+    '市場全体: 日経平均・TOPIXの最新の終値と地合い、海外投資家の売買の動き。この銘柄が日経平均より強いか弱いか'
   ],
   us: [
     'この会社の最近のニュースとSECへの提出書類(8-Kなど)',
     '直近の決算: 売上・EPSが市場予想を上回ったか、会社のガイダンス(見通し)。次の決算発表日と市場予想',
     '業界・競合の動きと、関係するテーマや材料',
     'マクロ経済: FRBの金融政策、米国の金利(10年債)、雇用・物価などの景気の指標',
+    AI_WORLD + '。この銘柄はどちらの側か',
+    AI_GEO + '。関税や輸出規制も含めて、この会社にどう効くか',
+    '商品: 原油(WTI)・金などの値動きと、この会社のコストや需要への影響',
+    '政策と議会: 関税・税制・規制・予算などの法案や大統領令の進み具合と、この会社への影響',
     '為替: ドルの強さ。日本から円で持つ場合、ドル円の動きが円での損益にどう効くか',
-    '市場全体: S&P500・NASDAQの地合い'
+    '市場全体: S&P500・NASDAQの最新の終値と地合い、VIX(恐怖指数)。この銘柄が指数より強いか弱いか'
   ],
   fx: [
     '両方の通貨の中央銀行の方針と、次の会合で予想されていること',
     '2つの国の金利差(2年債・10年債)の動き',
     '重要な経済指標(雇用・物価・GDPなど)の最近の結果と、これからの予定',
-    '要人の発言や、為替介入の可能性',
+    '要人の発言や、為替介入の可能性。選挙や財政(減税・国債の増発など)の話',
+    AI_GEO + '。有事のときに買われる通貨・売られる通貨',
     'リスク選好(株価・原油・金など)とのつながりと、投機筋の持ち高(CFTC)'
   ],
   future: [
     'この先物の対象(株価指数・原油・金など)の需給と最近のニュース',
     'マクロ経済: 金融政策、金利、景気の指標、ドルの強さ',
+    AI_GEO + '。この先物の対象にどう効くか',
+    '資金の移り方(株・債券・商品のあいだ、半導体・ハイテク株とディフェンシブ株のあいだ)',
     '限月の乗り換え(データはいちばん近い限月をつないだもの)の影響'
   ],
   index: [
     'この指数に関わる最近のニュース',
     '主な構成銘柄の決算の流れと、指数全体の割安・割高(PERなど)',
     'マクロ経済: 金融政策、金利、景気の指標',
+    AI_WORLD,
+    AI_GEO + '。原油(WTI)の値動きも含めて、この指数にどう効くか',
+    '政策と法案: 税制・財政・規制の進み具合と、指数への影響',
     '為替: ドル円など、この指数に効く通貨の動き'
   ],
   crypto: [
     '最近のニュース(規制、ETFの資金の出入り、大口の動き)',
-    'マクロ経済: FRBの金融政策、ドルの強さ、株式市場のリスク選好'
+    'マクロ経済: FRBの金融政策、ドルの強さ、株式市場のリスク選好',
+    'リスク資産全体の流れ(ナスダック・半導体株・金)と、地政学のニュース'
   ],
   other: [
     'この銘柄の最近のニュースと、業績・決算(株式なら)',
     'マクロ経済: 金融政策、金利、景気の指標',
+    AI_WORLD,
+    AI_GEO + '。原油・金の値動きも含めて、この銘柄にどう効くか',
+    '政策と法案: 税制・規制などの進み具合と、この銘柄への影響',
     '為替: この銘柄に効く通貨の動き',
     '市場全体の地合い'
   ]
@@ -18248,6 +18277,127 @@ function aiMacro(){
   return L;
 }
 
+/* 世界の市場の様子(v75)。AI はWeb検索で調べますが、検索で拾える数字は
+   日付が古かったり、別の日の値が混ざったりします(日経平均の最新の終値を
+   拾えないまま書いたレポートがありました)。日経平均・米国株・半導体株・
+   ディフェンシブ株・国債・原油などの日足の終値を、アプリで先に取って渡します。
+   「AIに分析を頼む」の欄が画面に入ったときに裏で取り、30分は使い回します
+   (コピーを押してから取りに行くと待たされるうえ、待つあいだにブラウザが
+   クリップボードへの書き込みを断ることがあるので) */
+const AI_MKT = [
+  {s: '^N225',    n: '日経平均'},
+  {s: '1306.T',   n: 'TOPIX連動ETF(1306)'},
+  {s: '^DJI',     n: 'NYダウ'},
+  {s: '^GSPC',    n: 'S&P500'},
+  {s: '^IXIC',    n: 'ナスダック総合'},
+  {s: '^SOX',     n: 'フィラデルフィア半導体株指数(SOX)'},
+  {s: 'XLP',      n: '米国の生活必需品株ETF(XLP・ディフェンシブ)'},
+  {s: 'XLU',      n: '米国の公益株ETF(XLU・ディフェンシブ)'},
+  {s: 'ITA',      n: '米国の防衛・航空宇宙株ETF(ITA)'},
+  {s: '^VIX',     n: 'VIX(恐怖指数)', pt: true},
+  {s: '^TNX',     n: '米国10年債利回り(%)', pt: true},
+  {s: 'TLT',      n: '米国の長期国債ETF(TLT・買われると上がる)'},
+  {s: 'USDJPY=X', n: 'ドル円'},
+  {s: 'CL=F',     n: 'WTI原油先物(ドル)'},
+  {s: 'GC=F',     n: '金先物(ドル)'}
+];
+const AI_MKT_TTL = 30 * 60 * 1000;      /* 30分は取り直さない */
+const AI_MKT_WAIT = 3000;               /* コピーのときに取得中なら、ここまで待つ */
+const AI_MKT_RETRY = 5 * 60 * 1000;     /* 1件も取れなかったら、裏では5分あけて取り直す */
+const AiMkt = {at: 0, rows: [], fail: 0, tried: false, triedAt: 0, busy: null, near: false, wait: AI_MKT_WAIT};
+
+/* 終値と、1日・5日・20日(営業日)前からの変化。利回りと VIX は差(ポイント)、ほかは % */
+function aiMktRow(m, bars){
+  const c = (bars || []).map(b => b && b.c);
+  let n = c.length - 1;
+  while(n >= 0 && !isNum(c[n])) n--;
+  if(n < 1) return null;
+  const chg = k => {
+    let i = n - k;
+    while(i >= 0 && !isNum(c[i])) i--;
+    if(i < 0 || !c[i]) return null;
+    return m.pt ? c[n] - c[i] : (c[n] / c[i] - 1) * 100;
+  };
+  return {s: m.s, n: m.n, pt: !!m.pt, last: c[n], date: fmtDate(bars[n], true), d1: chg(1), d5: chg(5), d20: chg(20)};
+}
+/* 1銘柄ぶん。セルフテストで差し替えます */
+async function aiMktFetchOne(m){
+  const r = await fetchYahoo(m.s, '3mo', '1d');
+  return aiMktRow(m, r.bars);
+}
+/* 3本ずつ並べて取ります(15本を一度に投げると、中継が混んで全部遅れます) */
+function aiMktLoad(force){
+  if(AiMkt.busy) return AiMkt.busy;
+  if(!force && AiMkt.rows.length && Date.now() - AiMkt.at < AI_MKT_TTL) return Promise.resolve(AiMkt.rows);
+  AiMkt.busy = (async () => {
+    const out = new Array(AI_MKT.length).fill(null);
+    let next = 0;
+    const worker = async () => {
+      while(next < AI_MKT.length){
+        const k = next++;
+        try{ out[k] = await aiMktFetchOne(AI_MKT[k]); }catch(e){ out[k] = null; }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    const rows = out.filter(Boolean);
+    AiMkt.tried = true;
+    AiMkt.triedAt = Date.now();
+    AiMkt.fail = AI_MKT.length - rows.length;
+    if(rows.length){ AiMkt.rows = rows; AiMkt.at = Date.now(); }
+    return AiMkt.rows;
+  })().finally(() => { AiMkt.busy = null; aiMktShow(); });
+  aiMktShow();
+  return AiMkt.busy;
+}
+function aiMktAuto(){
+  if(!AiMkt.near || selfTesting || AiMkt.busy || !state.raw || aiMarket() === 'demo') return;
+  if(AiMkt.tried && !AiMkt.rows.length && Date.now() - AiMkt.triedAt < AI_MKT_RETRY) return;
+  if(AiMkt.rows.length && Date.now() - AiMkt.at < AI_MKT_TTL) return;
+  aiMktLoad().catch(() => {});
+}
+/* コピーの前に。取得中なら少しだけ待ち、まだ取っていなければ取りに行きます */
+async function aiMktReady(){
+  if(!state.raw || aiMarket() === 'demo') return;
+  const p = aiMktLoad();
+  if(!AiMkt.busy) return;
+  await Promise.race([p.catch(() => {}), new Promise(r => setTimeout(r, AiMkt.wait))]);
+}
+function aiMktStamp(t){
+  const d = new Date(t);
+  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} `
+    + `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function aiMktShow(){
+  const el = $('#aiMktTxt');
+  if(!el) return;
+  let t;
+  if(AiMkt.busy) t = '世界の市場の数字(日経平均・NYダウ・半導体株・原油など)を取っています…';
+  else if(AiMkt.rows.length){
+    t = `世界の市場の数字: ${aiMktStamp(AiMkt.at)} に${AiMkt.rows.length}件取りました(依頼文に入れます)`
+      + (AiMkt.fail ? `。取れなかったもの ${AiMkt.fail}件` : '');
+  }
+  else if(AiMkt.tried) t = '世界の市場の数字を取れませんでした。依頼文には入りません(AIがWeb検索で調べます)';
+  else t = '世界の市場の数字(日経平均・NYダウ・半導体株・原油など)は、この欄を開くと取りに行きます';
+  el.textContent = t;
+  const b = $('#aiMktGet');
+  if(b) b.disabled = !!AiMkt.busy;
+}
+/* 依頼文の「世界の市場の様子」。日足で見ているときは、この銘柄の同じ変化も並べます
+   (日経平均より強いか弱いかを、AI が数字で比べられるように) */
+function aiMktLines(){
+  if(!AiMkt.rows.length) return [];
+  const f = (v, pt) => !isNum(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(pt ? 2 : 1) + (pt ? 'ポイント' : '%');
+  const row = r => `- ${r.n} [${r.s}]: ${csvNum(r.last)}(${r.date}) 1日 ${f(r.d1, r.pt)}・5日 ${f(r.d5, r.pt)}・20日 ${f(r.d20, r.pt)}`;
+  const L = [`アプリが ${aiMktStamp(AiMkt.at)} に Yahoo Finance から取った日足の終値と、1日・5日・20日(営業日)前からの変化です。`
+    + '取引時間中なら途中の値です。日本と米国では時差で最後の日付がずれます。最新の値はWeb検索で確かめてください。'];
+  if(state.raw && state.interval === '1d'){
+    const me = aiMktRow({s: state.raw.code, n: 'この銘柄 ' + state.raw.name}, state.raw.bars);
+    if(me) L.push(row(me));
+  }
+  L.push(...AiMkt.rows.map(row));
+  return L;
+}
+
 function aiPrompt(opts){
   if(!state.raw) throw new Error('先に銘柄を読み込んでください');
   const o = opts || {};
@@ -18259,6 +18409,7 @@ function aiPrompt(opts){
   const stock = ['jp', 'us', 'csv', 'other'].includes(kind);
   const tail = aiTail(o.tail || AI_TAIL);
   const news = aiNews(), macro = aiMacro(), sw = aiSwings(tail.length - 1);
+  const mkt = kind === 'demo' ? [] : aiMktLines();
   const L = [];
   L.push(`# 依頼: ${name} の現状分析と今後の見通し`, '');
   L.push('あなたは経験のある証券アナリストです。下の「データ」は、私が使っているテクニカル分析ツールが'
@@ -18272,6 +18423,8 @@ function aiPrompt(opts){
     L.push('');
     L.push('## 1. 情報を集める(Web検索で)');
     L.push(...AI_RESEARCH[kind].map(x => '- ' + x));
+    if(mkt.length) L.push('- データの「世界の市場の様子」は、アプリが取った日足の終値です。半導体株とディフェンシブ株・国債の値動きの差(資金の移り方)や、'
+      + '原油・VIX・ドル円の動きを読む手がかりにしてください。そのあとの動きや最新の値は、Web検索で確かめてください');
     L.push('- 調べた情報には、日付と出典(リンク)を付けてください。古い情報は古いと分かるように');
     L.push(`- Web検索で最新の値段が分かれば、データの最終足(${last})からどれだけ動いたかも確かめてください`);
     L.push('');
@@ -18282,7 +18435,8 @@ function aiPrompt(opts){
   L.push(`- データの「総合判定」と「シグナル」は${r.items}項目を機械的に集計したものです。うのみにせず、あなたの目で検討し直してください`);
   if(stock && kind !== 'demo') L.push('- ファンダメンタル: 業績の勢いと、割安か割高か(PER・PBRなどを同業他社や過去と比べて)');
   if((kind === 'jp' || kind === 'us') && r.facts.groups.supply.length) L.push('- 需給: 信用残・空売り(データの値)');
-  if(kind !== 'demo') L.push('- ニュース・決算・マクロ経済・為替が、いまの値動きにどう効いているか');
+  if(kind !== 'demo') L.push('- ニュース・決算・マクロ経済・為替・世界の市場の流れ・国際情勢・政策が、いまの値動きにどう効いているか'
+    + '(どれが追い風で、どれが向かい風か。すでに株価に織り込まれていそうか)');
   L.push('');
   L.push(`## ${h + 1}. チャートパターン`);
   L.push('データの「主な山と谷」(大きな流れと、最近の細かな山と谷)と「チャート用の値動き」から、いまのチャートがどのパターンに近いかを、大きな流れと最近の形の両方で判定してください。');
@@ -18302,7 +18456,7 @@ function aiPrompt(opts){
   L.push(`- 期間: ${spans.join('・')}`);
   L.push('- 強気・基本・弱気の3つのシナリオ(チャートパターンの見立ても踏まえて)。それぞれの起こりやすさ(%の目安、合計100%)、期間ごとに想定する価格帯、そうなるきっかけ');
   L.push('- 見方を切り替える価格(この値を下回ったら・上回ったら)');
-  if(kind !== 'demo') L.push('- これからの予定(決算発表、配当の権利日、中央銀行の会合、重要な経済指標など)と、それぞれの影響');
+  if(kind !== 'demo') L.push('- これからの予定(決算発表、配当の権利日、中央銀行の会合、重要な経済指標、法案の採決や選挙、国際情勢の節目など)と、それぞれの影響');
   L.push('');
   L.push(`## ${h + 3}. 図`);
   L.push('描ける環境なら、下の「データ」の数値から実際に図を描いてください(Claude ならアーティファクトで)。値は推測せず、データの値を使ってください。');
@@ -18340,6 +18494,7 @@ function aiPrompt(opts){
       }
       L.push(`### チャート用の値動き(直近${tail.length - 1}本・古い順・CSV)`, '```csv', ...tail, '```', '');
       if(macro.length) L.push('### 金利', ...macro, '');
+      if(mkt.length) L.push('### 世界の市場の様子(アプリで取得)', ...mkt, '');
       if(news.length) L.push('### この銘柄のニュースの見出し(アプリで取得・新しい順)', ...news, '');
       continue;
     }
@@ -18348,7 +18503,8 @@ function aiPrompt(opts){
     L.push('');
   }
   const text = L.join('\n').replace(/\n+$/, '\n');
-  return {text, kind, news: news.length, macro: macro.length > 0, rows: tail.length - 1, swings: sw.big.pts.length + sw.fine.pts.length};
+  return {text, kind, news: news.length, macro: macro.length > 0, mkt: AiMkt.rows.length && mkt.length ? AiMkt.rows.length : 0,
+          rows: tail.length - 1, swings: sw.big.pts.length + sw.fine.pts.length};
 }
 
 /* 書き込み口を1つにしておきます(セルフテストで差し替えるため) */
@@ -23140,6 +23296,224 @@ async function runSelfTestsInner(){
     const src = String(run);
     return eq(/op\.tab\.news\.code !== Ext\.codeKey\(\)\) op\.tab\.news = null/.test(src), true, '後始末がない');
   });
+
+  tgroup('世界の市場の様子(v75)');
+  /* 取得は差し替えた aiMktFetchOne で。AiMkt の中身は最後に戻します */
+  const mktKeep = Object.assign({}, AiMkt, {rows: AiMkt.rows.slice()});
+  const mktBack = () => { Object.assign(AiMkt, mktKeep); AiMkt.rows = mktKeep.rows.slice(); aiMktShow(); };
+  const mktRows = () => AI_MKT.map((m, k) => ({s: m.s, n: m.n, pt: !!m.pt, last: 100 + k, date: '2026/12/11', d1: 0.5, d5: -1.25, d20: 3}));
+  const mktBars = (cs, y) => cs.map((c, i) => ({t: new Date(y || 2026, 10, 1 + i), y: y || 2026, mo: 11, d: 1 + i, o: c, h: c, l: c, c}));
+  test('市場: 調べる銘柄に日経平均・米国株・半導体・ディフェンシブ・国債・原油が入っている', () => {
+    const ss = AI_MKT.map(m => m.s);
+    for(const k of ['^N225', '^DJI', '^GSPC', '^IXIC', '^SOX', 'XLP', 'XLU', 'ITA', '^VIX', '^TNX', 'TLT', 'USDJPY=X', 'CL=F', 'GC=F'])
+      eq(ss.includes(k), true, '足りない: ' + k);
+    eq(new Set(ss).size, ss.length, '重なり');
+    eq(AI_MKT.filter(m => m.pt).map(m => m.s).sort().join(','), '^TNX,^VIX', '差で見るもの');
+    return true;
+  });
+  test('市場: 終値と1日・5日・20日前からの変化(利回りは差)', () => {
+    const cs = Array.from({length: 30}, (_, i) => 100 + i);
+    const r = aiMktRow({s: 'X', n: 'エックス'}, mktBars(cs));
+    eq(r.last, 129, '終値');
+    eq(r.date, '2026/11/30', '日付');
+    eq(Math.abs(r.d1 - (129 / 128 - 1) * 100) < 1e-9, true, '1日');
+    eq(Math.abs(r.d5 - (129 / 124 - 1) * 100) < 1e-9, true, '5日');
+    eq(Math.abs(r.d20 - (129 / 109 - 1) * 100) < 1e-9, true, '20日');
+    const y = aiMktRow({s: '^TNX', n: '利回り', pt: true}, mktBars([4.0, 4.1, 4.3]));
+    eq(Math.abs(y.d1 - 0.2) < 1e-9 && y.pt, true, '利回りの1日の差');
+    eq(y.d5, null, '足りない本数');
+    const gap = mktBars(cs); gap[29].c = NaN;
+    eq(aiMktRow({s: 'X', n: 'x'}, gap).last, 128, '欠けた終値を飛ばさない');
+    eq(aiMktRow({s: 'X', n: 'x'}, mktBars([5])), null, '1本だけ');
+    return true;
+  });
+  let mktLoad = '(未完了)';
+  {
+    const keepOne = aiMktFetchOne;
+    try{
+      let calls = 0, live = 0, peak = 0;
+      aiMktFetchOne = async m => {
+        calls++; live++; peak = Math.max(peak, live);
+        await new Promise(r => setTimeout(r, 5));
+        live--;
+        if(m.s === '^SOX') throw new Error('x');
+        return {s: m.s, n: m.n, pt: !!m.pt, last: 1, date: '2026/12/11', d1: 0, d5: 0, d20: 0};
+      };
+      Object.assign(AiMkt, {at: 0, rows: [], fail: 0, tried: false, triedAt: 0, busy: null});
+      const p1 = aiMktLoad(), p2 = aiMktLoad();
+      const busyTxt = $('#aiMktTxt').textContent, btnOff = $('#aiMktGet').disabled;
+      const rows = await p1;
+      const doneTxt = $('#aiMktTxt').textContent;
+      if(p1 !== p2) mktLoad = '取得中にもう一度呼ぶと二重に取る';
+      else if(calls !== AI_MKT.length) mktLoad = '取りに行った数: ' + calls;
+      else if(peak > 3) mktLoad = '同時に取る数: ' + peak;
+      else if(rows.length !== AI_MKT.length - 1 || AiMkt.fail !== 1 || rows.some(r => r.s === '^SOX')) mktLoad = '取れた数・取れなかった数';
+      else if(!/取っています/.test(busyTxt) || !btnOff) mktLoad = '取得中の表示: ' + busyTxt;
+      else if(!/14件取りました/.test(doneTxt) || !/取れなかったもの 1件/.test(doneTxt) || $('#aiMktGet').disabled) mktLoad = '取れた後の表示: ' + doneTxt;
+      else{
+        await aiMktLoad();
+        if(calls !== AI_MKT.length) mktLoad = '30分以内なのに取り直した';
+        else{
+          aiMktFetchOne = async () => { throw new Error('x'); };
+          const at = AiMkt.at;
+          await aiMktLoad(true);
+          const failTxt = $('#aiMktTxt').textContent;
+          if(AiMkt.rows.length !== AI_MKT.length - 1 || AiMkt.at !== at) mktLoad = '取れなかったとき、前に取った数字を消した';
+          else if(AiMkt.fail !== AI_MKT.length) mktLoad = '取れなかった数';
+          else{
+            AiMkt.rows = [];
+            aiMktShow();
+            mktLoad = /取れませんでした/.test($('#aiMktTxt').textContent) ? true : '取れなかったときの表示: ' + $('#aiMktTxt').textContent;
+          }
+        }
+      }
+    }catch(e){ mktLoad = (e && e.message) || String(e); }
+    finally{ aiMktFetchOne = keepOne; mktBack(); }
+  }
+  test('市場: 3本ずつ取り、30分は使い回し、取れなかったら前の数字を残す', () => mktLoad);
+  test('市場: 依頼文に「世界の市場の様子」を入れる(取れていないとき・サンプルでは入れない)', () => {
+    const keepIv = state.interval;
+    try{
+      AiMkt.rows = mktRows(); AiMkt.at = new Date(2026, 11, 12, 9, 5).getTime();
+      state.interval = '1d';
+      const p = aiAs('8267.T', 'イオン', () => aiPrompt({})), t = p.text;
+      eq(p.mkt, AI_MKT.length, '件数');
+      eq(t.includes('### 世界の市場の様子(アプリで取得)'), true, '節がない');
+      eq(t.indexOf('### チャート用の値動き') < t.indexOf('### 世界の市場の様子'), true, '並び');
+      eq(t.includes('2026/12/12 09:05 に Yahoo Finance から取った'), true, '取った時刻');
+      eq(t.includes('- 日経平均 [^N225]: 100(2026/12/11) 1日 +0.5%・5日 −1.3%・20日 +3.0%'), true, '日経平均の行');
+      eq(t.includes('- 米国10年債利回り(%) [^TNX]: 110(2026/12/11) 1日 +0.50ポイント'), true, '利回りは差');
+      eq(/- この銘柄 イオン \[8267\.T\]: [\d.]+\(\d{4}\/\d\d\/\d\d\) 1日 /.test(t), true, 'この銘柄の行');
+      eq(/世界の市場の様子」は、アプリが取った日足の終値/.test(t), true, '読み方の頼み');
+      state.interval = '1wk';
+      eq(aiAs('8267.T', 'イオン', () => aiPrompt({})).text.includes('- この銘柄 '), false, '週足でこの銘柄の日数の変化');
+      const demo = aiAs('DEMO', 'サンプル銘柄', () => aiPrompt({}));
+      eq(demo.mkt === 0 && !demo.text.includes('世界の市場の様子'), true, 'サンプルに入った');
+      AiMkt.rows = [];
+      const none = aiAs('8267.T', 'イオン', () => aiPrompt({}));
+      eq(none.mkt === 0 && !none.text.includes('世界の市場の様子'), true, '取れていないのに節がある');
+      return true;
+    } finally { state.interval = keepIv; mktBack(); }
+  });
+  test('市場: 国際情勢・資金の移り方・原油・政策と法案を調べてもらう', () => {
+    const jp = aiAs('8267.T', 'イオン', () => aiPrompt({})).text;
+    for(const w of ['中東', 'イスラエル・イラン', 'WTI', '消費税', '国会', '半導体株(SOX指数)', 'ディフェンシブ', '株から国債へ', '日経平均より強いか弱いか', '法案の採決'])
+      eq(jp.includes(w), true, '日本株で足りない: ' + w);
+    eq(/国際情勢・政策が、いまの値動きにどう効いているか/.test(jp), true, '現状分析で結びつけていない');
+    const us = aiAs('NVDA', 'NVIDIA', () => aiPrompt({})).text;
+    for(const w of ['関税', 'VIX', '中東', 'ディフェンシブ', '指数より強いか弱いか'])
+      eq(us.includes(w), true, '米国株で足りない: ' + w);
+    eq(us.includes('消費税'), false, '米国株に消費税');
+    for(const [c, nm] of [['USDJPY=X', 'USD/JPY'], ['^N225', '日経平均'], ['CL=F', '原油'], ['BTC-USD', 'Bitcoin']])
+      eq(/地政学/.test(aiAs(c, nm, () => aiPrompt({})).text), true, '地政学がない: ' + c);
+    return true;
+  });
+  let mktClick = '(未完了)';
+  {
+    const keepOne = aiMktFetchOne, keepClip = aiClip, keepCode = state.raw.code, keepName = state.raw.name;
+    const hold = [];
+    let open = false;
+    try{
+      let got = '';
+      aiClip = async t => { got = t; };
+      state.raw.code = '8267.T'; state.raw.name = 'イオン';
+      Object.assign(AiMkt, {at: 0, rows: [], fail: 0, tried: false, triedAt: 0, busy: null, wait: 1500});
+      aiMktFetchOne = async m => { await new Promise(r => setTimeout(r, 10)); return {s: m.s, n: m.n, pt: !!m.pt, last: 7, date: '2026/12/11', d1: 0, d5: 0, d20: 0}; };
+      $('#aiCopy').click();
+      for(let k = 0; k < 100 && !got; k++) await new Promise(r => setTimeout(r, 20));
+      const msg = $('#aiMsg').textContent;
+      if(!got.includes('### 世界の市場の様子')) mktClick = '取得を待たずにコピーした';
+      else if(!msg.includes(`世界の市場の数字(${AI_MKT.length}件)も入れました`)) mktClick = 'お知らせ: ' + msg;
+      else{
+        /* 取得が長引いたら、待ちきれずに数字なしでコピーし、そう伝える */
+        got = '';
+        AiMkt.wait = 40;
+        aiMktFetchOne = () => open ? Promise.resolve(null) : new Promise(r => { hold.push(r); });
+        AiMkt.at = 0;
+        $('#aiCopy').click();
+        for(let k = 0; k < 50 && !got; k++) await new Promise(r => setTimeout(r, 20));
+        const msg2 = $('#aiMsg').textContent;
+        if(!got) mktClick = '待ちきれずにコピーしない';
+        else if(!got.includes('### 世界の市場の様子')) mktClick = '前に取った数字(30分を過ぎても)が入らない';
+        else if(!AiMkt.busy) mktClick = '取得が終わっていないのに取得中でない';
+        else mktClick = true;
+        /* 前の数字が無いときは「途中」と伝える */
+        if(mktClick === true){
+          got = ''; AiMkt.rows = [];
+          $('#aiCopy').click();
+          for(let k = 0; k < 50 && !got; k++) await new Promise(r => setTimeout(r, 20));
+          const msg3 = $('#aiMsg').textContent;
+          mktClick = !got.includes('### 世界の市場の様子') && /まだ取っている途中/.test(msg3) ? true : '取得中の案内: ' + msg3;
+        }
+        void msg2;
+      }
+    }catch(e){ mktClick = (e && e.message) || String(e); }
+    finally{
+      open = true; hold.forEach(r => r(null));
+      for(let k = 0; k < 100 && AiMkt.busy; k++) await new Promise(r => setTimeout(r, 10));
+      if(AiMkt.busy && mktClick === true) mktClick = '取得が終わらない';
+      aiMktFetchOne = keepOne; aiClip = keepClip; state.raw.code = keepCode; state.raw.name = keepName;
+      mktBack(); $('#aiMsg').textContent = '';
+    }
+  }
+  test('市場: コピーのときに取得中なら少し待ち、長引けば数字なしでコピーする', () => mktClick);
+  let mktAuto = '(未完了)';
+  {
+    const keepOne = aiMktFetchOne, keepCode = state.raw.code;
+    let calls = 0;
+    try{
+      aiMktFetchOne = async () => { calls++; return null; };
+      const go = async setup => {
+        Object.assign(AiMkt, {at: 0, rows: [], fail: 0, tried: false, triedAt: 0, busy: null, near: true});
+        state.raw.code = '8267.T';
+        setup();
+        const c0 = calls;
+        selfTesting = false;
+        try { aiMktAuto(); } finally { selfTesting = true; }
+        const fired = !!AiMkt.busy;
+        if(AiMkt.busy) await AiMkt.busy;
+        return fired && calls === c0 + AI_MKT.length;
+      };
+      const cases = [
+        ['古いのに取らない', () => {}, true],
+        ['欄が遠いのに取った', () => { AiMkt.near = false; }, false],
+        ['サンプルで取った', () => { state.raw.code = 'DEMO'; }, false],
+        ['1分前に取ったのに取った', () => { AiMkt.rows = mktRows(); AiMkt.at = Date.now() - 60000; }, false],
+        ['30分過ぎても取らない', () => { AiMkt.rows = mktRows(); AiMkt.at = Date.now() - AI_MKT_TTL - 1000; }, true],
+        ['全部失敗した直後に取り直した', () => { AiMkt.tried = true; AiMkt.triedAt = Date.now() - 60000; }, false],
+        ['失敗から5分過ぎても取らない', () => { AiMkt.tried = true; AiMkt.triedAt = Date.now() - AI_MKT_RETRY - 1000; }, true]
+      ];
+      mktAuto = true;
+      for(const [msg, setup, want] of cases){
+        if(await go(setup) !== want){ mktAuto = msg; break; }
+      }
+      if(mktAuto === true){
+        Object.assign(AiMkt, {at: 0, rows: [], tried: false, near: true, busy: null});
+        state.raw.code = '8267.T';
+        const c1 = calls;
+        aiMktAuto();
+        if(AiMkt.busy){ await AiMkt.busy; mktAuto = 'セルフテスト中に取った'; }
+        else if(calls !== c1) mktAuto = 'セルフテスト中に取った';
+        else if(!/aiMktAuto\(\)/.test(String(renderSignals))) mktAuto = '判定を出し直すときに呼ばない';
+      }
+    }catch(e){ mktAuto = (e && e.message) || String(e); }
+    finally{ selfTesting = true; aiMktFetchOne = keepOne; state.raw.code = keepCode; mktBack(); }
+  }
+  test('市場: 裏で取るのは欄が近くにあり、実在の銘柄で、古いときだけ', () => mktAuto);
+  let mktBtn = '(未完了)';
+  {
+    const keepOne = aiMktFetchOne;
+    try{
+      let calls = 0;
+      aiMktFetchOne = async m => { calls++; return {s: m.s, n: m.n, pt: false, last: 1, date: '2026/12/11', d1: 0, d5: 0, d20: 0}; };
+      AiMkt.rows = mktRows(); AiMkt.at = Date.now(); AiMkt.busy = null;
+      $('#aiMktGet').click();
+      if(AiMkt.busy) await AiMkt.busy;
+      mktBtn = calls === AI_MKT.length ? true : '取り直しのボタンで取りに行った数: ' + calls;
+    }catch(e){ mktBtn = (e && e.message) || String(e); }
+    finally{ aiMktFetchOne = keepOne; mktBack(); }
+  }
+  test('市場: 「市場の数字を取り直す」は30分以内でも取り直す', () => mktBtn);
 
   tgroup('チャートパターン(v71)');
   /* 判定の範囲は「自動」で試します(使っている人が選んだ範囲は、v72 の試験のあとで戻します) */
@@ -28774,10 +29148,14 @@ const aiMsg = (m, err) => {
 /* 足りない材料を一言。AI が自分で調べはしますが、アプリで取れる数字は渡したほうが確かです */
 function aiHint(p){
   if(p.kind === 'demo') return 'サンプルデータなので、AIにはWeb検索をせずテクニカルだけで答えるよう頼んでいます。';
-  return p.news ? '' : 'ニュースの見出しはまだ取っていません(「比べる」の関連ニュースで取ると一緒に渡せます)。';
+  const m = p.mkt ? `世界の市場の数字(${p.mkt}件)も入れました。`
+    : AiMkt.busy ? '世界の市場の数字はまだ取っている途中なので入れていません(少し待ってもう一度コピーすると入ります)。'
+    : '世界の市場の数字は取れなかったので入れていません(AIがWeb検索で調べます)。';
+  return m + (p.news ? '' : 'ニュースの見出しはまだ取っていません(「比べる」の関連ニュースで取ると一緒に渡せます)。');
 }
 $('#aiCopy').addEventListener('click', async () => {
   let p;
+  try { await aiMktReady(); }catch(e){}
   try { p = aiPrompt({span: $('#aiSpan').value}); }
   catch(e){ aiMsg('作れませんでした: ' + cleanText(e.message, 90), true); return; }
   try{
@@ -28786,6 +29164,19 @@ $('#aiCopy').addEventListener('click', async () => {
       + `入力欄に貼り付けて送ってください(ウェブ検索はオンに)。${aiHint(p)}`);
   }catch(e){ aiMsg('コピーできませんでした(ブラウザに拒否されました)。「.txt で保存」をお使いください。', true); }
 });
+$('#aiMktGet').addEventListener('click', () => { aiMktLoad(true).catch(() => {}); });
+/* 欄が画面に近づいたら、裏で市場の数字を取っておきます(30分以内に取っていれば何もしません)。
+   欄が見えたままで銘柄を読み込んだときのために、見えているかどうかを覚えておき、
+   判定を出し直すたびにも呼びます(renderSignals) */
+(function aiMktNearCard(){
+  const card = $('#aiCard');
+  aiMktShow();
+  if(!card || typeof IntersectionObserver !== 'function') return;
+  new IntersectionObserver(entries => {
+    AiMkt.near = entries.some(e => e.isIntersecting);
+    aiMktAuto();
+  }, {rootMargin: '300px 0px'}).observe(card);
+})();
 $('#aiTxt').addEventListener('click', () => {
   try{
     const p = aiPrompt({span: $('#aiSpan').value});
