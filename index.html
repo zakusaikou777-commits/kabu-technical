@@ -1179,7 +1179,8 @@ body.botnav #setMore{order:-1}
     <h2>AIに分析を頼む</h2>
     <p class="qsrc" style="margin:0 0 10px">この銘柄のデータ(シグナル・指標の数値・決算・需給・取得したニュース・直近120本の値動き)に
       <b>AIへの依頼文</b>を付けてコピーします。Claude などのAIのチャットに貼ると、ニュース・決算・マクロ経済・為替を
-      Web検索で集めて、<b>現状分析と今後の見通し(強気・基本・弱気の3つのシナリオ)を図つきで</b>書いてくれます。</p>
+      Web検索で集めて、<b>現状分析・チャートパターンの判定・今後の見通し(強気・基本・弱気の3つのシナリオ)を図つきで</b>書いてくれます。
+      チャートパターンの判定のため、主な山と谷(高値・安値の転換点)も計算して渡します。</p>
     <div class="filters" style="margin-bottom:8px;align-items:flex-end">
       <label class="opt">見通しの期間
         <select class="mini" id="aiSpan">
@@ -1880,7 +1881,7 @@ body.botnav #setMore{order:-1}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v69';
+const APP_VER = 'v70';
 const APP_DATE = '2026-12-12';
 
 /* ============================================================
@@ -18083,6 +18084,77 @@ function aiNews(){
   return items.slice(0, 12).map(x => `- ${day(x.date)}${cleanText(x.title, 200)}${x.source ? '(' + cleanText(x.source, 40) + ')' : ''}`);
 }
 
+/* 主な山と谷(v70)。チャートパターン(三尊・ダブルボトム・三角保ち合いなど)は
+   山と谷の並びで決まりますが、AI が120行の CSV から山と谷を拾うと、
+   小さな揺れを山と数えたり、大きな谷を見落としたりします。そこで、
+   一定の割合(th)以上戻したところで区切るジグザグを、ここで計算して渡します。
+   高値で山、安値で谷を取ります。最後の点は「まだ th 戻していない」暫定の値です。
+   返り値: [{i, k: 'H'|'L', open}] を古い順に、山と谷が必ず交互に並びます */
+function aiZigzag(H, Lo, from, to, th){
+  const pts = [];
+  let dir = 0, ei = from, hiI = from, loI = from;
+  const ok = i => isNum(H[i]) && isNum(Lo[i]);
+  for(let i = from; i <= to; i++){
+    if(!ok(i)) continue;
+    if(dir === 0){
+      if(!ok(hiI) || H[i] > H[hiI]) hiI = i;
+      if(!ok(loI) || Lo[i] < Lo[loI]) loI = i;
+      if(ok(hiI) && ok(loI) && H[hiI] >= Lo[loI] * (1 + th)){
+        if(loI < hiI){ pts.push({i: loI, k: 'L'}); dir = 1; ei = hiI; }
+        else { pts.push({i: hiI, k: 'H'}); dir = -1; ei = loI; }
+      }
+    }else if(dir === 1){
+      if(H[i] >= H[ei]) ei = i;
+      else if(Lo[i] <= H[ei] * (1 - th)){ pts.push({i: ei, k: 'H'}); dir = -1; ei = i; }
+    }else{
+      if(Lo[i] <= Lo[ei]) ei = i;
+      else if(H[i] >= Lo[ei] * (1 + th)){ pts.push({i: ei, k: 'L'}); dir = 1; ei = i; }
+    }
+  }
+  if(dir !== 0) pts.push({i: ei, k: dir === 1 ? 'H' : 'L', open: true});
+  return pts;
+}
+const AI_SWINGS = 24;
+/* 区切りの割合は、その銘柄・その足種の普段の値幅(1本の高値−安値の平均)から決めます
+   (日足の株なら数%、5分足なら0.数%。決め打ちだと、分足では山が1つも出ず、
+   値動きの荒い銘柄では小さな揺れが全部山になります)。
+   パターンは大きさがいろいろなので、2段で渡します。
+   大きな流れ = 全期間を平均の値幅の5倍で区切る(半年がかりの三尊など)
+   細かな山と谷 = 図にする直近の範囲を2.5倍で区切る(最近のダブルトップ・旗など) */
+function aiSwingLines(pts, th){
+  const d = state.ind, b = state.raw.bars;
+  return pts.map((p, j) => {
+    const v = p.k === 'H' ? d.h[p.i] : d.l[p.i];
+    const prev = j > 0 ? pts[j - 1] : null;
+    const pv = prev ? (prev.k === 'H' ? d.h[prev.i] : d.l[prev.i]) : null;
+    const pct = prev && pv ? (v / pv - 1) * 100 : null;
+    const move = isNum(pct) ? `(前の${prev.k === 'H' ? '山' : '谷'}から ${pct >= 0 ? '+' : '−'}`
+      + `${Math.abs(pct).toFixed(1)}%・${p.i - prev.i}本)` : '';
+    return `- ${fmtStamp(b[p.i], true)} ${p.k === 'H' ? '山' : '谷'} ${csvNum(v)}${move}`
+      + (p.open ? ` ← まだ確定していない(ここから${(th * 100).toFixed(1)}%戻すと確定)` : '');
+  });
+}
+function aiSwings(tailRows){
+  const d = state.ind, n = state.raw.bars.length;
+  const none = {th: null, pts: [], lines: [], total: 0};
+  if(n < 10) return {big: none, fine: none};
+  let s2 = 0, k = 0;
+  for(let i = 0; i < n; i++){
+    if(isNum(d.h[i]) && isNum(d.l[i]) && d.c[i] > 0){ s2 += (d.h[i] - d.l[i]) / d.c[i]; k++; }
+  }
+  const avg = k ? s2 / k : 0.02;
+  const r1 = v => Math.round(v * 1000) / 1000;          /* 0.1%刻み */
+  const level = (from, th, cap) => {
+    const all = aiZigzag(d.h, d.l, from, n - 1, th);
+    const pts = all.slice(-cap);
+    return {th, pts, lines: aiSwingLines(pts, th), total: all.length, from};
+  };
+  return {
+    big:  level(0, r1(clamp(avg * 5, 0.008, 0.3)), 16),
+    fine: level(Math.max(0, n - (tailRows || AI_TAIL)), r1(clamp(avg * 2.5, 0.003, 0.15)), AI_SWINGS)
+  };
+}
+
 /* アプリで取得済みの日米10年債の利回り(「吸い出し」の金利) */
 function aiMacro(){
   const r = state.ind && state.ind.rates, n = state.raw.bars.length - 1;
@@ -18106,7 +18178,7 @@ function aiPrompt(opts){
   const name = `${state.raw.name}(${state.raw.code})`;
   const stock = ['jp', 'us', 'csv', 'other'].includes(kind);
   const tail = aiTail(o.tail || AI_TAIL);
-  const news = aiNews(), macro = aiMacro();
+  const news = aiNews(), macro = aiMacro(), sw = aiSwings(tail.length - 1);
   const L = [];
   L.push(`# 依頼: ${name} の現状分析と今後の見通し`, '');
   L.push('あなたは経験のある証券アナリストです。下の「データ」は、私が使っているテクニカル分析ツールが'
@@ -18132,16 +18204,29 @@ function aiPrompt(opts){
   if((kind === 'jp' || kind === 'us') && r.facts.groups.supply.length) L.push('- 需給: 信用残・空売り(データの値)');
   if(kind !== 'demo') L.push('- ニュース・決算・マクロ経済・為替が、いまの値動きにどう効いているか');
   L.push('');
-  L.push(`## ${h + 1}. 今後の見通し`);
+  L.push(`## ${h + 1}. チャートパターン`);
+  L.push('データの「主な山と谷」(大きな流れと、最近の細かな山と谷)と「チャート用の値動き」から、いまのチャートがどのパターンに近いかを、大きな流れと最近の形の両方で判定してください。');
+  L.push('- 候補: 三尊(ヘッド・アンド・ショルダー)・逆三尊、ダブルトップ・ダブルボトム、トリプルトップ・トリプルボトム、'
+    + '三角保ち合い(上昇・下降・対称)、ウェッジ(上昇・下降)、フラッグ・ペナント、カップ・ウィズ・ハンドル、'
+    + 'ボックス(レンジ)、ソーサー(なべ底)、上昇・下降チャネル、V字の反転、ほかに当てはまるもの');
+  L.push('- 近いものを3つまで、似ている度合い(%の目安)と、形をつくっている山と谷(日付と値段)');
+  L.push('- 形はもう完成したか、まだ途中か。ネックラインや上下の線の値段と、それを抜けたかどうか(抜けたなら、そのときの出来高も)');
+  L.push('- 形どおりに進んだときの目標の値段(値幅の目安)と、形が崩れたと判断する値段');
+  L.push('- どれにもはっきり当てはまらなければ、無理に当てはめず「当てはまらない」と書いてください。'
+    + 'パターンは見る人で形が変わり、外れることも多いので、ほかの材料と合わせて重みを決めてください');
+  L.push('');
+  L.push(`## ${h + 2}. 今後の見通し`);
   L.push(`- 期間: ${spans.join('・')}`);
-  L.push('- 強気・基本・弱気の3つのシナリオ。それぞれの起こりやすさ(%の目安、合計100%)、期間ごとに想定する価格帯、そうなるきっかけ');
+  L.push('- 強気・基本・弱気の3つのシナリオ(チャートパターンの見立ても踏まえて)。それぞれの起こりやすさ(%の目安、合計100%)、期間ごとに想定する価格帯、そうなるきっかけ');
   L.push('- 見方を切り替える価格(この値を下回ったら・上回ったら)');
   if(kind !== 'demo') L.push('- これからの予定(決算発表、配当の権利日、中央銀行の会合、重要な経済指標など)と、それぞれの影響');
   L.push('');
-  L.push(`## ${h + 2}. 図`);
+  L.push(`## ${h + 3}. 図`);
   L.push('描ける環境なら、下の「データ」の数値から実際に図を描いてください(Claude ならアーティファクトで)。値は推測せず、データの値を使ってください。');
   L.push(`- 価格の図: 「チャート用の値動き」(直近${tail.length - 1}本)のローソク足か終値の線と移動平均、支持線・抵抗線、`
     + '右側に3つのシナリオの価格帯(期間ごと)');
+  L.push('- チャートパターン: 形をつくる山と谷に印を付け、ネックラインや上下の線を引き、目標の値段を示す'
+    + '(形が「チャート用の値動き」より前から始まるなら、「主な山と谷」を結んだ線の図にしてください)');
   L.push('- シナリオの表: 期間ごとの価格帯と起こりやすさ');
   L.push('- ほかに分かりやすくなる図があれば自由に(指標の推移、業績の推移など)');
   L.push('');
@@ -18155,6 +18240,21 @@ function aiPrompt(opts){
   for(const x of r.sections){
     if(x.k === 'about' || x.k === 'chart') continue;      /* PDF の読み方と図の色は、文字だけなら要りません */
     if(x.k === 'tail'){
+      if(sw.big.lines.length || sw.fine.lines.length){
+        L.push('### 主な山と谷(ジグザグ・古い順)');
+        L.push('山=その間の高値、谷=その間の安値。高値・安値が決まった割合以上戻したところで区切っています。');
+        if(sw.big.lines.length){
+          L.push('', `大きな流れ(読み込んだ全期間 ${fmtStamp(b[0])}〜${last}・${b.length}本、${(sw.big.th * 100).toFixed(1)}%以上で区切る`
+            + (sw.big.total > sw.big.pts.length ? `・新しい${sw.big.pts.length}点` : '') + '):');
+          L.push(...sw.big.lines);
+        }
+        if(sw.fine.lines.length){
+          L.push('', `最近の細かな山と谷(チャート用の値動きの範囲 ${fmtStamp(b[sw.fine.from])}〜${last}、${(sw.fine.th * 100).toFixed(1)}%以上で区切る`
+            + (sw.fine.total > sw.fine.pts.length ? `・新しい${sw.fine.pts.length}点` : '') + '):');
+          L.push(...sw.fine.lines);
+        }
+        L.push('');
+      }
       L.push(`### チャート用の値動き(直近${tail.length - 1}本・古い順・CSV)`, '```csv', ...tail, '```', '');
       if(macro.length) L.push('### 金利', ...macro, '');
       if(news.length) L.push('### この銘柄のニュースの見出し(アプリで取得・新しい順)', ...news, '');
@@ -18165,7 +18265,7 @@ function aiPrompt(opts){
     L.push('');
   }
   const text = L.join('\n').replace(/\n+$/, '\n');
-  return {text, kind, news: news.length, macro: macro.length > 0, rows: tail.length - 1};
+  return {text, kind, news: news.length, macro: macro.length > 0, rows: tail.length - 1, swings: sw.big.pts.length + sw.fine.pts.length};
 }
 
 /* 書き込み口を1つにしておきます(セルフテストで差し替えるため) */
@@ -22037,7 +22137,7 @@ async function runSelfTestsInner(){
     const p = aiAs('7203', 'トヨタ自動車', () => aiPrompt({span: 'std'}));
     const t = p.text, r = buildReport({withChart: false});
     eq(p.kind, 'jp', '日本株と分からない');
-    for(const w of ['## 1. 情報を集める(Web検索で)', '## 2. 現状分析', '## 3. 今後の見通し', '## 4. 図', '## 書き方', '## データ'])
+    for(const w of ['## 1. 情報を集める(Web検索で)', '## 2. 現状分析', '## 3. チャートパターン', '## 4. 今後の見通し', '## 5. 図', '## 書き方', '## データ'])
       eq(t.includes(w), true, '見出しがない: ' + w);
     eq(t.includes('期間: 1週間・1か月・3か月'), true, '期間');
     eq(/強気・基本・弱気の3つのシナリオ/.test(t), true, 'シナリオ');
@@ -22065,6 +22165,41 @@ async function runSelfTestsInner(){
     eq(p.rows, Math.min(120, n), '依頼文の本数');
     eq(p.text.includes('```csv\n' + rows[0]), true, 'CSVの囲み');
     eq(p.text.length < 30000, true, '長すぎる: ' + p.text.length);
+    return true;
+  });
+  test('AI: 山と谷(ジグザグ)は、決まった割合以上戻したところで区切り、山と谷が交互に並ぶ', () => {
+    /* 100 → 120(山) → 108(谷・−10%) → 125(山) → 103(谷) → 110 の形。
+       上げの途中の押し(112→109)と、下げの途中の戻り(115→118)は 5% に届かないので山・谷にしない */
+    const C = [100, 102, 100, 106, 112, 109, 115, 120, 118, 114, 110, 108, 111, 109, 116, 125, 121, 115, 118, 110, 103, 105, 107, 110];
+    const H = C.map(v => v * 1.005), Lo = C.map(v => v * 0.995), seq = z => z.map(p => p.k + p.i).join(' ');
+    const z = aiZigzag(H, Lo, 0, C.length - 1, 0.05);
+    eq(seq(z), 'L0 H7 L11 H15 L20 H23', '点の並び');
+    eq(z.every((p, j) => j === 0 || p.k !== z[j - 1].k), true, '交互になっていない');
+    eq(z[z.length - 1].open, true, '最後の点が暫定になっていない');
+    eq(z.slice(0, -1).some(p => p.open), false, '確定した点が暫定');
+    eq(aiZigzag(H, Lo, 0, C.length - 1, 0.5).length, 0, '大きな割合で点が出た');
+    /* 値の欠けた足(null)は飛ばす。null は比べると 0 扱いになり、「安値0」で谷が出来ていました */
+    const H2 = H.slice(), L2 = Lo.slice();
+    for(const k of [3, 8]){ H2[k] = null; L2[k] = null; }
+    eq(seq(aiZigzag(H2, L2, 0, C.length - 1, 0.05)), 'L0 H7 L11 H15 L20 H23', '欠けた足でずれる');
+    return true;
+  });
+  test('AI: チャートパターンを頼み、山と谷を大きな流れと最近の2段で渡す', () => {
+    const p = aiPrompt({}), t = p.text, sw = aiSwings(p.rows);
+    eq(/## \d\. チャートパターン/.test(t), true, 'パターンの節がない');
+    for(const w of ['三尊', 'ダブルボトム', '三角保ち合い', 'カップ・ウィズ・ハンドル', 'ネックライン', '目標の値段', '当てはまらない'])
+      eq(t.includes(w), true, 'パターンの節に足りない: ' + w);
+    eq(t.includes('### 主な山と谷'), true, '山と谷の節がない');
+    eq(t.indexOf('### 主な山と谷') < t.indexOf('### チャート用の値動き'), true, '並び');
+    eq(sw.big.th > sw.fine.th, true, '大きな流れのほうが粗くない');
+    eq(sw.big.pts.length > 0 && sw.fine.pts.length > 0, true, '点が無い');
+    eq(sw.fine.from, state.raw.bars.length - p.rows, '細かな山と谷の範囲');
+    eq(t.includes(sw.big.lines[0]) && t.includes(sw.fine.lines[sw.fine.lines.length - 1]), true, '点の行');
+    eq(/まだ確定していない/.test(sw.fine.lines[sw.fine.lines.length - 1]), true, '最後の点の断り');
+    eq(p.swings, sw.big.pts.length + sw.fine.pts.length, '点の数');
+    /* 値は画面の高値・安値そのもの */
+    const d = state.ind, q = sw.big.pts[0];
+    eq(t.includes(csvNum(q.k === 'H' ? d.h[q.i] : d.l[q.i])), true, '値が画面と違う');
     return true;
   });
   test('AI: 市場ごとに調べることが変わる(米国株・為替・サンプル)', () => {
