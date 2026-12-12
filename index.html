@@ -883,9 +883,12 @@ body.botnav #setMore{order:-1}
 #aiCard a.chip{text-decoration:none;display:inline-flex;align-items:center}
 /* ---- v71: チャートパターン(アプリの判定) ---- */
 .patlist{display:grid;gap:6px}
-.patitem{display:flex;gap:9px;align-items:flex-start;width:100%;text-align:left;font:inherit;color:inherit;
+.patitem,.patalt{display:flex;gap:9px;align-items:flex-start;width:100%;text-align:left;font:inherit;color:inherit;
   background:var(--page);border:1px solid var(--hairline);border-radius:10px;padding:9px 10px;cursor:pointer}
-.patitem[aria-pressed="true"]{border-color:var(--ink-2);box-shadow:inset 3px 0 0 var(--ink-2)}
+.patitem[aria-pressed="true"],.patalt[aria-pressed="true"]{border-color:var(--ink-2);box-shadow:inset 3px 0 0 var(--ink-2)}
+/* 別の見方(v73): すぐ上の形を、逆の向きに読んだもの */
+.patalt{margin:-2px 0 0 18px;width:calc(100% - 18px);border-style:dashed}
+.patlbl{font-size:11px;font-weight:700;color:var(--ink-3);margin-right:6px}
 .patbody{min-width:0;flex:1;display:block}
 .patttl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13.5px;font-weight:650;line-height:1.45}
 .patscore{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--ink-2)}
@@ -1921,7 +1924,7 @@ body.botnav #setMore{order:-1}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v72';
+const APP_VER = 'v73';
 const APP_DATE = '2026-12-12';
 
 /* ============================================================
@@ -17886,8 +17889,10 @@ function reportSections(o){
   const pats = patterns();
   const spn = patSpanName(), rnote = patSpan === 'auto' ? [] : [patRangeNote()];
   S.push({k: 'pattern', h: `チャートパターン(アプリの判定${spn ? '・' + spn : ''})`, lines: rnote.concat(pats.length
-    ? pats.map((x, k) => `${k + 1}. ${patHead(x)}: ${patDescribe(x)}`)
-        .concat(['山と谷(高値・安値の転換点)の並びを、決まったルールで点数にした目安です。「近さ」は当たる確率ではありません。'])
+    ? pats.flatMap((x, k) => [`${k + 1}. ${patHead(x)}: ${patDescribe(x)}`]
+        .concat(x.alt ? [`   別の見方: ${patHead(x.alt)}: ${patDescribe(x.alt)}`] : []))
+        .concat(['山と谷(高値・安値の転換点)の並びを、決まったルールで点数にした目安です。「近さ」は当たる確率ではありません。']
+          .concat(pats.some(x => x.alt) ? ['「別の見方」は、同じ山と谷を逆の向きに読んだ形です。どちらになるかは、この先の値動きで決まります。'] : []))
     : ['はっきり当てはまるパターンは見つかりませんでした(山と谷の並びから計算)。'])});
   const dl = drawReportLines();
   if(dl.length) S.push({k: 'draw', h: '自分で引いた線', lines: dl});
@@ -18271,7 +18276,8 @@ function aiPrompt(opts){
   L.push(`## ${h + 1}. チャートパターン`);
   L.push('データの「主な山と谷」(大きな流れと、最近の細かな山と谷)と「チャート用の値動き」から、いまのチャートがどのパターンに近いかを、大きな流れと最近の形の両方で判定してください。');
   L.push('- データの「チャートパターン(アプリの判定)」は、このツールが山と谷から決まったルールで計算したものです。'
-    + 'それが正しいかをあなたの目で確かめ、違うと思えば、その理由と、より近いパターンを書いてください');
+    + 'それが正しいかをあなたの目で確かめ、違うと思えば、その理由と、より近いパターンを書いてください。'
+    + '「別の見方」(同じ山と谷を逆の向きに読んだ形)が出ているときは、どちらがより近いか、どちらになるかを分ける値段も書いてください');
   L.push('- 候補: 三尊(ヘッド・アンド・ショルダー)・逆三尊、ダブルトップ・ダブルボトム、トリプルトップ・トリプルボトム、'
     + '三角保ち合い(上昇・下降・対称)、ウェッジ(上昇・下降)、フラッグ・ペナント、カップ・ウィズ・ハンドル、'
     + 'ボックス(レンジ)、ソーサー(なべ底)、上昇・下降チャネル、V字の反転、ほかに当てはまるもの');
@@ -18370,7 +18376,8 @@ const PAT_NAMES = {
 /* 2本の線で囲む形。線は点を4つ選べば何にでも引けてしまうので、出す点数を高めにします */
 const PAT_LINE_KEYS = ['tri_sym', 'tri_asc', 'tri_desc', 'wedge_up', 'wedge_down', 'ch_up', 'ch_down', 'box'];
 const PAT_MIN = 50, PAT_MIN_LINE = 55, PAT_TOP = 3;
-const PAT_STATUS = {forming: '形の途中', done: '完成', failed: '崩れた'};
+const PAT_ALT_MIN = 40;          /* 別の見方は、これ以上の近さのときだけ */
+const PAT_STATUS = {forming: '形の途中', done: '完成', failed: '崩れた', cand: '候補'};
 const PAT_TONE = {bull: '強気', bear: '弱気', flat: '方向は中立'};
 const PAT_LV = {big: '大きな流れ', fine: '最近の形', wbig: '範囲の大きな形', wfine: '範囲の細かな形'};
 
@@ -18423,7 +18430,7 @@ function patFinish(S, x){
   const last = x.pts[x.pts.length - 1].i, c = S.C[S.n - 1];
   const bj = patBreak(S, last, x.neckAt, dir);
   const failed = isNum(x.inval) && (dir < 0 ? c > x.inval : c < x.inval);
-  x.status = failed ? 'failed' : bj >= 0 ? 'done' : 'forming';
+  x.status = failed ? 'failed' : x.cand ? 'cand' : bj >= 0 ? 'done' : 'forming';
   x.breakAt = bj;
   x.volx = bj >= 0 ? patVolX(S, bj) : null;
   x.neck = x.neckAt(S.n - 1);
@@ -18451,7 +18458,7 @@ function patDouble(P, e, S, th){
   const eq = patEq(A.p, B.p, 0.7 * th);
   if(!eq) return null;
   const mid = (A.p + B.p) / 2, height = Math.abs(mid - N.p);
-  if(!patTurned(P, e, S, height)) return null;
+  const cand = !patTurned(P, e, S, height);   /* まだ向きが変わっていない = 候補(別の見方にだけ使います) */
   /* その前の山(谷)も同じ高さなら、トリプルか2本の線の形のほうです */
   if(e >= 4 && patEq(P[e - 4].p, mid, 0.7 * th) > 0.5) return null;
   const g1 = N.i - A.i, g2 = B.i - N.i;
@@ -18462,7 +18469,8 @@ function patDouble(P, e, S, th){
     + 0.15 * patR(Math.min(g1, g2) / Math.max(g1, g2), 0.25, 0.75) + 0.25 * trend);
   return patFinish(S, {key: top ? 'dtop' : 'dbot', tone: top ? 'bear' : 'bull', score, e, P,
     pts: [{...A, tag: top ? '山1' : '谷1'}, {...N, tag: top ? '谷' : '山'}, {...B, tag: top ? '山2' : '谷2'}],
-    neckAt: () => N.p, neckFrom: N.i, height, inval: top ? Math.max(A.p, B.p) : Math.min(A.p, B.p)});
+    neckAt: () => N.p, neckFrom: N.i, height, inval: top ? Math.max(A.p, B.p) : Math.min(A.p, B.p),
+    cand, confirm: B.p + (top ? -0.2 : 0.2) * height});
 }
 
 /* トリプルトップ・トリプルボトム: 山(谷)が3つ、ほぼ同じ高さ */
@@ -18473,7 +18481,7 @@ function patTriple(P, e, S, th){
   if(!eq) return null;
   const neck = top ? Math.min(N1.p, N2.p) : Math.max(N1.p, N2.p);
   const mid = (A.p + B.p + D.p) / 3, height = Math.abs(mid - neck);
-  if(!patTurned(P, e, S, height)) return null;
+  const cand = !patTurned(P, e, S, height);
   const g1 = B.i - A.i, g2 = D.i - B.i;
   if(!patLegs(g1, g2) || Math.min(N1.i - A.i, B.i - N1.i, N2.i - B.i, D.i - N2.i) < 2) return null;
   const pre = e >= 5 ? P[e - 5] : null;
@@ -18484,7 +18492,8 @@ function patTriple(P, e, S, th){
   return patFinish(S, {key: top ? 'ttop' : 'tbot', tone: top ? 'bear' : 'bull', score, e, P,
     pts: [A, N1, B, N2, D].map((q, k) => ({...q, tag: t[k]})),
     neckAt: () => neck, neckFrom: N1.i, height,
-    inval: top ? Math.max(A.p, B.p, D.p) : Math.min(A.p, B.p, D.p)});
+    inval: top ? Math.max(A.p, B.p, D.p) : Math.min(A.p, B.p, D.p),
+    cand, confirm: D.p + (top ? -0.2 : 0.2) * height});
 }
 
 /* 三尊・逆三尊: まん中の山(頭)がいちばん高く、左右の肩はほぼ同じ高さ。ネックラインは斜めでもよい */
@@ -18498,7 +18507,8 @@ function patHS(P, e, S, th){
   if(!eq) return null;
   const neckAt = patLine(N1, N2), hh = Math.abs(Hd.p - neckAt(Hd.i));
   const side = q => top ? q.p > neckAt(q.i) : q.p < neckAt(q.i);
-  if(!side(LS) || !side(RS) || !(hh > 0) || !patTurned(P, e, S, hh)) return null;
+  if(!side(LS) || !side(RS) || !(hh > 0)) return null;
+  const cand = !patTurned(P, e, S, hh);
   const g1 = Hd.i - LS.i, g2 = RS.i - Hd.i;
   if(!patLegs(g1, g2) || Math.min(N1.i - LS.i, Hd.i - N1.i, N2.i - Hd.i, RS.i - N2.i) < 2) return null;
   const pre = e >= 5 ? P[e - 5] : null;
@@ -18509,7 +18519,7 @@ function patHS(P, e, S, th){
   const t = ['左肩', top ? '谷' : '山', '頭', top ? '谷' : '山', '右肩'];
   return patFinish(S, {key: top ? 'hs' : 'ihs', tone: top ? 'bear' : 'bull', score, e, P,
     pts: [LS, N1, Hd, N2, RS].map((q, k) => ({...q, tag: t[k]})),
-    neckAt, neckFrom: N1.i, height: hh, inval: Hd.p});
+    neckAt, neckFrom: N1.i, height: hh, inval: Hd.p, cand, confirm: RS.p + (top ? -0.2 : 0.2) * hh});
 }
 
 /* カップ・ウィズ・ハンドル: 左右の縁がほぼ同じ高さの、丸い底(V字ではない)。右の縁のあとに小さな押し(取っ手) */
@@ -18693,6 +18703,7 @@ function patAdjust(x, m){
   let s = x.score * ([1, 0.95, 0.85][m - 1 - x.e] || 0.8);
   if(x.status === 'forming' && x.P[x.e] && x.P[x.e].open) s *= 0.9;
   if(x.status === 'failed') s *= 0.7;
+  if(x.status === 'cand') s *= 0.85;
   if(x.status === 'done' && x.volx >= 1.5) s += 5;
   x.score = Math.round(clamp(s, 0, 100));
 }
@@ -18709,14 +18720,14 @@ function patDetect(P, S, lv, th){
   }
   add(patFlag(P, S, th));
   add(patV(P, S, th));
-  for(const x of out){ patAdjust(x, m); delete x.P; delete x.neckAt; }
+  for(const x of out){ patAdjust(x, m); delete x.P; delete x.neckAt; delete x.cand; }
   return out;
 }
 
 /* 同じ形は1つ(点数の高いほう)。同じ段で同じ点で終わる同じ向きの形(ダブルトップと三尊など)や、
    山と谷をほとんど共有している形は、同じ山と谷の読み方違いなので、近いほうだけ残します */
 function patRank(all){
-  const ok = all.filter(x => x.score >= (PAT_LINE_KEYS.includes(x.key) ? PAT_MIN_LINE : PAT_MIN));
+  const ok = all.filter(x => x.status !== 'cand' && x.score >= (PAT_LINE_KEYS.includes(x.key) ? PAT_MIN_LINE : PAT_MIN));
   const coarse = lv => lv === 'big' || lv === 'wbig' ? 0 : 1;
   ok.sort((a, b) => b.score - a.score || coarse(a.lv) - coarse(b.lv));
   const out = [], keys = new Set(), ends = new Set();
@@ -18729,6 +18740,16 @@ function patRank(all){
     keys.add(x.key); ends.add(end);
     out.push(x);
     if(out.length >= PAT_TOP) break;
+  }
+  /* 別の見方(v73): 同じ山と谷を、逆の向きに読んだ形。下降三角形に対する「二番底の候補」など。
+     山と谷を2つ以上共有し、向きが違い、崩れていない形のうち、いちばん近いもの */
+  const usedKeys = new Set(out.map(x => x.key));
+  for(const x of out){
+    const px = new Set(x.pts.map(q => q.i));
+    const alt = all.filter(y => y.tone !== x.tone && y.status !== 'failed' && y.score >= PAT_ALT_MIN
+        && !usedKeys.has(y.key) && y.pts.filter(q => px.has(q.i)).length >= 2)
+      .sort((a, b) => b.score - a.score || coarse(a.lv) - coarse(b.lv))[0];
+    if(alt){ x.alt = alt; usedKeys.add(alt.key); }
   }
   return out;
 }
@@ -18743,7 +18764,7 @@ function patFind(S, levels){
     all.push(...patDetect(P, S, L.lv, L.th));
   }
   const out = patRank(all);
-  for(const x of out) x.endI = S.n - 1;                  /* 判定した時点(範囲の終わり)の足 */
+  for(const x of out) for(const y of [x, x.alt]) if(y) y.endI = S.n - 1;   /* 判定した時点(範囲の終わり)の足 */
   return out;
 }
 
@@ -18807,7 +18828,7 @@ function patThFor(S, from, to, want, floor){
 }
 
 /* いまの銘柄の判定。足と指標と範囲が変わらないあいだは計算し直しません */
-let patCache = null, patSel = 0;
+let patCache = null, patSel = 0, patSelAlt = false;   /* patSelAlt: 別の見方を選んでいる */
 function patterns(){
   const d = state.ind, b = state.raw && state.raw.bars;
   if(!d || !b) return [];
@@ -18835,7 +18856,7 @@ function patterns(){
       th = {big, fine: fine < big ? fine : null};
       list = patFind(S, [{lv: 'wbig', th: big, from: w.from}]
         .concat(th.fine ? [{lv: 'wfine', th: fine, from: w.from}] : []));
-      if(w.to < n - 1) for(const x of list) x.after = patAfter(x, {H: d.h, L: d.l, C: d.c, n}, w.to);
+      if(w.to < n - 1) for(const x of list) for(const y of [x, x.alt]) if(y) y.after = patAfter(y, {H: d.h, L: d.l, C: d.c, n}, w.to);
     }
   }catch(e){
     list = [];
@@ -18920,6 +18941,11 @@ function patDescribe(x){
     else if(x.key.startsWith('v')) L.push(`${day(x.breakAt)}に下げ始めの値段まで戻しました。`);
     else L.push(`${day(x.breakAt)}に${nk}を終値で${up ? '上抜け' : '割り込み'}、形が完成しました${vol}。`
       + (x.back ? `いまは${nk}の${up ? '下' : '上'}に戻っています。` : ''));
+  }else if(x.status === 'cand'){
+    const q = x.pts[x.pts.length - 1];
+    L.push(`${day(q.i)}の${up ? '安値' : '高値'}が「${q.tag}」になるかは、まだ分かりません。`
+      + `${f(x.inval)} を${up ? '割らずに' : '超えずに'} ${f(x.confirm)} まで${up ? '戻す' : '下げる'}と形らしくなり、`
+      + `終値で${nk} ${f(x.neck)} を${up ? '上抜ける' : '割り込む'}と完成です。`);
   }else if(x.status === 'failed'){
     if(lineFam) L.push(`${day(x.breakAt)}に、形と逆の${x.breakDir > 0 ? '上' : '下'}へ抜けました(形は崩れました)。`);
     else L.push(`終値が ${f(x.inval)} を${up ? '下回り' : '上回り'}、形は崩れました。`);
@@ -18931,7 +18957,7 @@ function patDescribe(x){
   }
   const lv = [];
   if(isNum(x.target)) lv.push(`目標の目安 ${f(x.target)}`);
-  if(isNum(x.inval) && x.status !== 'failed') lv.push(`${f(x.inval)} を${up ? '下回る' : '上回る'}と崩れ`);
+  if(isNum(x.inval) && x.status !== 'failed' && x.status !== 'cand') lv.push(`${f(x.inval)} を${up ? '下回る' : '上回る'}と崩れ`);
   if(lv.length) L.push(lv.join('、') + '。');
   const a = x.after;
   if(a){
@@ -18963,7 +18989,8 @@ function drawPatterns(g){
   const p = panel('main');
   if(!p) return;
   const list = patterns();
-  const x = list[Math.min(patSel, list.length - 1)];
+  const base = list[Math.min(patSel, list.length - 1)];
+  const x = patSelAlt && base && base.alt ? base.alt : base;
   if(!x) return;
   state._pat = x;
   const y = state._mainY, n = state.raw.bars.length;
@@ -19052,12 +19079,13 @@ function drawPatterns(g){
   };
   hl(x.target, [6, 4], '目標');
   if(x.status !== 'failed') hl(x.inval, [2, 3], '崩れる');
+  if(x.status === 'cand') hl(x.confirm, [1, 3], x.tone === 'bull' ? '反発の目安' : '反落の目安');
   /* 名前は形のいちばん上(下げの形は下)のあたりに */
   const ys = pts.map(q => y(q.p)).filter(isNum);
   if(ys.length){
     const top = x.tone !== 'bear', X0 = xAt(p, x.pts[0].i);
     const Yn = top ? Math.max(p.y + sz + 6, Math.min(...ys) - 18) : Math.min(p.y + p.h - 4, Math.max(...ys) + sz + 20);
-    label(`${x.name} 近さ${x.score}%・${PAT_STATUS[x.status]}`, X0, Yn);
+    label(`${x === base ? '' : '別の見方 '}${x.name} 近さ${x.score}%・${PAT_STATUS[x.status]}`, X0, Yn);
   }
   g.restore();
 }
@@ -19068,6 +19096,7 @@ function renderPatterns(){
   if(!box) return;
   const list = state.raw ? patterns() : [];
   if(patSel >= list.length) patSel = 0;
+  if(patSelAlt && !(list[patSel] && list[patSel].alt)) patSelAlt = false;
   const sel = $('#patSpan'), grab = $('#patGrab'), note = $('#patNote');
   if(sel && sel.value !== patSpan) sel.value = patSpan;
   if(grab) grab.classList.toggle('hide', patSpan !== 'view');
@@ -19088,15 +19117,16 @@ function renderPatterns(){
       + '(山と谷が少ない、または形がはっきりしない)。見る範囲や足種を変えると見つかることがあります。</p>';
     return;
   }
-  box.innerHTML = list.map((x, k) =>
-    `<button type="button" class="patitem" data-pi="${k}" aria-pressed="${k === patSel}">
+  const item = (x, k, alt) =>
+    `<button type="button" class="${alt ? 'patalt' : 'patitem'}" data-pi="${k}" aria-pressed="${k === patSel && alt === patSelAlt}">
        <span class="sigicon" style="background:${TONE[x.tone] || 'var(--ink-3)'}" aria-hidden="true">${ICON[x.tone] || ''}</span>
        <span class="patbody">
-         <span class="patttl"><span>${esc(x.name, 40)}</span><span class="patscore">近さ ${x.score}%</span></span>
+         <span class="patttl"><span>${alt ? '<span class="patlbl">別の見方</span>' : ''}${esc(x.name, 40)}</span><span class="patscore">近さ ${x.score}%</span></span>
          <span class="patmeta">${PAT_LV[x.lv]}・${PAT_TONE[x.tone]}・${PAT_STATUS[x.status]}</span>
          <span class="pattxt">${esc(patDescribe(x), 600)}</span>
        </span>
-     </button>`).join('');
+     </button>`;
+  box.innerHTML = list.map((x, k) => item(x, k, false) + (x.alt ? item(x.alt, k, true) : '')).join('');
 }
 /* ============================================================
    17. Watchlist, alerts, and the relay setting
@@ -23213,7 +23243,9 @@ async function runSelfTestsInner(){
     const S2 = patMk(PW.dtop);
     const P2 = aiZigzag(S2.H, S2.L, 0, S2.n - 1, th).map(q => ({i: q.i, k: q.k, p: q.k === 'H' ? S2.H[q.i] : S2.L[q.i], open: !!q.open}));
     eq(P2[P2.length - 1].open && P2[P2.length - 1].k, 'L', '最後は下げの途中の谷');
-    eq(patDetect(P2, S2, 'fine', th).some(x => x.key === 'dbot'), false, '下げの途中をダブルボトムと呼んだ');
+    /* v73 から、下げの途中の谷は「候補」として残し、別の見方にだけ使います(欄の本体には出しません) */
+    eq(patDetect(P2, S2, 'fine', th).some(x => x.key === 'dbot' && x.status !== 'cand'), false, '下げの途中をダブルボトムと呼んだ');
+    eq(patRun(PW.dtop, th).some(x => x.key === 'dbot'), false, '下げの途中の谷を欄の本体に出した');
     return true;
   });
   test('パターン: 並べ方(同じ形は1つ・読み方違いは1つ・点数の足りない形は出さない)', () => {
@@ -23432,6 +23464,123 @@ async function runSelfTestsInner(){
     patSpan = patSpanKeep; patRange = patRangeKeep; patCache = null;
     if(p72Keep.store === null) Store.del('patSpan'); else Store.set('patSpan', p72Keep.store);
     state.i0 = p72Keep.i0; state.i1 = p72Keep.i1; state.toggles.pattern = p72Keep.tog;
+    try { renderPatterns(); redraw(); } catch(e){}
+  }
+
+  tgroup('チャートパターンの別の見方(v73)');
+  var p73Keep = {span: patSpan, range: patRange, sel: patSel, alt: patSelAlt, tog: state.toggles.pattern, i0: state.i0, i1: state.i1};
+  patSpan = 'auto'; patCache = null;
+  /* 9月の高値 → 10月の安値 → 11月の戻り高値 → 10月の安値まで戻した、いま(質問のあったチャートに似せた形)。
+     いまの値段だけ変えて、谷からの戻りが「形の高さの2割」に届く前と後を比べます */
+  const p73 = last => patMk([[1380,7],[1430,24],[1100,27],[1348,16],[1096,1],[last,0]]);
+  test('別の見方: 戻りが足りない2つ目の谷は「候補」。欄の本体には出さず、別の見方に出す', () => {
+    const S = p73(1140), th = .06;
+    const P = aiZigzag(S.H, S.L, 0, S.n - 1, th).map(q => ({i: q.i, k: q.k, p: q.k === 'H' ? S.H[q.i] : S.L[q.i], open: !!q.open}));
+    const db = patDetect(P, S, 'fine', th).find(x => x.key === 'dbot');
+    eq(!!db && db.status, 'cand', '候補になっていない');
+    const h = S.H[58] - (S.L[31] + S.L[74]) / 2;
+    eq(Math.abs(db.confirm - (S.L[74] + 0.2 * h)) < 1e-6, true, '反発の目安 ' + db.confirm);
+    const list = patFind(S, [{lv: 'fine', th, from: 0}]);
+    eq(list.some(x => x.status === 'cand'), false, '候補を本体に出した');
+    eq(list.length > 0 && !!list[0].alt, true, '別の見方がない');
+    eq(`${list[0].alt.key}:${list[0].alt.status}`, 'dbot:cand', '別の見方');
+    eq(list[0].alt.tone !== list[0].tone, true, '同じ向き');
+    eq(list[0].alt.endI, S.n - 1, '判定した時点');
+    return true;
+  });
+  test('別の見方: 逆三尊の右肩・トリプルボトムの3つ目の谷も、戻りが足りないうちは「候補」', () => {
+    const st = (wp, key) => { const x = patAll(wp, .05).find(y => y.key === key); return x ? x.status : 'なし'; };
+    eq(st([[130,10],[110,10],[120,10],[100,10],[119,10],[109,1],[110,0]], 'ihs'), 'cand', '逆三尊(戻り前)');
+    eq(st([[130,10],[110,10],[120,10],[100,10],[119,10],[109,1],[114,0]], 'ihs'), 'forming', '逆三尊(戻した後)');
+    eq(st([[130,10],[100,10],[115,10],[100.5,10],[115.3,10],[99.8,1],[101,0]], 'tbot'), 'cand', 'トリプル(戻り前)');
+    return eq(st([[130,10],[100,10],[115,10],[100.5,10],[115.3,10],[99.8,1],[104,0]], 'tbot'), 'forming', 'トリプル(戻した後)');
+  });
+  test('別の見方: 目安まで戻すと、二番底が本体になり、下げの形が別の見方に回る', () => {
+    const list = patFind(p73(1160), [{lv: 'fine', th: .06, from: 0}]);
+    eq(`${list[0].key}:${list[0].status}`, 'dbot:forming', '本体');
+    return eq(list[0].alt && list[0].alt.tone, 'bear', '別の見方の向き');
+  });
+  test('別の見方: 選び方(逆の向き・山と谷を2つ以上共有・崩れていない・近さ40以上・出した形と重ならない)', () => {
+    const q = i => ({i, p: 1, k: 'H'});
+    const mk = (key, score, tone, pts, status) => ({key, score, tone, lv: 'fine', status: status || 'forming', pts: pts.map(q)});
+    const pick = (...xs) => patRank(xs).map(x => x.key + (x.alt ? '>' + x.alt.key : '')).join(' ');
+    const main = () => mk('tri_desc', 70, 'bear', [1, 2, 3, 4]);
+    eq(pick(main(), mk('dbot', 60, 'bull', [2, 3, 4], 'cand')), 'tri_desc>dbot', '候補を別の見方に');
+    eq(pick(mk('dbot', 90, 'bull', [2, 3, 4], 'cand')), '', '候補だけで本体に出した');
+    eq(pick(main(), mk('dbot', 60, 'bull', [4, 8, 9], 'cand')), 'tri_desc', '共有が1点');
+    eq(pick(main(), mk('dbot', 39, 'bull', [2, 3, 4], 'cand')), 'tri_desc', '近さが足りない');
+    eq(pick(main(), mk('dbot', 45, 'bull', [2, 3, 4], 'failed')), 'tri_desc', '崩れた形');
+    eq(pick(main(), mk('dtop', 45, 'bear', [2, 3, 4])), 'tri_desc', '同じ向き');
+    eq(pick(main(), mk('dbot', 45, 'bull', [2, 3, 4], 'cand'), mk('ihs', 48, 'bull', [1, 2, 3, 4, 6], 'cand')), 'tri_desc>ihs', 'いちばん近いもの');
+    eq(pick(main(), mk('cup', 55, 'bull', [3, 4, 7])), 'tri_desc cup', '本体に出した形を別の見方にした');
+    return eq(pick(main(), mk('hs', 60, 'bear', [3, 4, 5, 6, 7]), mk('dbot', 50, 'bull', [3, 4, 7], 'cand')),
+      'tri_desc>dbot hs', '同じ別の見方を2つの形に付けた');
+  });
+  test('別の見方: 候補の説明は「まだ分からない」と、形らしくなる値段・完成する値段', () => {
+    const x = patFind(p73(1140), [{lv: 'fine', th: .06, from: 0}])[0].alt, f = drawFmt;
+    const t = patDescribe(x);
+    eq(t.includes(`の安値が「谷2」になるかは、まだ分かりません。${f(x.inval)} を割らずに ${f(x.confirm)} まで戻すと形らしくなり、`
+      + `終値でネックライン ${f(x.neck)} を上抜けると完成です。`), true, t);
+    eq(/を下回ると崩れ/.test(t), false, '崩れる値段を2回書いた');
+    return eq(patHead(x).endsWith('・候補)'), true, patHead(x));
+  });
+  test('別の見方: 欄では形のすぐ下に出し、押すとその形をチャートに描く(反発の目安の線も)', () => {
+    const keepGo = patGoChart, keepT = state.toggles.pattern;
+    let went = 0;
+    try{
+      patGoChart = () => { went++; };
+      patSel = 0; patSelAlt = false; patCache = null;
+      renderPatterns();
+      const list = patterns(), k = list.findIndex(x => x.alt);
+      eq(k >= 0, true, 'サンプルに別の見方が出ない');
+      const items = $$('#patList .patitem'), alts = $$('#patList .patalt');
+      eq(alts.length, list.filter(x => x.alt).length, '別の見方の数');
+      eq(items[k].nextElementSibling === alts[0], true, '形のすぐ下にない');
+      eq(alts[0].textContent.includes('別の見方') && alts[0].textContent.includes(list[k].alt.name), true, '中身: ' + alts[0].textContent.trim().slice(0, 60));
+      alts[0].click();
+      eq(patSel === k && patSelAlt, true, '選んだ形');
+      eq(state._pat, list[k].alt, 'チャートに描いていない');
+      eq($$('#patList [aria-pressed="true"]').length === 1 && $('#patList .patalt').getAttribute('aria-pressed'), 'true', '選んだ印');
+      eq(went, 1, 'チャートの画面へ移らない');
+      eq(reportLegend([]).main.some(l => l.includes(list[k].alt.name)), true, '凡例');
+      /* 描いた文字を控えます(反発の目安・別の見方の札) */
+      const texts = [], g0 = document.createElement('canvas').getContext('2d');
+      const g = new Proxy(g0, {
+        get(t, key){ const v = t[key]; if(key === 'fillText') return (s, ...a) => { texts.push(String(s)); return v.call(t, s, ...a); };
+          return typeof v === 'function' ? v.bind(t) : v; },
+        set(t, key, v){ t[key] = v; return true; }
+      });
+      drawPatterns(g);
+      const a = list[k].alt;
+      if(a.status === 'cand') eq(texts.includes(`${a.tone === 'bull' ? '反発の目安' : '反落の目安'} ${drawFmt(a.confirm)}`), true, '目安の線: ' + texts.join(' / '));
+      eq(texts.some(s => s.startsWith(`別の見方 ${a.name} 近さ${a.score}%`)), true, '札: ' + texts.join(' / '));
+      $$('#patList .patitem')[k].click();
+      eq(!patSelAlt && state._pat === list[k], true, '本体に戻らない');
+      return true;
+    }finally{ patGoChart = keepGo; setToggle('pattern', keepT); patSel = 0; patSelAlt = false; renderPatterns(); redraw(); }
+  });
+  test('別の見方: PDF・文字のコピー・依頼文にも出す', () => {
+    const r = buildReport({withChart: false}), sec = r.sections.find(x => x.k === 'pattern'), list = patterns();
+    const k = list.findIndex(x => x.alt);
+    const i = sec.lines.indexOf(`${k + 1}. ${patHead(list[k])}: ${patDescribe(list[k])}`);
+    eq(i >= 0, true, '本体の行');
+    eq(sec.lines[i + 1], `   別の見方: ${patHead(list[k].alt)}: ${patDescribe(list[k].alt)}`, '別の見方の行');
+    eq(sec.lines.some(l => l.startsWith('「別の見方」は、同じ山と谷を逆の向きに読んだ形です')), true, '説明');
+    const t = aiPrompt({}).text;
+    eq(t.includes('別の見方: ' + patHead(list[k].alt)), true, '依頼文のデータ');
+    return eq(t.includes('「別の見方」(同じ山と谷を逆の向きに読んだ形)が出ているときは、どちらがより近いか'), true, '依頼文の頼み方');
+  });
+  test('別の見方: 過去の範囲では、別の見方にも答え合わせを付ける', () => {
+    const n = state.raw.bars.length;
+    state.i0 = n - 220; state.i1 = n - 120; patGrabView(); patSpan = 'view'; patCache = null;
+    const alts = patterns().map(x => x.alt).filter(Boolean);
+    eq(alts.length > 0, true, 'サンプルのこの範囲で別の見方が出ない');
+    eq(alts.every(a => a.endI === n - 120 && a.after && a.after.bars === 119), true, '答え合わせ');
+    return eq(alts.every(a => patDescribe(a).includes('答え合わせ')), true, '説明');
+  });
+  {
+    patSpan = p73Keep.span; patRange = p73Keep.range; patSel = p73Keep.sel; patSelAlt = p73Keep.alt; patCache = null;
+    state.i0 = p73Keep.i0; state.i1 = p73Keep.i1; state.toggles.pattern = p73Keep.tog;
     try { renderPatterns(); redraw(); } catch(e){}
   }
 
@@ -28580,9 +28729,10 @@ function patGoChart(){
   if(document.body.classList.contains('botnav') && typeof setScreen === 'function') setScreen('chart');
 }
 $('#patList').addEventListener('click', e => {
-  const b = e.target.closest('.patitem');
+  const b = e.target.closest('.patitem, .patalt');
   if(!b || !state.raw) return;
   patSel = Math.max(0, parseInt(b.dataset.pi, 10) || 0);
+  patSelAlt = b.classList.contains('patalt');
   setToggle('pattern', true);
   renderPatterns();
   redraw();
@@ -28594,14 +28744,14 @@ $('#patSpan').addEventListener('change', e => {
   patSpan = owns(PAT_SPANS, v) ? v : 'auto';
   if(patSpan === 'view'){ if(state.raw) patGrabView(); }
   else Store.set('patSpan', patSpan);
-  patSel = 0;
+  patSel = 0; patSelAlt = false;
   renderPatterns();
   if(state.raw) redraw();
 });
 $('#patGrab').addEventListener('click', () => {
   if(!state.raw) return;
   patGrabView();
-  patSel = 0;
+  patSel = 0; patSelAlt = false;
   renderPatterns();
   redraw();
 });
