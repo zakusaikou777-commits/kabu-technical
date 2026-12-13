@@ -491,10 +491,12 @@ tr.hweak{opacity:.42}
 #rptBody h3{font-size:11.5px;font-weight:700;margin:11px 0 4px;padding-bottom:2px;border-bottom:1px solid #bbb;
   break-after:avoid;page-break-after:avoid}
 #rptBody .rl{font-size:9.8px;line-height:1.6;margin:0;break-inside:avoid}
-#report .rt{font-weight:700} #report .rt-bull{color:#b3332f} #report .rt-bear{color:#1d5fa8}
-#report .rt-warn{color:#8a6100} #report .rt-flat{color:#555}
+#rptBody h3.rh1{font-size:13px;border-bottom-width:2px} #rptBody h3.rh3{font-size:10.5px;border-bottom-color:#ddd}
 #report pre{margin:0;font:8.6px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;
   word-break:break-all}
+/* 120本の値動きは列が多い(16列ほど)ので、1行が折り返さない大きさに。折り返すと、PDF の文字を
+   読んだときに1本の足が2行に割れます */
+#report pre.rcsv{font-size:7px;line-height:1.4}
 #rptFoot{margin-top:8px;padding-top:5px;border-top:1px solid #ccc;font-size:8px;color:#555}
 
 @media print{
@@ -1220,11 +1222,12 @@ body.botnav #setMore{order:-1}
 
   <div class="card" id="aiCard">
     <h2>AIに分析を頼む</h2>
-    <p class="qsrc" style="margin:0 0 10px">この銘柄のデータ(シグナル・指標の数値・決算・需給・取得したニュース・直近120本の値動き)と、
+    <p class="qsrc" style="margin:0 0 10px">この銘柄のデータ(シグナル・指標の数値・一目均衡表の雲やボリンジャーバンドの様子・決算・需給・取得したニュース・直近120本の値動き)と、
       <b>世界の市場の数字</b>(日経平均・NYダウ・半導体株・ディフェンシブ株・米国債・ドル円・原油など)に
       <b>AIへの依頼文</b>を付けてコピーします。Claude などのAIのチャットに貼ると、ニュース・決算・マクロ経済・為替に加えて、
       国際情勢(中東など)・資金の移り方・国内の政策や法案(消費税など)もWeb検索で集めて、<b>現状分析・チャートパターンの判定・今後の見通し(強気・基本・弱気の3つのシナリオ)を図つきで</b>書いてくれます。
-      チャートパターンの判定のため、主な山と谷(高値・安値の転換点)と、アプリの判定(上の「チャートパターン」)も渡して、AIに確かめてもらいます。</p>
+      チャートパターンの判定のため、主な山と谷(高値・安値の転換点)と、アプリの判定(上の「チャートパターン」)も渡して、AIに確かめてもらいます。
+      <b>「PDFにする」</b>は、1ページ目にチャートの画像、2ページ目以降にコピーと同じ依頼文とデータを入れたPDFを作ります(AIに添付する用)。</p>
     <div class="filters" style="margin-bottom:8px;align-items:flex-end">
       <label class="opt">見通しの期間
         <select class="mini" id="aiSpan">
@@ -1237,6 +1240,7 @@ body.botnav #setMore{order:-1}
     <div class="filters" style="margin-bottom:6px">
       <button class="chip" id="aiCopy">依頼文つきでコピー</button>
       <a class="chip" id="aiOpen" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claudeを開く ↗</a>
+      <button class="chip" id="aiPdf">PDFにする(チャートの画像つき)</button>
       <button class="chip" id="aiTxt" style="border-style:dashed">.txt で保存</button>
     </div>
     <p class="qsrc" id="aiMsg" role="status" style="margin:0"></p>
@@ -1251,7 +1255,9 @@ body.botnav #setMore{order:-1}
         <li>Claude では<b>ウェブ検索がオン</b>になっているか確かめてください(入力欄のツールのメニュー)。
           オフだと、ニュース・決算・為替を調べられず、貼ったデータだけで答えます。</li>
         <li>先に「比べる」の<b>関連ニュース</b>や、「吸い出し」の<b>株価指標・決算・信用残</b>を取っておくと、その数値も一緒に渡せます。</li>
-        <li>図は貼ったデータの数値から描くので、チャートの画像を渡すより正確です。PDF(1ページ目がチャート)を一緒に添付してもかまいません。</li>
+        <li>コピーとPDFの中身(依頼文とデータ)は同じです。PDFはチャートの画像が付くぶん、AIが形を目で確かめられます。
+          PDFは印刷の画面で「送信先」を<b>PDFに保存</b>(iPhoneは共有 →「PDFとして保存」)にして作り、AIのチャットに添付して
+          「PDFの依頼文のとおりに分析してください」と送ります。図は数値から描くので、画像から読むより正確です。</li>
         <li>途中で止まったら「続けて」と送ってください。</li>
         <li>AIの見通しは当たる保証がありません。日付と株価を控えておき、あとで答え合わせすると、どこまで信じてよいかが分かります。</li>
       </ol>
@@ -1838,22 +1844,6 @@ body.botnav #setMore{order:-1}
     <div id="diagBody"></div>
   </div>
 
-  <div class="card" id="exportCard">
-    <h2>PDFに書き出す</h2>
-    <p class="qsrc" style="margin:0 0 10px"><b>1ページ目</b>にチャート(価格と、下のテクニカル指標のパネルを全部)と図の見方、
-      <b>2ページ目以降</b>に分析結果(総合判定・シグナル・価格の位置・指標の数値・直近30本の値動き)を入れます。
-      数値は画像ではなく文字で、1段組みに並べてあるので、<b>PDFをAIに渡すと値をそのまま読み取れます</b>。</p>
-    <div class="filters" style="margin-bottom:6px">
-      <button class="chip" id="rptPrint">PDFにする(印刷 → PDFに保存)</button>
-      <button class="chip" id="rptCopy" style="border-style:dashed">文字だけコピー</button>
-      <button class="chip" id="rptTxt" style="border-style:dashed">.txt で保存</button>
-    </div>
-    <p class="qsrc" id="rptMsg" style="margin:0"></p>
-    <p class="qsrc" style="margin:8px 0 0;line-height:1.7">
-      印刷ダイアログの「送信先」で <b>PDFに保存</b>(iPhoneは共有 →「PDFとして保存」)を選んでください。
-    </p>
-  </div>
-
   <div class="card hide" id="selfWrap">
     <h2>セルフテスト結果</h2>
     <div class="verdict" id="selfSummary"></div>
@@ -1929,8 +1919,8 @@ body.botnav #setMore{order:-1}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v75';
-const APP_DATE = '2026-12-12';
+const APP_VER = 'v76';
+const APP_DATE = '2026-12-13';
 
 /* ============================================================
    1. Small helpers
@@ -9876,7 +9866,7 @@ const SECTIONS = [
   {k:'cmp',   label:'比べる',   cards:['cmpPickCard', 'cmpCard', 'newsCard', 'linkCard']},
   {k:'view',  label:'表示',    cards:['viewCard']},
   {k:'set',   label:'設定',    cards:['alertCard', 'syncCard',
-                                      'relayCard', 'exportCard', 'selfWrap']}
+                                      'relayCard', 'selfWrap']}
 ];
 /* いま<b>画面に出ている</b>束。覚えている束(Store)とは別物です
    — 自己診断は「見せるが覚えない」で開くので、そこがずれます。
@@ -17768,19 +17758,6 @@ function reportPosition(){
   return L;
 }
 
-/* the last bars as CSV, so a model can check the trend itself rather than
-   trusting our summary of it. 分足では日付だけだと同じ日が並ぶので時刻も入れます */
-function reportTail(count){
-  const b = state.raw.bars, n = b.length;
-  const from = Math.max(0, n - (count || 20));
-  const rows = [];
-  for(let i = from; i < n; i++){
-    rows.push([fmtStamp(b[i], true), csvNum(b[i].o), csvNum(b[i].h), csvNum(b[i].l), csvNum(b[i].c),
-               Math.round(b[i].v || 0)].map(String).join(','));
-  }
-  return rows;
-}
-const RPT_TAIL = 30;
 /* CSV の値。配信の値は 2988.6196009143996 のような端数を持つので、大きさに合わせて丸めます
    (ドル円の 3桁目、ユーロドルの 4〜5桁目は残します) */
 function csvNum(v){
@@ -17887,13 +17864,6 @@ function reportSections(o){
   for(const s of sig.items) if(owns(cnt, s.tone)) cnt[s.tone]++;
   const name = `${state.raw.name}(${state.raw.code})`;
   const S = [];
-  S.push({k: 'about', h: 'このPDFについて', lines: [
-    `「株価テクニカル分析ツール」で作った、${name} のテクニカル分析の資料です。`,
-    '1ページ目: いま表示しているチャートの画像です(いちばん上が価格、その下がテクニカル指標のパネル)。図の見方は画像の下に文字で書いてあります。',
-    '2ページ目以降: 同じ時点の分析結果を文字で載せています。数値は画像から読み取るより、ここに書いた値のほうが正確です。',
-    `数値は、特に書いていなければ最新の足(${fmtStamp(state.raw.bars[n])})の値です。「5本前」は5本前の足の値です。`,
-    'シグナルは各指標の定義どおりの機械的な判定で、売買の推奨ではありません。'
-  ]});
   S.push({k: 'basic', h: '基本情報', lines: G.basic.concat([`出力日時: ${o.stamp}`])});
   S.push({k: 'verdict', h: '総合判定', lines: [
     `総合: ${o.verdict}(スコア ${sig.score.toFixed(1)}。3以上で強気寄り、-3以下で弱気寄り)`,
@@ -17916,11 +17886,8 @@ function reportSections(o){
   S.push({k: 'ind', h: '指標の数値(最新の足)', lines: G.ind});
   if(G.supply.length) S.push({k: 'supply', h: '需給(信用残・空売り)', lines: G.supply});
   if(G.fund.length) S.push({k: 'fund', h: '決算・予定', lines: G.fund});
-  if(o.legend) S.push({k: 'chart', h: 'チャートに出している指標', pdf: false,
-    lines: o.legend.main.concat(o.legend.subs.length ? ['下のパネル(上から順に): ' + o.legend.subs.join(' / ')] : [])});
-  const tail = reportTail(RPT_TAIL);
-  S.push({k: 'tail', h: `直近${tail.length}本の値動き(CSV・古い順)`, csv: true,
-    lines: ['日付,始値,高値,安値,終値,出来高'].concat(tail)});
+  /* 値動きの場所。依頼文(aiPrompt)が、ここに「主な山と谷」と「チャート用の値動き」(直近120本・指標の列つき)を入れます */
+  S.push({k: 'tail', h: 'チャート用の値動き', lines: []});
   S.push({k: 'note', h: '注意', lines: [
     '投資判断の助言ではありません。シグナルは各指標の定義どおりの機械的な判定です。',
     '数値は基本情報のデータ元の値をそのまま使っています。無料のデータは遅れや欠けがあり得ます。'
@@ -17955,7 +17922,7 @@ function buildReport(opts){
   const facts = reportFacts();
   const chart = withChart ? reportChart() : {img: '', panels: reportPanelList()};
   const legend = reportLegend(chart.panels);
-  const sections = reportSections({sig, facts, verdict, stamp, legend});
+  const sections = reportSections({sig, facts, verdict, stamp});
   const name = `${state.raw.name}(${state.raw.code})`;
   const b = state.raw.bars, v1 = Math.min(state.i1, b.length - 1), v0 = clamp(state.i0, 0, v1);
 
@@ -17973,17 +17940,9 @@ function buildReport(opts){
     if(legend.subs.length) lg.push(`<div class="rl">その下のパネル(上から順に): ${esc(legend.subs.join(' / '), 600)}。`
       + '線の色の決まり: 主役=黒の実線、シグナル・平均=橙の破線、3本目=青緑の破線。'
       + '各パネルの上の帯に、最新の値と状態(買われすぎ など)を書いてあります。</div>');
-    lg.push('<div class="rl">数値は2ページ目以降に文字で載せています。</div>');
+    lg.push('<div class="rl">2ページ目以降は、AIへの依頼文と、分析に使うデータ(文字)です。'
+      + '「AIに分析を頼む」の「依頼文つきでコピー」と同じ中身です。</div>');
     $('#rptLegend').innerHTML = lg.join('');
-    $('#rptHead2').innerHTML = `<div class="rtitle2">${esc(name, 90)} 分析結果</div>`
-      + `<div class="rsub">最終足 ${esc(fmtStamp(b[b.length - 1]), 20)} ・ 出力 ${esc(stamp, 20)} ・ ${esc(APP_VER, 8)}</div>`;
-    const tone = t => `<b class="rt rt-${esc(t, 6)}">[${esc(RPT_TONE[t] || '—', 4)}]</b>`;
-    $('#rptBody').innerHTML = sections.filter(x => x.pdf !== false).map((x, i) =>
-      `<h3>${i + 1}. ${esc(x.h, 40)}</h3>`
-      + (x.csv ? `<pre>${esc(x.lines.join('\n'), 20000)}</pre>`
-        : x.sig ? sig.items.map(s2 => `<div class="rl">${tone(s2.tone)} <b>${esc(s2.tag, 12)}: ${esc(s2.ttl, 60)}</b> — ${esc(s2.txt, 200)}</div>`).join('')
-        : x.lines.map(l => `<div class="rl">${esc(l, 400)}</div>`).join(''))).join('');
-    $('#rptFoot').textContent = '';       /* 注意は最後の節に書いてあるので、同じ文を重ねません */
     fitFirstPage();
   }
   return {verdict, score: sig.score, items: sig.items.length, facts, sections, chart, legend};
@@ -18007,6 +17966,7 @@ function fitFirstPage(){
    fitting has to wait for it and measure again. */
 async function reportReady(){
   const r = buildReport();
+  reportPage2(aiPdfText());
   const im = $('#rptChart img');
   if(im && !im.complete){
     await new Promise(res => {
@@ -18029,31 +17989,34 @@ async function printReport(){
   finally { setTimeout(() => document.body.classList.remove('printing'), 400); }
 }
 
-/* The same content as a plain text file. A PDF is what you hand a person;
-   this is what you paste into a chat window. 見出しは Markdown にしてあります */
-function reportText(){
-  const r = buildReport({withChart: false});
-  const out = ['# ' + state.raw.name + '(' + state.raw.code + ') テクニカル分析', ''];
-  for(const x of r.sections){
-    if(x.k === 'about') continue;          /* PDF の読み方の説明なので、文字だけのときは要りません */
-    out.push('## ' + x.h);
-    if(x.csv) out.push('```csv', ...x.lines, '```');
-    else out.push(...x.lines.map(l => x.sig ? '- ' + l : l));
-    out.push('');
-  }
-  return out.join('\n').replace(/\n+$/, '\n');
+/* 2ページ目以降 = AIへの依頼文とデータ(v76)。「依頼文つきでコピー」と同じ文字をそのまま載せます。
+   以前は PDF と依頼文を別々に作っていて、PDF には山と谷・120本の値動き・金利・市場の数字・
+   ニュース・依頼文が入っていませんでした。作るところを1つにして、中身が食い違わないようにします。
+   見出し(#)は見出しに、CSV(```csv 〜 ```)は等幅の小さな字に、ほかは1行ずつ並べます
+   (1段組み。AI が PDF から読むと、2段組みは順番が混ざります) */
+function aiPdfText(){
+  return aiPrompt({span: ($('#aiSpan') || {}).value, pdf: true}).text;
 }
-
-function downloadReportText(){
-  const txt = reportText();
-  const blob = new Blob([txt], {type: 'text/plain;charset=utf-8'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${(state.raw.code || 'chart').replace(/[^0-9A-Za-z.\-]/g, '')}-analysis.txt`;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  return txt.length;
+function reportPage2(text){
+  const b = state.raw.bars;
+  $('#rptHead2').innerHTML = `<div class="rtitle2">${esc(state.raw.name + '(' + state.raw.code + ')', 90)} AIへの依頼文とデータ</div>`
+    + `<div class="rsub">最終足 ${esc(fmtStamp(b[b.length - 1]), 20)} ・ 出力 ${esc(reportStamp(), 20)} ・ ${esc(APP_VER, 8)}</div>`;
+  const out = [], lines = String(text || '').split('\n');
+  for(let i = 0; i < lines.length; i++){
+    const l = lines[i];
+    if(/^```/.test(l)){
+      const buf = [];
+      for(i++; i < lines.length && !/^```/.test(lines[i]); i++) buf.push(lines[i]);
+      out.push(`<pre class="rcsv">${esc(buf.join('\n'), 80000)}</pre>`);
+      continue;
+    }
+    const h = /^(#{1,3}) (.+)$/.exec(l);
+    if(h){ out.push(`<h3 class="rh${h[1].length}">${esc(h[2], 200)}</h3>`); continue; }
+    if(!l.trim() || l === '---') continue;
+    out.push(`<div class="rl">${esc(l, 3000)}</div>`);
+  }
+  $('#rptBody').innerHTML = out.join('');
+  $('#rptFoot').textContent = '';
 }
 
 /* ============================================================
@@ -18167,10 +18130,19 @@ function aiTail(count){
   const d = state.ind, b = state.raw.bars, n = b.length;
   const from = Math.max(0, n - (count || AI_TAIL));
   const mas = P.ma.map((p, i) => ({p, arr: d.ma && d.ma[i]}));
-  const rows = ['日付,始値,高値,安値,終値,出来高,' + mas.map(m => 'MA' + m.p).join(',')];
+  /* v76: ボリンジャーバンド・一目均衡表・RSI・MACD の列も足します。
+     最新の足の値だけでは、雲やバンドを図に描けず、流れ(バンドの広がり・RSIの山の高さ)も読めません */
+  const k = P.bb[1], ic = d.ich || {}, bb = d.bb || {};
+  const ext = [
+    {h: `BB+${k}σ`, a: bb.upper}, {h: `BB-${k}σ`, a: bb.lower},
+    {h: '転換線', a: ic.tenkan}, {h: '基準線', a: ic.kijun}, {h: '先行A', a: ic.spanA}, {h: '先行B', a: ic.spanB},
+    {h: 'RSI', a: d.rsi, dg: 1}, {h: 'MACDヒスト', a: d.macd && d.macd.hist}
+  ];
+  const cell = (x, i) => !x.a || !isNum(x.a[i]) ? '' : x.dg ? x.a[i].toFixed(x.dg) : csvNum(x.a[i]);
+  const rows = ['日付,始値,高値,安値,終値,出来高,' + mas.map(m => 'MA' + m.p).concat(ext.map(x => x.h)).join(',')];
   for(let i = from; i < n; i++){
     rows.push([fmtStamp(b[i], true), csvNum(d.o[i]), csvNum(d.h[i]), csvNum(d.l[i]), csvNum(d.c[i]),
-               Math.round(d.v[i] || 0)].concat(mas.map(m => csvNum(m.arr ? m.arr[i] : NaN))).join(','));
+               Math.round(d.v[i] || 0)].concat(mas.map(m => csvNum(m.arr ? m.arr[i] : NaN)), ext.map(x => cell(x, i))).join(','));
   }
   return rows;
 }
@@ -18398,6 +18370,128 @@ function aiMktLines(){
   return L;
 }
 
+/* 一目均衡表とボリンジャーバンドの詳しい様子(v76)。最新の足の値(「指標の数値」)だけでは、
+   雲の先行き(先の雲・ねじれ)、遅行スパン、バンドの幅の変化(スクイーズ・エクスパンション)、
+   バンドウォークが分からず、AI のレポートにも出てきませんでした。
+   どれも見れば決まる事実なので、ここで計算して渡します(読み方は AI に任せます) */
+const aiPct = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%';
+function aiIchimoku(){
+  const d = state.ind, ic = d && d.ich, b = state.raw.bars, n = b.length - 1;
+  if(!ic || !isNum(ic.tenkan[n]) || !isNum(ic.kijun[n])) return {lines: [], future: []};
+  const D = ic.disp, c = d.c[n], f = csvNum, L = [];
+  L.push(`一目均衡表(転換線${P.ichimoku[0]}・基準線${P.ichimoku[1]}・先行スパンB${P.ichimoku[2]}。`
+    + `雲と遅行スパンは、当日を1日目と数えた${P.ichimoku[3]}日目=${D}本ずらし。「N本先」は足の本数で、日足なら営業日):`);
+  /* 転換線と基準線。同じ値の足は、前の向きが続いているものとします */
+  const side = i => isNum(ic.tenkan[i]) && isNum(ic.kijun[i]) ? Math.sign(ic.tenkan[i] - ic.kijun[i]) : null;
+  const now = side(n);
+  let since = null;
+  if(now){
+    let i = n;
+    while(i > 0 && (side(i - 1) === now || side(i - 1) === 0)) i--;
+    if(i > 0 && side(i - 1) === -now) since = i;
+  }
+  L.push(`- 転換線 ${f(ic.tenkan[n])} / 基準線 ${f(ic.kijun[n])}: 転換線が基準線の${now > 0 ? '上(好転)' : now < 0 ? '下(逆転)' : 'と同じ値'}`
+    + (since !== null ? `。${now > 0 ? '上' : '下'}に抜けたのは ${fmtStamp(b[since])}(${n - since}本前)` : now ? '(読み込んだ範囲では入れ替わっていません)' : ''));
+  if(n >= 5 && isNum(ic.kijun[n - 5])){
+    const kd = ic.kijun[n] - ic.kijun[n - 5];
+    L.push(`- 基準線の向き: 5本前の ${f(ic.kijun[n - 5])} から${kd > 0 ? '上向き' : kd < 0 ? '下向き' : '横ばい'}`);
+  }
+  /* いまの雲と、終値の位置 */
+  const A = ic.spanA[n], B = ic.spanB[n];
+  let pos = null;
+  if(isNum(A) && isNum(B) && c){
+    const top = Math.max(A, B), bot = Math.min(A, B);
+    pos = c > top ? 1 : c < bot ? -1 : 0;
+    L.push(`- 雲(いまの足): 上限 ${f(top)} / 下限 ${f(bot)}(厚さは終値の${((top - bot) / c * 100).toFixed(1)}%・`
+      + `${A > B ? '先行スパンAが上=上昇の雲' : A < B ? '先行スパンBが上=下降の雲' : 'AとBが同じ値'})。`
+      + `終値 ${f(c)} は${pos > 0 ? `雲の上(上限より ${aiPct((c / top - 1) * 100)})`
+        : pos < 0 ? `雲の下(下限より ${aiPct((c / bot - 1) * 100)}、上限まで ${aiPct((top / c - 1) * 100)})` : '雲の中'}`);
+  }
+  /* 先の雲(1〜D本先)。ねじれ = 先行スパンAとBの上下が入れ替わるところ */
+  const future = [];
+  for(let k = 1; k <= D; k++){
+    const a = ic.spanA[n + k], bv = ic.spanB[n + k];
+    if(isNum(a) && isNum(bv)) future.push({k, a, b: bv});
+  }
+  if(future.length){
+    const at = k => future.find(x => x.k === k);
+    const show = [5, 10, 15, 20, D].filter((k, j, arr) => k <= D && arr.indexOf(k) === j && at(k));
+    L.push('- 先の雲: ' + show.map(k => { const x = at(k); return `${k}本先 ${f(Math.max(x.a, x.b))}〜${f(Math.min(x.a, x.b))}`; }).join('、'));
+    let prev = isNum(A) && isNum(B) ? Math.sign(A - B) : 0, twist = null;
+    for(const x of future){
+      const sg = Math.sign(x.a - x.b);
+      if(sg && prev && sg !== prev){ twist = x; break; }
+      if(sg) prev = sg;
+    }
+    L.push(twist ? `- 雲のねじれ: ${twist.k}本先で先行スパン${twist.a > twist.b ? 'Aが上に(上昇の雲へ)' : 'Bが上に(下降の雲へ)'}入れ替わります。ねじれのあたりは相場の変わり目になりやすいとされます`
+      : `- 雲のねじれ: これから${D}本のあいだにはありません`);
+    const thin = future.reduce((m, x) => Math.abs(x.a - x.b) < Math.abs(m.a - m.b) ? x : m, future[0]);
+    if(c) L.push(`- 先の雲がいちばん薄いのは ${thin.k}本先(厚さは終値の${(Math.abs(thin.a - thin.b) / c * 100).toFixed(1)}%)。薄いところは抜けやすいとされます`);
+  }
+  /* 遅行スパン = 今日の終値を D本前に置いた線。D本前の終値と比べます(シグナルの三役と同じ) */
+  const ci = n - D;
+  let chik = null;
+  if(ci >= 0 && isNum(d.c[ci]) && d.c[ci]){
+    chik = c > d.c[ci] ? 1 : c < d.c[ci] ? -1 : 0;
+    L.push(`- 遅行スパン(今日の終値を${D}本前に置いた線): ${D}本前(${fmtStamp(b[ci])})の終値 ${f(d.c[ci])} より`
+      + `${chik > 0 ? '上' : chik < 0 ? '下' : '同じ'}(${aiPct((c / d.c[ci] - 1) * 100)})`);
+  }
+  if(pos !== null && chik !== null && now){
+    const good = pos > 0 && now > 0 && chik > 0, bad = pos < 0 && now < 0 && chik < 0;
+    L.push(`- 三役: ${good ? '三役好転(転換線>基準線・雲の上・遅行スパンが上。最も強い買いの形とされる)'
+      : bad ? '三役逆転(転換線<基準線・雲の下・遅行スパンが下。最も強い売りの形とされる)'
+      : `揃っていない(転換線は基準線の${now > 0 ? '上' : '下'}・雲の${pos > 0 ? '上' : pos < 0 ? '下' : '中'}・遅行スパンは${chik > 0 ? '上' : chik < 0 ? '下' : '同じ'})`}`);
+  }
+  return {lines: L, future};
+}
+function aiBollinger(){
+  const d = state.ind, bb = d && d.bb, n = state.raw.bars.length - 1;
+  if(!bb || !isNum(bb.mid[n]) || !isNum(bb.sd[n]) || !bb.sd[n]) return [];
+  const m = bb.mid[n], sd = bb.sd[n], c = d.c[n], k = P.bb[1], f = csvNum, L = [];
+  L.push(`ボリンジャーバンド(${P.bb[0]}本の移動平均と標準偏差σ。チャートの線は±${k}σ):`);
+  L.push(`- +3σ ${f(m + 3 * sd)} / +2σ ${f(m + 2 * sd)} / +1σ ${f(m + sd)} / 中心線 ${f(m)} / −1σ ${f(m - sd)} / −2σ ${f(m - 2 * sd)} / −3σ ${f(m - 3 * sd)}`);
+  const z = (c - m) / sd;
+  const zone = z >= 3 ? '+3σより上' : z >= 2 ? '+2σと+3σのあいだ' : z >= 1 ? '+1σと+2σのあいだ' : z >= 0 ? '中心線と+1σのあいだ'
+    : z > -1 ? '−1σと中心線のあいだ' : z > -2 ? '−2σと−1σのあいだ' : z > -3 ? '−3σと−2σのあいだ' : '−3σより下';
+  L.push(`- 終値 ${f(c)} は${zone}(中心線から ${z >= 0 ? '+' : '−'}${Math.abs(z).toFixed(2)}σ)`);
+  if(n >= 5 && isNum(bb.mid[n - 5]) && bb.mid[n - 5])
+    L.push(`- 中心線の向き: 5本前から ${aiPct((m / bb.mid[n - 5] - 1) * 100)}`);
+  /* バンドの幅。直近120本の中での位置と、5本前からの変化で、スクイーズ・エクスパンションを決めます */
+  const w = bb.width[n];
+  if(isNum(w)){
+    const past = [];
+    for(let i = Math.max(0, n - 119); i <= n; i++) if(isNum(bb.width[i])) past.push(bb.width[i]);
+    const rank = Math.round(past.filter(x => x < w).length / past.length * 100);
+    const w5 = n >= 5 ? bb.width[n - 5] : null, w20 = n >= 20 ? bb.width[n - 20] : null;
+    const tag = isNum(w5) && w >= w5 * 1.15 ? 'エクスパンション(5本前より広がっている。トレンドが出始めたとされる)'
+      : rank <= 20 ? 'スクイーズ(この期間の中で狭い。大きく動く前の静けさとされる)'
+      : isNum(w5) && w <= w5 * 0.87 ? '縮み始め(5本前より狭まっている)' : 'ふつうの幅';
+    L.push(`- バンドの幅(±${k}σの幅÷中心線): いま ${w.toFixed(1)}%`
+      + (isNum(w5) ? `、5本前 ${w5.toFixed(1)}%` : '') + (isNum(w20) ? `、20本前 ${w20.toFixed(1)}%` : '')
+      + `。直近${past.length}本の中で狭いほうから${rank}%の位置 → ${tag}`);
+  }
+  /* バンドウォーク: ±1σの外で終値が続いている本数 */
+  const run = up => {
+    let k2 = 0;
+    for(let i = n; i >= 0; i--){
+      if(!isNum(bb.mid[i]) || !isNum(bb.sd[i])) break;
+      if(up ? d.c[i] > bb.mid[i] + bb.sd[i] : d.c[i] < bb.mid[i] - bb.sd[i]) k2++; else break;
+    }
+    return k2;
+  };
+  const ru = run(true), rd = run(false);
+  L.push(ru >= 3 ? `- バンドウォーク: 終値が+1σより上で${ru}本続いています(バンドに沿って上がる強い形とされる)`
+    : rd >= 3 ? `- バンドウォーク: 終値が−1σより下で${rd}本続いています(バンドに沿って下がる弱い形とされる)`
+    : `- バンドウォーク: なし(±1σの外で続いている本数 上${ru}本・下${rd}本)`);
+  let hi = 0, lo = 0;
+  for(let i = Math.max(0, n - 19); i <= n; i++){
+    if(isNum(bb.upper[i]) && d.c[i] > bb.upper[i]) hi++;
+    if(isNum(bb.lower[i]) && d.c[i] < bb.lower[i]) lo++;
+  }
+  L.push(`- 直近20本で、終値が+${k}σを超えた足 ${hi}本、−${k}σを割った足 ${lo}本`);
+  return L;
+}
+
 function aiPrompt(opts){
   if(!state.raw) throw new Error('先に銘柄を読み込んでください');
   const o = opts || {};
@@ -18410,10 +18504,12 @@ function aiPrompt(opts){
   const tail = aiTail(o.tail || AI_TAIL);
   const news = aiNews(), macro = aiMacro(), sw = aiSwings(tail.length - 1);
   const mkt = kind === 'demo' ? [] : aiMktLines();
+  const ich = aiIchimoku(), bol = aiBollinger();
   const L = [];
   L.push(`# 依頼: ${name} の現状分析と今後の見通し`, '');
   L.push('あなたは経験のある証券アナリストです。下の「データ」は、私が使っているテクニカル分析ツールが'
     + `${reportStamp()} に出力したものです(最終足は ${last}・${IV_LABEL[state.interval] || state.interval})。`);
+  if(o.pdf) L.push('このPDFの1ページ目は、いま表示しているチャートの画像です。形を確かめるのに使ってください。数値は画像から読まず、下のデータの値を使ってください。');
   if(kind === 'demo'){
     L.push('これは練習用のサンプルデータで、実在の銘柄ではありません。Web検索はせず、データだけを使って、'
       + 'テクニカルの面から現状分析と今後の見通しをレポートにまとめてください。', '');
@@ -18432,6 +18528,8 @@ function aiPrompt(opts){
   const h = kind === 'demo' ? 1 : 2;
   L.push(`## ${h}. 現状分析`);
   L.push('- テクニカル: トレンド、勢い、出来高、節目(支持線・抵抗線)。数値はデータの値を使い、データにない数値は作らないでください');
+  if(ich.lines.length || bol.length) L.push('- 一目均衡表(転換線と基準線、雲と先の雲・ねじれ、遅行スパン、三役)と、ボリンジャーバンド'
+    + '(±1〜3σのどこにいるか、バンドの幅の変化=スクイーズ・エクスパンション、バンドウォーク)の読み。データの「一目均衡表とボリンジャーバンド」の値を使ってください');
   L.push(`- データの「総合判定」と「シグナル」は${r.items}項目を機械的に集計したものです。うのみにせず、あなたの目で検討し直してください`);
   if(stock && kind !== 'demo') L.push('- ファンダメンタル: 業績の勢いと、割安か割高か(PER・PBRなどを同業他社や過去と比べて)');
   if((kind === 'jp' || kind === 'us') && r.facts.groups.supply.length) L.push('- 需給: 信用残・空売り(データの値)');
@@ -18455,13 +18553,15 @@ function aiPrompt(opts){
   L.push(`## ${h + 2}. 今後の見通し`);
   L.push(`- 期間: ${spans.join('・')}`);
   L.push('- 強気・基本・弱気の3つのシナリオ(チャートパターンの見立ても踏まえて)。それぞれの起こりやすさ(%の目安、合計100%)、期間ごとに想定する価格帯、そうなるきっかけ');
-  L.push('- 見方を切り替える価格(この値を下回ったら・上回ったら)');
+  L.push('- 見方を切り替える価格(この値を下回ったら・上回ったら。雲の上限・下限、基準線、±2σ なども目安に)');
   if(kind !== 'demo') L.push('- これからの予定(決算発表、配当の権利日、中央銀行の会合、重要な経済指標、法案の採決や選挙、国際情勢の節目など)と、それぞれの影響');
   L.push('');
   L.push(`## ${h + 3}. 図`);
   L.push('描ける環境なら、下の「データ」の数値から実際に図を描いてください(Claude ならアーティファクトで)。値は推測せず、データの値を使ってください。');
   L.push(`- 価格の図: 「チャート用の値動き」(直近${tail.length - 1}本)のローソク足か終値の線と移動平均、支持線・抵抗線、`
     + '右側に3つのシナリオの価格帯(期間ごと)');
+  L.push('- 一目均衡表とボリンジャーバンドの図: 価格に、雲(先行スパンA・Bのあいだを塗る。「先の雲」の値で右へのばす)、転換線・基準線、'
+    + `±${P.bb[1]}σのバンドを重ねる(価格の図に重ねて見づらければ、別の図に)`);
   L.push('- チャートパターン: 形をつくる山と谷に印を付け、ネックラインや上下の線を引き、目標の値段を示す'
     + '(形が「チャート用の値動き」より前から始まるなら、「主な山と谷」を結んだ線の図にしてください)');
   L.push('- シナリオの表: 期間ごとの価格帯と起こりやすさ');
@@ -18475,7 +18575,6 @@ function aiPrompt(opts){
   L.push('');
   L.push('---', '', '## データ', '');
   for(const x of r.sections){
-    if(x.k === 'about' || x.k === 'chart') continue;      /* PDF の読み方と図の色は、文字だけなら要りません */
     if(x.k === 'tail'){
       if(sw.big.lines.length || sw.fine.lines.length){
         L.push('### 主な山と谷(ジグザグ・古い順)');
@@ -18501,9 +18600,17 @@ function aiPrompt(opts){
     L.push('### ' + x.h);
     L.push(...x.lines.map(l => x.sig ? '- ' + l : l));
     L.push('');
+    if(x.k === 'ind' && (ich.lines.length || bol.length)){
+      L.push('### 一目均衡表とボリンジャーバンド(最新の足から計算)');
+      if(ich.lines.length) L.push(...ich.lines, '');
+      if(ich.future.length) L.push(`先の雲(先行スパン・1〜${ich.future[ich.future.length - 1].k}本先・CSV):`, '```csv', '本先,先行A,先行B',
+        ...ich.future.map(z => `${z.k},${csvNum(z.a)},${csvNum(z.b)}`), '```', '');
+      if(bol.length) L.push(...bol, '');
+    }
   }
   const text = L.join('\n').replace(/\n+$/, '\n');
   return {text, kind, news: news.length, macro: macro.length > 0, mkt: AiMkt.rows.length && mkt.length ? AiMkt.rows.length : 0,
+          ich: ich.lines.length > 0, bol: bol.length > 0,
           rows: tail.length - 1, swings: sw.big.pts.length + sw.fine.pts.length};
 }
 
@@ -22260,7 +22367,7 @@ async function runSelfTestsInner(){
     const tag = $('#verTag'), line = $('#verLine');
     if(!tag || tag.textContent.indexOf(APP_VER) < 0) return '見出しに出ていません';
     if(!line || line.textContent.indexOf(APP_VER) < 0) return '注意書きに出ていません';
-    return /ツールの版/.test(reportText()) ? true : '書き出したテキストに入っていません';
+    return /ツールの版/.test(aiPrompt({}).text) ? true : '書き出したテキスト(依頼文)に入っていません';
   });
   tgroup('新しい版のお知らせ・取得の診断');
   test('新しい版のお知らせ: 新しいときだけ出て、閉じたら同じ版では出ない', () => {
@@ -22442,29 +22549,46 @@ async function runSelfTestsInner(){
     eq(!!$('#rptP2 #rptChart'), false, '2ページ目に図が混ざっている');
     return true;
   });
-  test('PDF: 2ページ目以降は1段組みで、節が決まった順に並ぶ', () => {
+  test('PDF: 2ページ目以降は1段組みで、依頼文つきコピーと同じ依頼文とデータが並ぶ(v76)', () => {
     const r = buildReport();
-    const keys = r.sections.map(x => x.k).filter(k => ['about', 'basic', 'verdict', 'signals', 'ind', 'tail', 'note'].includes(k));
-    eq(keys.join(','), 'about,basic,verdict,signals,ind,tail,note', '節の順番');
-    const h = Array.from($('#rptBody').querySelectorAll('h3')).map(x => x.textContent);
-    eq(h.length, r.sections.filter(x => x.pdf !== false).length, '見出しの数');
-    eq(h[0], '1. このPDFについて', '最初の見出し');
+    const keys = r.sections.map(x => x.k).filter(k => ['basic', 'verdict', 'signals', 'ind', 'tail', 'note'].includes(k));
+    eq(keys.join(','), 'basic,verdict,signals,ind,tail,note', '節の順番');
+    eq(r.sections.some(x => x.k === 'about' || x.k === 'chart'), false, 'PDFの読み方・図の色の節が残っている');
+    const text = aiPdfText();
+    reportPage2(text);
+    const body = $('#rptBody'), h = Array.from(body.querySelectorAll('h3')).map(x => x.textContent);
+    eq(/^依頼: .+ の現状分析と今後の見通し$/.test(h[0]), true, '最初の見出し: ' + h[0]);
+    for(const w of ['データ', '基本情報', '総合判定', '指標の数値(最新の足)', '一目均衡表とボリンジャーバンド(最新の足から計算)'])
+      eq(h.includes(w), true, '見出しがない: ' + w);
+    eq(h.indexOf('データ') < h.indexOf('総合判定'), true, '依頼文のあとにデータ');
+    /* コピーの見出しと同じ並び(PDFだけの1行を除けば、中身は同じ) */
+    const hs = t => t.split('\n').filter(l => /^#{1,3} /.test(l)).map(l => l.replace(/^#+ /, ''));
+    eq(hs(text).join('|'), hs(aiPrompt({span: $('#aiSpan').value}).text).join('|'), 'コピーと見出しが違う');
+    eq(h.join('|'), hs(text).join('|'), 'PDFの見出し');
+    eq(/このPDFの1ページ目は、いま表示しているチャートの画像です/.test(body.textContent), true, 'PDFの1行');
+    eq(/このPDFの1ページ目/.test(aiPrompt({}).text), false, 'コピーにPDFの1行');
+    const pre = Array.from(body.querySelectorAll('pre.rcsv')).find(x => /^日付,始値,高値,安値,終値,出来高,MA/.test(x.textContent));
+    eq(!!pre, true, '値動きのCSVが等幅の箱にない');
+    eq(pre.textContent.split('\n').length, aiPrompt({}).rows + 1, 'CSVの行数');
+    eq(/```/.test(body.textContent), false, 'CSVの囲みの記号が残っている');
+    eq(/^#/m.test(Array.from(body.querySelectorAll('.rl')).map(x => x.textContent).join('\n')), false, '見出しの記号が残っている');
+    eq(/\[(強気|弱気|注意|中立|—)\] /.test(body.textContent), true, 'シグナルの強弱が文字で入っていない');
     const grids = Array.from($('#report').querySelectorAll('*')).filter(x => {
       const cs = getComputedStyle(x);
       return cs.display.includes('grid') || (parseInt(cs.columnCount, 10) > 1);
     });
     eq(grids.length, 0, '2段組みの箱が残っている');
-    eq(/\[(強気|弱気|注意|中立|—)\] /.test($('#rptBody').textContent), true, 'シグナルの強弱が文字で入っていない');
+    eq(/2ページ目以降は、AIへの依頼文と、分析に使うデータ/.test($('#rptLegend').textContent), true, '図の見方の最後の一文');
     return true;
   });
-  test('PDF: 直近の値動きはCSV(分足は時刻つき、桁は大きさに合わせて丸める)', () => {
+  test('PDF: 値動きはCSV(分足は時刻つき、桁は大きさに合わせて丸める)', () => {
     eq(csvNum(2988.6196009143996), '2988.62', '株価'); eq(csvNum(150.12345), '150.123', 'ドル円');
     eq(csvNum(1.084213), '1.08421', 'ユーロドル'); eq(csvNum(NaN), '', '空');
-    const rows = reportTail(3);
-    eq(rows.length, 3, '本数');
-    eq(rows.every(x => x.split(',').length === 6), true, '列の数');
+    const rows = aiTail(3), cols = rows[0].split(',').length;
+    eq(rows.length, 4, '見出し+本数');
+    eq(rows.slice(1).every(x => x.split(',').length === cols), true, '列の数');
     const keepIv = state.interval;
-    try { state.interval = '5m'; eq(/^\d{4}\/\d{2}\/\d{2} \d{1,2}:\d{2},/.test(reportTail(1)[0]), true, '分足の時刻'); }
+    try { state.interval = '5m'; eq(/^\d{4}\/\d{2}\/\d{2} \d{1,2}:\d{2},/.test(aiTail(1)[1]), true, '分足の時刻'); }
     finally { state.interval = keepIv; }
     eq(rptNum(1.0842), '1.0842', '10未満は4桁'); eq(rptNum(2647.013), '2647.01', '10以上は2桁');
     return true;
@@ -22472,30 +22596,48 @@ async function runSelfTestsInner(){
   test('PDF: 銘柄名に記号があっても、どこにもタグとして入らない', () => {
     const keepName = state.raw.name;
     try{
-      state.raw.name = XSS; buildReport({withChart: false}); buildReport();
+      state.raw.name = XSS; buildReport({withChart: false}); buildReport(); reportPage2(aiPdfText());
       /* 図の <img> は1枚だけ正規に入ります。それ以外のタグが無いこと、名前が文字のまま出ていること */
       const imgs = $('#report').querySelectorAll('img');
       eq(imgs.length, 1, '画像の数'); eq(imgs[0] && imgs[0].parentElement.id, 'rptChart', '画像の場所');
       eq(!!$('#report').querySelector('script, iframe, object, embed, svg'), false, 'タグが生成された');
       eq($('#rptHead').textContent.indexOf('<img src=x') >= 0, true, '名前が文字のまま出ていない');
+      eq($('#rptHead2').textContent.indexOf('<script>') >= 0, true, '2ページ目の題に名前が文字のまま出ていない');
       return eq($('#rptBody').textContent.indexOf('<script>') >= 0, true, '2ページ目に名前が文字のまま出ていない');
     }
-    finally { state.raw.name = keepName; buildReport({withChart: false}); }
+    finally { state.raw.name = keepName; buildReport({withChart: false}); reportPage2(aiPdfText()); }
   });
-  test('PDF: 文字だけのコピーは、同じ中身を Markdown の見出しで出す(図は描き直さない)', () => {
-    const keep = reportChart;
-    let drew = 0;
-    reportChart = () => { drew++; return keep(); };
-    let t;
-    try { t = reportText(); } finally { reportChart = keep; }
-    eq(drew, 0, '文字だけなのに図を描き直した');
-    eq(/^# .+ テクニカル分析/.test(t), true, '題名');
-    const hs = t.split('\n').filter(l => l.startsWith('## ')).map(l => l.slice(3));
-    eq(hs[0], '基本情報', '最初の節'); eq(hs.includes('このPDFについて'), false, 'PDFの読み方が入っている');
-    eq(hs.some(x => /^シグナル一覧/.test(x)), true, 'シグナル'); eq(hs.includes('チャートに出している指標'), true, '指標の一覧');
-    eq(/```csv\n日付,始値,高値,安値,終値,出来高\n/.test(t), true, 'CSV');
-    return true;
-  });
+  let rptPdf = '(未完了)';
+  {
+    const keepPrint = printReport, keepOne = aiMktFetchOne, keepCode = state.raw.code;
+    const mk = Object.assign({}, AiMkt, {rows: AiMkt.rows.slice()});
+    try{
+      let calls = 0, rowsAtPrint = -1;
+      /* 世界の市場の数字を取っている途中なら、取り終わってから PDF を作る */
+      state.raw.code = '8267.T';
+      Object.assign(AiMkt, {at: 0, rows: [], fail: 0, tried: false, triedAt: 0, busy: null, wait: 1500});
+      aiMktFetchOne = async m => { await new Promise(r => setTimeout(r, 10)); return {s: m.s, n: m.n, pt: false, last: 1, date: '2026/12/11', d1: 0, d5: 0, d20: 0}; };
+      printReport = async () => { calls++; rowsAtPrint = AiMkt.rows.length; };
+      $('#aiPdf').click();
+      for(let k = 0; k < 50 && !calls; k++) await new Promise(r => setTimeout(r, 10));
+      await new Promise(r => setTimeout(r, 20));
+      const msg = $('#aiMsg').textContent;
+      if(calls !== 1) rptPdf = 'PDFを作らない: ' + calls;
+      else if(rowsAtPrint !== AI_MKT.length) rptPdf = '市場の数字を待たずにPDFを作った: ' + rowsAtPrint;
+      else if(!/PDFに保存/.test(msg) || !/PDFの依頼文のとおりに/.test(msg)) rptPdf = 'お知らせ: ' + msg;
+      else if(!$('#aiCard').contains($('#aiPdf'))) rptPdf = 'ボタンが「AIに分析を頼む」にない';
+      else if($('#exportCard') || $('#rptCopy') || $('#rptTxt') || $('#rptPrint')) rptPdf = '前の書き出しの欄が残っている';
+      else if(SECTIONS.some(x => x.cards.includes('exportCard'))) rptPdf = '束に前の欄が残っている';
+      else if(!/reportPage2\(aiPdfText\(\)\)/.test(String(reportReady))) rptPdf = '印刷の前に2ページ目を依頼文で作らない';
+      else rptPdf = true;
+    }catch(e){ rptPdf = (e && e.message) || String(e); }
+    finally{
+      for(let k = 0; k < 50 && AiMkt.busy; k++) await new Promise(r => setTimeout(r, 10));
+      printReport = keepPrint; aiMktFetchOne = keepOne; state.raw.code = keepCode;
+      Object.assign(AiMkt, mk); AiMkt.rows = mk.rows.slice(); aiMktShow(); $('#aiMsg').textContent = '';
+    }
+  }
+  test('PDF: 「AIに分析を頼む」の「PDFにする」で作り(市場の数字は取り終わってから)、作り方を案内する', () => rptPdf);
 
   tgroup('中継の休ませ方・ニュースの予備');
   test('中継: 続けて失敗した公開中継は30分休ませる(自分の中継と直接は休ませない、相手の404は数えない)', () => {
@@ -23159,7 +23301,7 @@ async function runSelfTestsInner(){
     eq(/日経平均・TOPIX/.test(t) && /日銀/.test(t) && /ドル円/.test(t) && /決算/.test(t), true, '日本株で調べること');
     eq(t.includes(`${r.items}項目を機械的に集計`), true, 'シグナルの数');
     /* PDF の節がそのまま入る(図の色の説明と PDF の読み方は除く) */
-    for(const x of r.sections.filter(x => !['about', 'chart', 'tail'].includes(x.k)))
+    for(const x of r.sections.filter(x => x.k !== 'tail'))
       eq(t.includes('### ' + x.h), true, '節がない: ' + x.h);
     eq(t.includes('### 図の見方') || t.includes('このPDFについて'), false, '文字だけには要らない節');
     const sig = r.sections.find(x => x.k === 'signals');
@@ -23170,7 +23312,8 @@ async function runSelfTestsInner(){
   test('AI: 図のための値動きは120本・移動平均つきで、画面の値と同じ', () => {
     const rows = aiTail(120), d = state.ind, b = state.raw.bars, n = b.length;
     eq(rows.length, Math.min(120, n) + 1, '本数');
-    eq(rows[0], '日付,始値,高値,安値,終値,出来高,' + P.ma.map(p => 'MA' + p).join(','), '見出し');
+    eq(rows[0], '日付,始値,高値,安値,終値,出来高,' + P.ma.map(p => 'MA' + p).join(',')
+      + `,BB+${P.bb[1]}σ,BB-${P.bb[1]}σ,転換線,基準線,先行A,先行B,RSI,MACDヒスト`, '見出し');
     const cols = rows[0].split(',').length;
     eq(rows.every(x => x.split(',').length === cols), true, '列の数がそろわない');
     const lastRow = rows[rows.length - 1].split(',');
@@ -23515,6 +23658,140 @@ async function runSelfTestsInner(){
   }
   test('市場: 「市場の数字を取り直す」は30分以内でも取り直す', () => mktBtn);
 
+  tgroup('一目均衡表とボリンジャーバンド(v76)');
+  /* 手で作った値で、決まった答えになるかを見ます(state を一時的に差し替え) */
+  const bandAs = (bars, ind, fn) => {
+    const keep = {raw: state.raw, ind: state.ind};
+    try { state.raw = {bars, name: 'x', code: '8267.T', currency: 'JPY', source: 't'}; state.ind = ind; return fn(); }
+    finally { state.raw = keep.raw; state.ind = keep.ind; }
+  };
+  const bandBars = n => Array.from({length: n}, (_, i) => ({t: new Date(2026, 0, 1 + i), y: 2026, mo: 1, d: 1 + i, o: 100, h: 100, l: 100, c: 100, v: 0}));
+  /* 40本・ずらし5本。転換線は31本目で基準線を上に抜け、35〜36本目は同じ値。いまの雲は A105>B100、
+     先の雲は A 104,103,101,99,98 / B 100 → 4本先でねじれ、いちばん薄いのは3本先 */
+  const ichCase = over => {
+    const N = 40, D = 5, n = N - 1;
+    const c = new Array(N).fill(100); c[n] = 110;
+    const tenkan = new Array(N).fill(0).map((_, i) => i <= 30 ? 90 : 101);
+    const kijun = new Array(N).fill(100); tenkan[35] = 100; tenkan[36] = 100; kijun[n - 5] = 95;
+    const spanA = new Array(N + D).fill(102), spanB = new Array(N + D).fill(100);
+    spanA[n] = 105; [104, 103, 101, 99, 98].forEach((v, k) => { spanA[n + 1 + k] = v; });
+    const ich = {tenkan, kijun, spanA, spanB, chikou: [], disp: D};
+    if(over) over({c, ich, n, D});
+    return bandAs(bandBars(N), {c, ich}, () => aiIchimoku());
+  };
+  test('一目: 転換線と基準線の上下・抜けた日・基準線の向き', () => {
+    const r = ichCase(), t = r.lines.join('\n');
+    eq(/^一目均衡表\(転換線\d+・基準線\d+・先行スパンB\d+。/.test(r.lines[0]) && r.lines[0].includes('=5本ずらし'), true, '見出し: ' + r.lines[0]);
+    eq(t.includes('- 転換線 101 / 基準線 100: 転換線が基準線の上(好転)'), true, '上下');
+    eq(t.includes(`上に抜けたのは ${fmtStamp(bandBars(40)[31])}(8本前)`), true, '抜けた日(同じ値の足は続きとみなす): ' + r.lines[1]);
+    eq(t.includes('- 基準線の向き: 5本前の 95 から上向き'), true, '基準線の向き');
+    const r2 = ichCase(z => { z.ich.tenkan.fill(101); });
+    eq(r2.lines[1].includes('読み込んだ範囲では入れ替わっていません'), true, '入れ替わりがない');
+    return true;
+  });
+  test('一目: いまの雲と終値の位置・先の雲・ねじれ・薄いところ', () => {
+    const r = ichCase(), t = r.lines.join('\n');
+    eq(t.includes('- 雲(いまの足): 上限 105 / 下限 100(厚さは終値の4.5%・先行スパンAが上=上昇の雲)。終値 110 は雲の上(上限より +4.8%)'), true, 'いまの雲: ' + r.lines.find(l => l.includes('いまの足')));
+    eq(t.includes('- 先の雲: 5本先 100〜98'), true, '先の雲');
+    eq(t.includes('- 雲のねじれ: 4本先で先行スパンBが上に(下降の雲へ)入れ替わります'), true, 'ねじれ');
+    eq(t.includes('- 先の雲がいちばん薄いのは 3本先(厚さは終値の0.9%)'), true, '薄いところ');
+    eq(r.future.map(x => x.k + ':' + x.a + '/' + x.b).join(' '), '1:104/100 2:103/100 3:101/100 4:99/100 5:98/100', '先の雲の値');
+    const r2 = ichCase(z => { [104, 103, 102, 101, 101].forEach((v, k) => { z.ich.spanA[z.n + 1 + k] = v; }); });
+    eq(r2.lines.join('\n').includes('- 雲のねじれ: これから5本のあいだにはありません'), true, 'ねじれがない');
+    const r3 = ichCase(z => { z.c[z.n] = 95; });
+    eq(r3.lines.join('\n').includes('終値 95 は雲の下(下限より −5.0%、上限まで +10.5%)'), true, '雲の下');
+    const r4 = ichCase(z => { z.c[z.n] = 103; });
+    eq(r4.lines.join('\n').includes('終値 103 は雲の中'), true, '雲の中');
+    return true;
+  });
+  test('一目: 遅行スパン(ずらした本数前の終値と比べる)と三役', () => {
+    const r = ichCase(), t = r.lines.join('\n');
+    eq(t.includes(`- 遅行スパン(今日の終値を5本前に置いた線): 5本前(${fmtStamp(bandBars(40)[34])})の終値 100 より上(+10.0%)`), true, '遅行スパン');
+    eq(t.includes('- 三役: 三役好転'), true, '三役好転');
+    const bad = ichCase(z => { z.c[z.n] = 90; z.ich.tenkan[z.n] = 95; z.c[z.n - 5] = 100; });
+    eq(bad.lines.join('\n').includes('- 三役: 三役逆転'), true, '三役逆転');
+    const mix = ichCase(z => { z.c[z.n - 5] = 120; });
+    eq(mix.lines.join('\n').includes('- 三役: 揃っていない(転換線は基準線の上・雲の上・遅行スパンは下)'), true, '揃っていない');
+    const none = bandAs(bandBars(3), {c: [1, 2, 3], ich: {tenkan: [null, null, null], kijun: [null, null, null], spanA: [], spanB: [], disp: 5}}, () => aiIchimoku());
+    eq(none.lines.length + none.future.length, 0, '値が無いのに行を出した');
+    return true;
+  });
+  /* 130本。中心線100・σ5。幅は普段20%、5〜1本前が8%、いま10%(→広がり始め)。
+     終値は最後の4本が +1σ(105)より上、うち2本が +2σ(110)より上、10本前に −2σ割れ */
+  const bolCase = over => {
+    const N = 130, n = N - 1, k = P.bb[1];
+    const mid = new Array(N).fill(100), sd = new Array(N).fill(5);
+    const width = new Array(N).fill(20);
+    for(let i = n - 5; i < n; i++) width[i] = 8;
+    width[n] = 10;
+    const c = new Array(N).fill(100);
+    c[n] = 112; c[n - 1] = 111; c[n - 2] = 106; c[n - 3] = 106; c[n - 10] = 85;
+    if(over) over({mid, sd, width, c, n});
+    const upper = mid.map((m, i) => m + k * sd[i]), lower = mid.map((m, i) => m - k * sd[i]);
+    return bandAs(bandBars(N), {c, bb: {mid, sd, width, upper, lower, pctb: []}}, () => aiBollinger());
+  };
+  test('ボリンジャー: ±1〜3σの値・終値の位置・中心線の向き', () => {
+    const t = bolCase().join('\n');
+    eq(t.includes('- +3σ 115 / +2σ 110 / +1σ 105 / 中心線 100 / −1σ 95 / −2σ 90 / −3σ 85'), true, 'σの値');
+    eq(t.includes('- 終値 112 は+2σと+3σのあいだ(中心線から +2.40σ)'), true, '位置');
+    eq(t.includes('- 中心線の向き: 5本前から +0.0%'), true, '中心線の向き');
+    eq(bolCase(z => { z.c[z.n] = 93; }).join('\n').includes('は−2σと−1σのあいだ(中心線から −1.40σ)'), true, '下側の位置');
+    eq(bolCase(z => { z.c[z.n] = 107; }).join('\n').includes('は+1σと+2σのあいだ(中心線から +1.40σ)'), true, '+1σと+2σ');
+    eq(bolCase(z => { z.c[z.n] = 102; }).join('\n').includes('は中心線と+1σのあいだ'), true, '中心線と+1σ');
+    eq(bolCase(z => { z.c[z.n] = 116; }).join('\n').includes('は+3σより上'), true, '+3σより上');
+    eq(bolCase(z => { z.c[z.n] = 88; }).join('\n').includes('は−3σと−2σのあいだ'), true, '−3σと−2σ');
+    return true;
+  });
+  test('ボリンジャー: バンドの幅(スクイーズ・エクスパンション)・バンドウォーク・±2σの外の本数', () => {
+    const k = P.bb[1], t = bolCase().join('\n');
+    eq(t.includes(`- バンドの幅(±${k}σの幅÷中心線): いま 10.0%、5本前 8.0%、20本前 20.0%。直近120本の中で狭いほうから4%の位置 → エクスパンション`), true, 'エクスパンション: ' + t);
+    const sq = bolCase(z => { z.width[z.n] = 8.5; for(let i = z.n - 5; i < z.n; i++) z.width[i] = 8.5; }).join('\n');
+    eq(sq.includes('狭いほうから0%の位置 → スクイーズ'), true, 'スクイーズ');
+    /* 狭い足が半分ほどある期間なら、いまが少し狭くてもスクイーズとは言わない */
+    const half = z => { for(let i = z.n - 119; i < z.n - 5; i += 2) z.width[i] = 10; for(let i = z.n - 5; i < z.n; i++) z.width[i] = 20; };
+    const sh = bolCase(z => { half(z); z.width[z.n] = 15; }).join('\n');
+    eq(sh.includes('→ 縮み始め'), true, '縮み始め: ' + sh);
+    const nm = bolCase(z => { half(z); z.width[z.n] = 20; }).join('\n');
+    eq(nm.includes('→ ふつうの幅'), true, 'ふつう');
+    eq(t.includes('- バンドウォーク: 終値が+1σより上で4本続いています'), true, '上のバンドウォーク');
+    const dn = bolCase(z => { z.c.fill(100); for(let i = z.n - 2; i <= z.n; i++) z.c[i] = 94; }).join('\n');
+    eq(dn.includes('- バンドウォーク: 終値が−1σより下で3本続いています'), true, '下のバンドウォーク');
+    const no = bolCase(z => { z.c.fill(100); z.c[z.n] = 106; }).join('\n');
+    eq(no.includes('- バンドウォーク: なし(±1σの外で続いている本数 上1本・下0本)'), true, 'なし');
+    eq(t.includes(`- 直近20本で、終値が+${k}σを超えた足 2本、−${k}σを割った足 1本`), true, '±2σの外');
+    eq(bandAs(bandBars(3), {c: [1, 2, 3], bb: {mid: [null, null, null], sd: [], width: [], upper: [], lower: []}}, () => aiBollinger()).length, 0, '値が無いのに行を出した');
+    return true;
+  });
+  test('依頼文: 一目・ボリンジャーの節を指標の数値のすぐ後に入れ、読み方と図を頼む(表示していなくても)', () => {
+    const keepT = state.toggles.ichimoku, keepB = state.toggles.bb;
+    try{
+      state.toggles.ichimoku = false; state.toggles.bb = false;
+      const p = aiPrompt({}), t = p.text, ich = aiIchimoku(), bol = aiBollinger();
+      const d = state.ind, n = state.raw.bars.length - 1;
+      eq(p.ich && p.bol, true, '一目・ボリンジャーが入らない');
+      const i0 = t.indexOf('### 指標の数値(最新の足)'), i1 = t.indexOf('### 一目均衡表とボリンジャーバンド(最新の足から計算)');
+      eq(i0 >= 0 && i1 > i0 && t.indexOf('###', i0 + 5) === i1, true, '指標の数値のすぐ後');
+      eq(i1 < t.indexOf('### チャート用の値動き'), true, '値動きより前');
+      for(const l of ich.lines.concat(bol)) eq(t.includes(l), true, '行がない: ' + l);
+      const D = d.ich.disp;
+      eq(t.includes(`先の雲(先行スパン・1〜${D}本先・CSV):\n\`\`\`csv\n本先,先行A,先行B\n1,${csvNum(d.ich.spanA[n + 1])},${csvNum(d.ich.spanB[n + 1])}\n`), true, '先の雲のCSV');
+      eq(t.includes(`\n${D},${csvNum(d.ich.spanA[n + D])},${csvNum(d.ich.spanB[n + D])}\n\`\`\``), true, '先の雲の最後の行');
+      eq(/一目均衡表\(転換線と基準線、雲と先の雲・ねじれ、遅行スパン、三役\)と、ボリンジャーバンド/.test(t), true, '読み方の頼み');
+      eq(/雲\(先行スパンA・Bのあいだを塗る。「先の雲」の値で右へのばす\)/.test(t), true, '図の頼み');
+      eq(/雲の上限・下限、基準線、±2σ なども目安に/.test(t), true, '切り替えの価格の目安');
+      /* チャート用の値動きの列が、画面の値と同じ */
+      const rows = aiTail(120), hd = rows[0].split(','), last = rows[rows.length - 1].split(',');
+      const col = h => last[hd.indexOf(h)];
+      eq(col(`BB+${P.bb[1]}σ`), csvNum(d.bb.upper[n]), 'BBの上');
+      eq(col(`BB-${P.bb[1]}σ`), csvNum(d.bb.lower[n]), 'BBの下');
+      eq(col('転換線'), csvNum(d.ich.tenkan[n]), '転換線'); eq(col('基準線'), csvNum(d.ich.kijun[n]), '基準線');
+      eq(col('先行A'), csvNum(d.ich.spanA[n]), '先行A'); eq(col('先行B'), csvNum(d.ich.spanB[n]), '先行B');
+      eq(col('RSI'), d.rsi[n].toFixed(1), 'RSI'); eq(col('MACDヒスト'), csvNum(d.macd.hist[n]), 'MACD');
+      eq(rows[1].split(',').length, hd.length, '古い足の列の数');
+      return true;
+    } finally { state.toggles.ichimoku = keepT; state.toggles.bb = keepB; }
+  });
+
   tgroup('チャートパターン(v71)');
   /* 判定の範囲は「自動」で試します(使っている人が選んだ範囲は、v72 の試験のあとで戻します) */
   var patSpanKeep = patSpan, patRangeKeep = patRange;
@@ -23721,7 +23998,6 @@ async function runSelfTestsInner(){
     const sec = r.sections.find(x => x.k === 'pattern');
     eq(sec.h, 'チャートパターン(アプリの判定)', '見出し');
     eq(sec.lines[0], `1. ${patHead(list[0])}: ${patDescribe(list[0])}`, '1行目');
-    eq(reportText().includes('チャートパターン(アプリの判定)'), true, '文字のコピー');
     const t = aiPrompt({}).text;
     eq(t.includes('### チャートパターン(アプリの判定)') && t.includes(patHead(list[0])), true, '依頼文のデータ');
     eq(t.includes('アプリの判定)」は、このツールが山と谷から決まったルールで計算したもの')
@@ -29116,30 +29392,6 @@ $('#relayDl').addEventListener('click', () => {
   relayStatus('worker.js を保存しました。Cloudflare の Edit code に貼り付けてください。');
 });
 
-/* ---- PDF report (page 1 = chart, page 2+ = analysis) ------------------ */
-const rptMsg = (m, err) => {
-  const el = $('#rptMsg');
-  if(el){ el.innerHTML = m || ''; el.style.color = err ? 'var(--critical)' : 'var(--ink-2)'; }
-};
-$('#rptPrint').addEventListener('click', async () => {
-  rptMsg('PDFを作っています…');
-  try{
-    await printReport();
-    rptMsg('印刷ダイアログの「送信先」で <b>PDFに保存</b> を選んでください。');
-  }catch(e){ rptMsg('作れませんでした: ' + esc(e.message, 90), true); }
-});
-$('#rptCopy').addEventListener('click', async () => {
-  try{
-    const t = reportText();
-    await navigator.clipboard.writeText(t);
-    rptMsg(`${t.length}文字をコピーしました。AIのチャット欄にそのまま貼り付けられます。`);
-  }catch(e){ rptMsg('コピーできませんでした(ブラウザに拒否されました)。「.txt で保存」をお使いください。', true); }
-});
-$('#rptTxt').addEventListener('click', () => {
-  try{ rptMsg(`${downloadReportText()}文字のテキストを保存しました。`); }
-  catch(e){ rptMsg('保存できませんでした: ' + esc(e.message, 90), true); }
-});
-
 /* ---- AIに分析を頼む(v69) ---- */
 const aiMsg = (m, err) => {
   const el = $('#aiMsg');
@@ -29177,6 +29429,17 @@ $('#aiMktGet').addEventListener('click', () => { aiMktLoad(true).catch(() => {})
     aiMktAuto();
   }, {rootMargin: '300px 0px'}).observe(card);
 })();
+/* PDF(v76): 1ページ目 = チャートの画像、2ページ目以降 = コピーと同じ依頼文とデータ */
+$('#aiPdf').addEventListener('click', async () => {
+  if(!state.raw){ aiMsg('先に銘柄を読み込んでください', true); return; }
+  aiMsg('PDFを作っています…');
+  try { await aiMktReady(); }catch(e){}
+  try{
+    await printReport();
+    aiMsg('印刷の画面で「送信先」を「PDFに保存」にしてください(iPhoneは共有 →「PDFとして保存」)。'
+      + 'できたPDFをAIのチャットに添付して、「PDFの依頼文のとおりに分析してください」と送ります。');
+  }catch(e){ aiMsg('作れませんでした: ' + cleanText(e.message, 90), true); }
+});
 $('#aiTxt').addEventListener('click', () => {
   try{
     const p = aiPrompt({span: $('#aiSpan').value});
