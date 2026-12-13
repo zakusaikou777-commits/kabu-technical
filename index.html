@@ -897,6 +897,13 @@ body.botnav #setMore{order:-1}
 .patmeta{display:block;font-size:11px;color:var(--ink-3);margin-top:1px}
 .pattxt{display:block;font-size:12px;color:var(--ink-2);line-height:1.6;margin-top:4px}
 .patnone{font-size:12.5px;color:var(--ink-2);margin:0;line-height:1.6}
+/* ---- v77: ダーバス・ボックス ---- */
+.dvsec{margin-top:16px;padding-top:12px;border-top:1px solid var(--hairline)}
+.dvsec h3{font-size:14px;margin:0 0 6px}
+.dvlist .pattxt{margin:0 0 4px}
+.dvrec{margin:0 0 6px;padding-left:1.3em;font-size:12px;color:var(--ink-2);line-height:1.6}
+.dvtag{display:inline-block;font-size:12px;font-weight:700;color:var(--ink-1);border:1px solid var(--hairline);
+  border-radius:999px;padding:2px 10px;margin:0 0 6px}
 </style>
 </head>
 <body>
@@ -1079,6 +1086,7 @@ body.botnav #setMore{order:-1}
     <button class="chip" data-t="diverge" aria-pressed="true"><i class="sw" style="background:linear-gradient(90deg,var(--up),var(--down))"></i>ダイバージェンス</button>
     <button class="chip" data-t="fib" aria-pressed="false"><i class="sw" style="background:var(--ink-3)"></i>フィボナッチ</button>
     <button class="chip" data-t="pattern" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up),var(--down))"></i>パターン</button>
+    <button class="chip" data-t="darvas" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up),var(--ink-3),var(--down))"></i>ダーバス・ボックス</button>
     <button class="chip" data-t="st" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up),var(--down))"></i>スーパートレンド</button>
     <button class="chip" data-t="vwap" aria-pressed="false"><i class="sw" style="background:var(--smooth)"></i>VWAP</button>
     <button class="chip" data-t="don" aria-pressed="false"><i class="sw" style="background:var(--band)"></i>ドンチャン</button>
@@ -1218,11 +1226,21 @@ body.botnav #setMore{order:-1}
     <div class="filters" style="margin:10px 0 0">
       <button class="chip" id="patShow" aria-pressed="false">チャートに線を描く</button>
     </div>
+    <!-- v77: ダーバス・ボックス。高値と安値の「箱」が階段状に切り上がっていくかを見ます -->
+    <div class="dvsec" id="dvSec">
+      <h3>ダーバス・ボックス</h3>
+      <p class="qsrc" style="margin:0 0 8px">高値のあと3本その高値を超えなければ「天井」、天井のあとの安値が3本割られなければ「底」として箱を作ります。
+        終値で箱の上を抜けると次の箱へ(階段状に切り上がるのが上昇トレンド)、下を割ると崩れです。</p>
+      <div class="dvlist" id="dvList"><p class="patnone">銘柄を読み込むと、ここに出ます。</p></div>
+      <div class="filters" style="margin:10px 0 0">
+        <button class="chip" id="dvShow" aria-pressed="false">チャートに箱を描く</button>
+      </div>
+    </div>
   </div>
 
   <div class="card" id="aiCard">
     <h2>AIに分析を頼む</h2>
-    <p class="qsrc" style="margin:0 0 10px">この銘柄のデータ(シグナル・指標の数値・一目均衡表の雲やボリンジャーバンドの様子・決算・需給・取得したニュース・直近120本の値動き)と、
+    <p class="qsrc" style="margin:0 0 10px">この銘柄のデータ(シグナル・指標の数値・一目均衡表の雲やボリンジャーバンドの様子・ダーバス・ボックス・決算・需給・取得したニュース・直近120本の値動き)と、
       <b>世界の市場の数字</b>(日経平均・NYダウ・半導体株・ディフェンシブ株・米国債・ドル円・原油など)に
       <b>AIへの依頼文</b>を付けてコピーします。Claude などのAIのチャットに貼ると、ニュース・決算・マクロ経済・為替に加えて、
       国際情勢(中東など)・資金の移り方・国内の政策や法案(消費税など)もWeb検索で集めて、<b>現状分析・チャートパターンの判定・今後の見通し(強気・基本・弱気の3つのシナリオ)を図つきで</b>書いてくれます。
@@ -1919,7 +1937,7 @@ body.botnav #setMore{order:-1}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v76';
+const APP_VER = 'v77';
 const APP_DATE = '2026-12-13';
 
 /* ============================================================
@@ -2598,6 +2616,7 @@ function computeAll(bars, T, interval){
   };
   /* 安いので常に作ります(シグナルの成績はトグルに関係なく数えるため) */
   out.div = TA.divergence(out.rsi, h, l);
+  out.darvas = TA.darvas(h, l, c, 3);                    /* v77。判定の欄と依頼文で使うので常に */
   if(T.sizeflow) out.sizeflow = TA.sizeFlow(bars, {window: P.flowWin});
   if(T.osgfc)   out.osgfc   = TA.osgfc(bars, OSG);
   /* cheap: it folds bars we already have, so it is not gated like the two
@@ -2795,6 +2814,45 @@ TA.donchian = function(h, l, n){
     up[i]=hi; lo[i]=low; mid[i]=(hi+low)/2;
   }
   return {upper:up, lower:lo, mid};
+};
+
+/* ---- ダーバス・ボックス(v77) ----------------------------------------
+   ニコラス・ダーバスのボックス理論の「箱」。
+   ・天井: 高値のあと conf 本(ふつう3本)、その高値を超える足がなければ、その高値が箱の上限
+   ・底: 天井のあとのいちばん安い安値が、そのあと conf 本割られなければ、その安値が箱の下限
+   ・箱が決まる前に天井を超えたら、その高値から探し直します(箱はもっと上にできる)
+   ・箱ができたあと、終値で上限を抜けたら「上へ」、下限を割ったら「崩れ」。抜けた足の高値から
+     次の箱を探し始めます(上へ抜け続けると、箱が階段状に積み上がる)
+   返り値 {boxes, cur, conf}
+     boxes: できた箱(古い順) {top, topI, bot, botI, setI(箱が決まった足), end(抜けた足。まだなら -1), out(1 上へ / -1 崩れ / 0 まだ)}
+     cur:   箱の外で作りかけのもの {ph: 'top'|'bot', top, topI, bot, botI, need(決まるまで、あと何本)}。箱の中なら null
+   --------------------------------------------------------------------- */
+TA.darvas = function(h, l, c, conf){
+  conf = conf > 0 ? conf : 3;
+  const boxes = [];
+  let ph = '', top = null, topI = -1, tn = 0, bot = null, botI = -1, bn = 0, box = null;
+  const seek = t => { ph = 'top'; top = h[t]; topI = t; tn = 0; bot = null; botI = -1; bn = 0; };
+  for(let t = 0; t < c.length; t++){
+    if(!isNum(h[t]) || !isNum(l[t]) || !isNum(c[t])) continue;
+    if(ph === 'box'){
+      if(c[t] > box.top || c[t] < box.bot){
+        box.end = t; box.out = c[t] > box.top ? 1 : -1; box = null; seek(t);
+      }
+      continue;
+    }
+    if(!ph || h[t] > top){ seek(t); continue; }
+    tn++;
+    if(bot === null || l[t] < bot){ bot = l[t]; botI = t; bn = 0; } else bn++;
+    if(ph === 'top' && tn >= conf) ph = 'bot';
+    if(ph === 'bot' && bn >= conf){
+      box = {top, topI, bot, botI, setI: t, end: -1, out: 0};
+      boxes.push(box);
+      ph = 'box';
+    }
+  }
+  const cur = ph === 'top' || ph === 'bot'
+    ? {ph, top, topI, bot, botI, need: ph === 'top' ? conf - tn : conf - bn} : null;
+  return {boxes, cur, conf};
 };
 
 /* ---- VWAP -----------------------------------------------------------
@@ -3451,9 +3509,14 @@ async function readCapped(res, binary){
   return data;
 }
 
+/* 直接の取得は、ページの CSP(connect-src)が許している取得先だけ。財務省の国債金利のように
+   載っていない取得先は、ブラウザが必ず止める(コンソールに赤いエラーが出るだけ)ので、試しません(v77) */
+const relayUsable = (wave, url) => wave.filter(r => r.n !== '直接' || relayInCSP(url));
 async function relayFetch(url, {text = false, timeout = 8000, trace = null} = {}){
   let lastAgg = null;
-  for(const wave of relayWaves()){
+  for(const wave0 of relayWaves()){
+    const wave = relayUsable(wave0, url);
+    if(!wave.length) continue;
     const ctls = [];
     const attempt = relay => relayAttempt(relay, url, relayTimeout(relay, timeout), ctls, async res => {
       let body = await readCapped(res, false);
@@ -4102,7 +4165,7 @@ const state = {
             shortPanel:false, marginPanel:false, flow:false, sizeflow:false, vprofile:false,
             valuation:false, rates:false, cbank:false, pivot:false,
             session:false, cot:false, kenri:false, sectorAvg:false, events:true, diverge:true,
-            pattern:false},
+            pattern:false, darvas:false},
   range: '1y', interval: '1d'
 };
 
@@ -4628,8 +4691,11 @@ function headSpec(key, i){
       items.push(L('MACD', fmtOsc(at(m.line)), C.ink1));
       items.push(L('シグナル', fmtOsc(at(m.signal)), C.sig, {w: 1.6, dash: [5, 3]}));
       items.push(L('差', fmtOsc(h), isNum(h) && h < 0 ? C.down : C.up, {mark: 'bar'}));
-      if(isNum(h)) status = h >= 0 ? st('MACDがシグナルの上(買い優勢)', '買い優勢', 'up')
-                                   : st('MACDがシグナルの下(売り優勢)', '売り優勢', 'down');
+      /* 値段が動いていないと、差は丸めの誤差だけ(0)。そのときは「買い優勢」と言いません(v77) */
+      const tiny = Math.abs(at(d.c) || 0) * 1e-9;
+      if(isNum(h)) status = h > tiny ? st('MACDがシグナルの上(買い優勢)', '買い優勢', 'up')
+                         : h < -tiny ? st('MACDがシグナルの下(売り優勢)', '売り優勢', 'down')
+                         : st('MACDとシグナルが同じ(どちらでもない)', '同じ');
       break;
     }
     case 'stoch': {
@@ -5211,7 +5277,8 @@ function drawMain(g){
     const mid = (min + max) / 2, half = (max - min) / 2 / yz;
     min = mid - half; max = mid + half;
   }
-  const pad = (max-min) * 0.06 || 1;
+  /* 横ばい(幅が値段の丸めの誤差しかない)なら、値段の1%を上下に空けます */
+  const pad = max - min > Math.abs(max) * 1e-9 ? (max - min) * 0.06 : (Math.abs(max) * 0.01 || 1);
   resetSlots(); resetAxisSlots();
 
   let y, yIdx = null;
@@ -6453,6 +6520,7 @@ function renderBase(){
   drawXAxis(bctx);
   drawMain(bctx);
   drawEvents(bctx);
+  drawDarvas(bctx);
   drawPatterns(bctx);
   drawDrawings(bctx);
   drawVol(bctx); drawRSI(bctx); drawMACD(bctx); drawStoch(bctx); drawADX(bctx); drawLorentz(bctx);
@@ -6630,6 +6698,10 @@ function showTip(i, X, Y){
   if(T.st && isNum(d.st.line[i]))   extra.push(['ST', fmtNum(d.st.line[i], cur) + (d.st.dir[i] > 0 ? ' ▲' : ' ▼')]);
   if(T.vwap && isNum(d.vwap[i]))    extra.push(['VWAP', fmtNum(d.vwap[i], cur)]);
   if(T.don && isNum(d.don.upper[i])) extra.push(['ドンチャン', fmtNum(d.don.lower[i], cur) + '〜' + fmtNum(d.don.upper[i], cur)]);
+  if(T.darvas && d.darvas){
+    const bx = d.darvas.boxes.find(x => x.topI <= i && (x.end < 0 || i <= x.end));
+    if(bx) extra.push(['箱', fmtNum(bx.bot, cur) + '〜' + fmtNum(bx.top, cur)]);
+  }
   if(T.osgfc && d.osgfc && isNum(d.osgfc.filter[i]))
     extra.push(['OSGFC', fmtNum(d.osgfc.filter[i], cur) + (d.osgfc.dir[i] >= 0 ? ' ▲' : ' ▼')]);
   if(T.lorentz && d.lorentz && isNum(d.lorentz.pred[i]) && !inHead('lorentz'))
@@ -6787,6 +6859,7 @@ function renderLegend(){
   }
   if(T.fib) L.push(`<span class="li"><i class="k" style="background:var(--ink-3)"></i>フィボナッチ</span>`);
   if(T.don) L.push(`<span class="li"><i class="k" style="background:var(--band)"></i>ドンチャン(${P.donchian})</span>`);
+  if(T.darvas) L.push(`<span class="li"><i class="kb" style="background:var(--ink-2);opacity:.45"></i>ダーバス・ボックス</span>`);
   if(T.mtf && state.ind && !state.ind.mtf)
     L.push(`<span class="li" style="color:var(--ink-3)">上位足: この足種では出せません</span>`);
   if(T.mtf && state.ind && state.ind.mtf) L.push(state.ind.mtf.thin
@@ -7289,6 +7362,7 @@ function renderSignals(){
      </div>`).join('');
   /* 判定の束のチャートパターン(v71)も、同じ時に出し直します */
   try { renderPatterns(); } catch(e){}
+  try { renderDarvas(); } catch(e){}
   try { aiMktAuto(); } catch(e){}
 }
 
@@ -8559,7 +8633,7 @@ function renderNews(items){
 /* ---- binary fetch through the same relays --------------------------- */
 async function relayFetchBinary(url, timeout = 12000, trace = null){
   for(const wave of relayWaves()){
-    const usable = wave.filter(r => !r.un);
+    const usable = relayUsable(wave, url).filter(r => !r.un);
     if(!usable.length) continue;
     const ctls = [];
     const attempt = relay => relayAttempt(relay, url, relayTimeout(relay, timeout), ctls, async res => {
@@ -9998,7 +10072,7 @@ function revealCard(id, quiet){
 /* --- 指標ボタン ------------------------------------------------------
    ふだんは「いま出しているもの」だけ。押すと種類ごとに開きます。 */
 const CHIP_GROUPS = [
-  {label:'トレンド',       keys:['ma','bb','ichimoku','st','vwap','don','mtf','osgfc','lorentz','fib','pattern']},
+  {label:'トレンド',       keys:['ma','bb','ichimoku','st','vwap','don','mtf','osgfc','lorentz','fib','pattern','darvas']},
   {label:'オシレーター',    keys:['rsi','diverge','macd','stoch','adx']},
   {label:'需給',          keys:['vol','shortPanel','marginPanel','flow','sizeflow','vprofile','cot']},
   {label:'ファンダ・マクロ', keys:['valuation','sectorAvg','rates','cbank','pivot','session','events','kenri']}
@@ -10712,14 +10786,17 @@ function drawPivot(g, p, y, lo, hi){
   const bars = state.raw.bars;
   const i = Math.min(state.i1, bars.length - 1);
 
-  /* 節目 */
+  /* 節目。値段が横ばい(値動きの止まった銘柄など)だと、幅は移動平均の丸めの誤差だけになり、
+     刻みが値段の分解能より小さくなって v += step が進まず、タブが固まっていました(v77で修正)。
+     ticks() と同じく、分解能より細かい刻みは引かず、本数にも上限を付けます */
   const step = roundStep(hi - lo);
-  if(step){
+  const eps = Math.max(Math.abs(lo), Math.abs(hi), 1) * Number.EPSILON * 4;
+  if(step > eps){
     g.save(); clipPanel(g, p);
     g.font = `${LAY.narrow?9:10}px ${cssVar('--font') || 'system-ui'}`;
     g.textAlign = 'left'; g.textBaseline = 'middle';
     const first = Math.ceil(lo / step) * step;
-    for(let v = first; v <= hi; v += step){
+    for(let k = 0, v = first; v <= hi && k < 60; k++, v = first + k * step){
       const Y = y(v);
       if(!isNum(Y) || Y < p.y + 1 || Y > p.y + p.h - 1) continue;
       /* 刻み10本ごとに1本は太く。1.00 や 160.00 のような「大きい節目」です */
@@ -17796,6 +17873,7 @@ function reportLegend(panels){
   if(T.bb) main.push(`ボリンジャーバンド(${P.bb[0]}・±${P.bb[1]}σ): 灰色の線と帯`);
   if(T.ichimoku) main.push('一目均衡表: 転換線=紫、基準線=濃い紫、雲=先行スパンA・Bのあいだ(赤み=A>B、青み=A<B)');
   if(T.don) main.push(`ドンチャン(${P.donchian}): 灰色の線`);
+  if(T.darvas) main.push('ダーバス・ボックス: 四角い箱(上へ抜けた箱=赤、下に割れた箱=青、いまの箱=灰色の太い枠)、点線=作りかけの天井・底の候補');
   if(T.fib) main.push('フィボナッチ: 灰色の水平線');
   if(T.pattern && state._pat) main.push(`チャートパターン「${state._pat.name}」: 上げの形=赤、下げの形=青、方向が中立=灰色。`
     + '山と谷を結ぶ線と印、実線=ネックラインや上下の線、破線=目標、点線=崩れる値段');
@@ -17881,6 +17959,8 @@ function reportSections(o){
         .concat(['山と谷(高値・安値の転換点)の並びを、決まったルールで点数にした目安です。「近さ」は当たる確率ではありません。']
           .concat(pats.some(x => x.alt) ? ['「別の見方」は、同じ山と谷を逆の向きに読んだ形です。どちらになるかは、この先の値動きで決まります。'] : []))
     : ['はっきり当てはまるパターンは見つかりませんでした(山と谷の並びから計算)。'])});
+  const dv = dvInfo();
+  if(dv.lines.length) S.push({k: 'darvas', h: 'ダーバス・ボックス(アプリの計算)', sig: true, lines: [dv.rule].concat(dv.lines)});
   const dl = drawReportLines();
   if(dl.length) S.push({k: 'draw', h: '自分で引いた線', lines: dl});
   S.push({k: 'ind', h: '指標の数値(最新の足)', lines: G.ind});
@@ -18174,7 +18254,7 @@ function aiZigzag(H, Lo, from, to, th){
     if(dir === 0){
       if(!ok(hiI) || H[i] > H[hiI]) hiI = i;
       if(!ok(loI) || Lo[i] < Lo[loI]) loI = i;
-      if(ok(hiI) && ok(loI) && H[hiI] >= Lo[loI] * (1 + th)){
+      if(ok(hiI) && ok(loI) && hiI !== loI && H[hiI] >= Lo[loI] * (1 + th)){   /* 1本の値幅だけでは山と谷にしません */
         if(loI < hiI){ pts.push({i: loI, k: 'L'}); dir = 1; ei = hiI; }
         else { pts.push({i: hiI, k: 'H'}); dir = -1; ei = loI; }
       }
@@ -18363,7 +18443,10 @@ function aiMktLines(){
   const L = [`アプリが ${aiMktStamp(AiMkt.at)} に Yahoo Finance から取った日足の終値と、1日・5日・20日(営業日)前からの変化です。`
     + '取引時間中なら途中の値です。日本と米国では時差で最後の日付がずれます。最新の値はWeb検索で確かめてください。'];
   if(state.raw && state.interval === '1d'){
-    const me = aiMktRow({s: state.raw.code, n: 'この銘柄 ' + state.raw.name}, state.raw.bars);
+    /* ほかの数字(CSV など)と同じ、表示中の通貨の終値で */
+    const ic = state.ind && state.ind.c;
+    const bars = ic && ic.length >= state.raw.bars.length ? state.raw.bars.map((b, i) => ({...b, c: ic[i]})) : state.raw.bars;
+    const me = aiMktRow({s: state.raw.code, n: 'この銘柄 ' + state.raw.name}, bars);
     if(me) L.push(row(me));
   }
   L.push(...AiMkt.rows.map(row));
@@ -18388,7 +18471,10 @@ function aiIchimoku(){
   if(now){
     let i = n;
     while(i > 0 && (side(i - 1) === now || side(i - 1) === 0)) i--;
-    if(i > 0 && side(i - 1) === -now) since = i;
+    if(i > 0 && side(i - 1) === -now){
+      while(i < n && side(i) === 0) i++;              /* 同じ値の足は前の向きの続き。抜けたのは向きが変わった足 */
+      since = i;
+    }
   }
   L.push(`- 転換線 ${f(ic.tenkan[n])} / 基準線 ${f(ic.kijun[n])}: 転換線が基準線の${now > 0 ? '上(好転)' : now < 0 ? '下(逆転)' : 'と同じ値'}`
     + (since !== null ? `。${now > 0 ? '上' : '下'}に抜けたのは ${fmtStamp(b[since])}(${n - since}本前)` : now ? '(読み込んだ範囲では入れ替わっていません)' : ''));
@@ -18505,6 +18591,8 @@ function aiPrompt(opts){
   const news = aiNews(), macro = aiMacro(), sw = aiSwings(tail.length - 1);
   const mkt = kind === 'demo' ? [] : aiMktLines();
   const ich = aiIchimoku(), bol = aiBollinger();
+  /* 箱が1つもなければ、箱の読み方や図は頼みません(データに無い値をAIが作らないように) */
+  const dv = r.sections.some(x => x.k === 'darvas') && !!(state.ind.darvas && state.ind.darvas.boxes.length);
   const L = [];
   L.push(`# 依頼: ${name} の現状分析と今後の見通し`, '');
   L.push('あなたは経験のある証券アナリストです。下の「データ」は、私が使っているテクニカル分析ツールが'
@@ -18530,6 +18618,8 @@ function aiPrompt(opts){
   L.push('- テクニカル: トレンド、勢い、出来高、節目(支持線・抵抗線)。数値はデータの値を使い、データにない数値は作らないでください');
   if(ich.lines.length || bol.length) L.push('- 一目均衡表(転換線と基準線、雲と先の雲・ねじれ、遅行スパン、三役)と、ボリンジャーバンド'
     + '(±1〜3σのどこにいるか、バンドの幅の変化=スクイーズ・エクスパンション、バンドウォーク)の読み。データの「一目均衡表とボリンジャーバンド」の値を使ってください');
+  if(dv) L.push('- ボックスとレンジ: データの「ダーバス・ボックス」(いまの箱か、作りかけの天井・底の候補の値段、箱が階段状に切り上がっているか、新高値の箱か)と、'
+    + 'チャートパターンのボックス(レンジ・レクタングル)。いまはレンジ相場(上下の線のあいだを行き来して、エネルギーをためている)か、トレンドが出ているか(ADX も参考に)');
   L.push(`- データの「総合判定」と「シグナル」は${r.items}項目を機械的に集計したものです。うのみにせず、あなたの目で検討し直してください`);
   if(stock && kind !== 'demo') L.push('- ファンダメンタル: 業績の勢いと、割安か割高か(PER・PBRなどを同業他社や過去と比べて)');
   if((kind === 'jp' || kind === 'us') && r.facts.groups.supply.length) L.push('- 需給: 信用残・空売り(データの値)');
@@ -18543,7 +18633,7 @@ function aiPrompt(opts){
     + '「別の見方」(同じ山と谷を逆の向きに読んだ形)が出ているときは、どちらがより近いか、どちらになるかを分ける値段も書いてください');
   L.push('- 候補: 三尊(ヘッド・アンド・ショルダー)・逆三尊、ダブルトップ・ダブルボトム、トリプルトップ・トリプルボトム、'
     + '三角保ち合い(上昇・下降・対称)、ウェッジ(上昇・下降)、フラッグ・ペナント、カップ・ウィズ・ハンドル、'
-    + 'ボックス(レンジ)、ソーサー(なべ底)、上昇・下降チャネル、V字の反転、ほかに当てはまるもの');
+    + 'ボックス(レンジ・レクタングル)、ソーサー(なべ底)、上昇・下降チャネル、V字の反転、ほかに当てはまるもの');
   L.push('- 近いものを3つまで、似ている度合い(%の目安)と、形をつくっている山と谷(日付と値段)');
   L.push('- 形はもう完成したか、まだ途中か。ネックラインや上下の線の値段と、それを抜けたかどうか(抜けたなら、そのときの出来高も)');
   L.push('- 形どおりに進んだときの目標の値段(値幅の目安)と、形が崩れたと判断する値段');
@@ -18553,7 +18643,7 @@ function aiPrompt(opts){
   L.push(`## ${h + 2}. 今後の見通し`);
   L.push(`- 期間: ${spans.join('・')}`);
   L.push('- 強気・基本・弱気の3つのシナリオ(チャートパターンの見立ても踏まえて)。それぞれの起こりやすさ(%の目安、合計100%)、期間ごとに想定する価格帯、そうなるきっかけ');
-  L.push('- 見方を切り替える価格(この値を下回ったら・上回ったら。雲の上限・下限、基準線、±2σ なども目安に)');
+  L.push(`- 見方を切り替える価格(この値を下回ったら・上回ったら。雲の上限・下限、基準線、±2σ${dv ? '、ダーバス・ボックスの上限・下限' : ''} なども目安に)`);
   if(kind !== 'demo') L.push('- これからの予定(決算発表、配当の権利日、中央銀行の会合、重要な経済指標、法案の採決や選挙、国際情勢の節目など)と、それぞれの影響');
   L.push('');
   L.push(`## ${h + 3}. 図`);
@@ -18564,6 +18654,7 @@ function aiPrompt(opts){
     + `±${P.bb[1]}σのバンドを重ねる(価格の図に重ねて見づらければ、別の図に)`);
   L.push('- チャートパターン: 形をつくる山と谷に印を付け、ネックラインや上下の線を引き、目標の値段を示す'
     + '(形が「チャート用の値動き」より前から始まるなら、「主な山と谷」を結んだ線の図にしてください)');
+  if(dv) L.push('- ダーバス・ボックス: データの「最近の箱」の上限・下限と始まりの日で、価格の図に四角を重ねる(いまの箱は目立つように)');
   L.push('- シナリオの表: 期間ごとの価格帯と起こりやすさ');
   L.push('- ほかに分かりやすくなる図があれば自由に(指標の推移、業績の推移など)');
   L.push('');
@@ -18610,7 +18701,7 @@ function aiPrompt(opts){
   }
   const text = L.join('\n').replace(/\n+$/, '\n');
   return {text, kind, news: news.length, macro: macro.length > 0, mkt: AiMkt.rows.length && mkt.length ? AiMkt.rows.length : 0,
-          ich: ich.lines.length > 0, bol: bol.length > 0,
+          ich: ich.lines.length > 0, bol: bol.length > 0, dv,
           rows: tail.length - 1, swings: sw.big.pts.length + sw.fine.pts.length};
 }
 
@@ -18642,7 +18733,7 @@ const PAT_NAMES = {
   hs: '三尊(ヘッド・アンド・ショルダー)', ihs: '逆三尊',
   tri_sym: '三角保ち合い(対称)', tri_asc: '上昇三角形', tri_desc: '下降三角形',
   wedge_up: '上昇ウェッジ', wedge_down: '下降ウェッジ',
-  ch_up: '上昇チャネル', ch_down: '下降チャネル', box: 'ボックス(レンジ)',
+  ch_up: '上昇チャネル', ch_down: '下降チャネル', box: 'ボックス(レンジ・レクタングル)',
   flag_bull: 'フラッグ(上げの旗)', flag_bear: 'フラッグ(下げの旗)',
   vbot: 'V字の底', vtop: '逆V字の天井',
   cup: 'カップ・ウィズ・ハンドル'
@@ -19074,8 +19165,10 @@ function patWindow(){
     for(let i = n - 1; i >= 0; i--) if(ts[i] <= patRange.t1){ to = i; break; }
     if(from < 0 || to < from) return {mode: 'view', err: 'その範囲には、この銘柄の足がありません。「表示中の範囲に合わせ直す」を押してください。'};
   }else{
-    const d = new Date(ts[n - 1]);
+    const d = new Date(ts[n - 1]), dd = d.getDate();
+    d.setDate(1);                                        /* 3/31 の1か月前が 3/3 にならないように */
     d.setMonth(d.getMonth() - PAT_SPANS[patSpan][1]);
+    d.setDate(Math.min(dd, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
     const t0 = d.getTime();
     if(!isNum(t0)) return {mode: patSpan, err: '足に日付がないため、期間で区切れません。「自動」か「表示中の範囲」をお使いください。'};
     from = Math.max(0, ts.findIndex(t => t >= t0));
@@ -19207,12 +19300,13 @@ function patDescribe(x){
   }else if(pts) L.push(pts + '。');
   if(past) L.push(`${day(x.endI)}の時点では、`);
   const up = x.tone === 'bull';
-  const nk = x.key.startsWith('flag') ? '旗の線' : x.key.startsWith('v') ? '下げ始めの値段' : 'ネックライン';
+  const vt = x.key === 'vtop';
+  const nk = x.key.startsWith('flag') ? '旗の線' : x.key.startsWith('v') ? (vt ? '上げ始めの値段' : '下げ始めの値段') : 'ネックライン';
   if(x.status === 'done'){
     const vol = isNum(x.volx) ? `(出来高は前20本の平均の${x.volx.toFixed(1)}倍)` : '';
     if(lineFam) L.push(`${day(x.breakAt)}に${x.breakDir > 0 ? '上の線を上に' : '下の線を下に'}抜けました${vol}。`
       + (x.back ? 'いまは線の内側に戻っています。' : ''));
-    else if(x.key.startsWith('v')) L.push(`${day(x.breakAt)}に下げ始めの値段まで戻しました。`);
+    else if(x.key.startsWith('v')) L.push(`${day(x.breakAt)}に${nk}まで${vt ? '下げました' : '戻しました'}。`);
     else L.push(`${day(x.breakAt)}に${nk}を終値で${up ? '上抜け' : '割り込み'}、形が完成しました${vol}。`
       + (x.back ? `いまは${nk}の${up ? '下' : '上'}に戻っています。` : ''));
   }else if(x.status === 'cand'){
@@ -19224,7 +19318,9 @@ function patDescribe(x){
     if(lineFam) L.push(`${day(x.breakAt)}に、形と逆の${x.breakDir > 0 ? '上' : '下'}へ抜けました(形は崩れました)。`);
     else L.push(`終値が ${f(x.inval)} を${up ? '下回り' : '上回り'}、形は崩れました。`);
   }else{
-    if(x.key.startsWith('v')) L.push(`下げ幅の${Math.round(x.rec * 100)}%を戻しています。${f(x.neck)} まで戻ると、下げをすべて取り戻します。`);
+    if(x.key.startsWith('v')) L.push(vt
+      ? `上げ幅の${Math.round(x.rec * 100)}%を失っています。${f(x.neck)} まで下げると、上げをすべて失います。`
+      : `下げ幅の${Math.round(x.rec * 100)}%を戻しています。${f(x.neck)} まで戻ると、下げをすべて取り戻します。`);
     else if(lineFam && x.tone === 'flat') L.push('どちらの線を抜けるかで、次の方向が決まりやすい形です。');
     else if(lineFam) L.push(`${up ? '上の線を上' : '下の線を下'}に抜けると完成です。`);
     else L.push(`終値で${nk} ${f(x.neck)} を${up ? '上抜ける' : '割り込む'}と完成です。`);
@@ -19245,7 +19341,8 @@ function patDescribe(x){
       else if(a.fail >= 0) P.push(`${day(a.fail)}に`
         + (lineFam || x.key.startsWith('flag') ? (up ? '下の線を割り込み' : '上の線を上抜け') : `${f(x.inval)} を${up ? '下回り' : '上回り'}`)
         + '、形は外れました');
-      else P.push(a.brk >= 0 ? 'まだ目標には届いていません' : `まだ${edge}を抜けていません`);
+      else P.push(a.brk >= 0 || x.status === 'done' ? (isNum(x.target) ? 'まだ目標には届いていません' : '形は崩れていません')
+        : `まだ${edge}を抜けていません`);
     }
     L.push(`答え合わせ(範囲より後の${a.bars}本): ${P.join('、')}。`);
   }
@@ -19305,6 +19402,20 @@ function drawPatterns(g){
     g.restore();
   };
   g.strokeStyle = col; g.fillStyle = col;
+  /* ボックス(レンジ・レクタングル)は、上下の線のあいだを薄く塗って「箱」に見せます(v77) */
+  if(x.key === 'box'){
+    const U = (x.lines || []).find(s => s.role === 'upper'), D = (x.lines || []).find(s => s.role === 'lower');
+    if(U && D){
+      const at = s => i => s.a.p + (i - s.a.i) * (s.b.i === s.a.i ? 0 : (s.b.p - s.a.p) / (s.b.i - s.a.i));
+      const i0 = Math.min(U.a.i, D.a.i), Ua = at(U), Da = at(D), X0 = xAt(p, i0);
+      const q = [[X0, y(Ua(i0))], [xr, y(Ua(iR))], [xr, y(Da(iR))], [X0, y(Da(i0))]];
+      if(q.every(z => isNum(z[0]) && isNum(z[1]))){
+        g.save(); g.globalAlpha = .08;
+        g.beginPath(); q.forEach((z, k) => k ? g.lineTo(z[0], z[1]) : g.moveTo(z[0], z[1])); g.closePath(); g.fill();
+        g.restore();
+      }
+    }
+  }
   /* ネックライン・上下の線 */
   for(const s of x.lines || []){
     const slope = s.b.i === s.a.i ? 0 : (s.b.p - s.a.p) / (s.b.i - s.a.i);
@@ -19315,7 +19426,10 @@ function drawPatterns(g){
   }
   /* 山と谷を結ぶ線と印 */
   const pts = x.pts.slice();
-  if(x.key === 'vbot' || x.key === 'vtop') pts.push({i: n - 1, p: state.ind.c[n - 1], k: '', tag: ''});
+  if(x.key === 'vbot' || x.key === 'vtop'){                 /* 判定した時点(範囲の終わり)の終値まで */
+    const e = isNum(x.endI) && x.endI < n ? x.endI : n - 1;
+    pts.push({i: e, p: state.ind.c[e], k: '', tag: ''});
+  }
   g.globalAlpha = .5; g.lineWidth = 1.2; g.setLineDash([]);
   g.beginPath();
   let started = false;
@@ -19401,6 +19515,165 @@ function renderPatterns(){
        </span>
      </button>`;
   box.innerHTML = list.map((x, k) => item(x, k, false) + (x.alt ? item(x.alt, k, true) : '')).join('');
+}
+
+/* ============================================================
+   v77: ダーバス・ボックス(計算は TA.darvas)
+   判定の欄・チャートの箱(チップ「ダーバス・ボックス」)・PDFとAIへの依頼文で、同じ文を使います
+   ============================================================ */
+const DV_SHOW = 6;                                       /* 文で挙げる箱の数(新しい順) */
+/* 新高値かどうかを見る本数と、その言い方 */
+function dvLook(){
+  const iv = state.interval;
+  return iv === '1wk' ? [52, '1年(52本)'] : iv === '1mo' ? [12, '1年(12本)']
+    : iv === '1d' ? [250, '1年(250本)'] : [250, '250本'];
+}
+/* 箱が階段状に続いている段数(最後の箱で終わる並び)。dir 1 = 切り上がり、-1 = 切り下がり。
+   上限と下限の両方がそろって上がる(下がる)ときだけ、1段と数えます */
+function dvChain(B, dir){
+  if(!B.length) return [];
+  const ch = [B[B.length - 1]];
+  for(let j = B.length - 1; j > 0; j--){
+    const a = B[j - 1], z = B[j];
+    if(a.out === dir && (dir > 0 ? z.bot > a.bot && z.top > a.top : z.bot < a.bot && z.top < a.top)) ch.unshift(a); else break;
+  }
+  return ch;
+}
+/* 文の説明。{rule, lines, recent(最近の箱を1つずつ), now: 'box'(箱の中)|'top'|'bot'(作りかけ)|'', rise, fall} */
+function dvInfo(){
+  const out = {rule: '', lines: [], recent: [], now: '', rise: 0, fall: 0};
+  const d = state.ind, D = d && d.darvas;
+  if(!D || !state.raw || !state.raw.bars.length) return out;
+  const b = state.raw.bars, n = b.length - 1, f = drawFmt, day = i => fmtStamp(b[clamp(i, 0, n)]);
+  const B = D.boxes, last = B[B.length - 1], inBox = !!(last && !last.out), c = d.c[n];
+  out.rule = `決め方: 高値のあと${D.conf}本その高値を超えなければ「天井」(箱の上限)、天井のあとの安値が${D.conf}本割られなければ「底」(箱の下限)。`
+    + '終値で上限を抜けると次の箱へ(階段状に切り上がるのが上昇トレンド)、下限を割ると箱が崩れます。';
+  if(inBox){
+    out.now = 'box';
+    /* 割合は、値段が正のときだけ(原油先物のマイナスのように、0以下の値段では意味がありません) */
+    const ago = n - last.setI, w = last.top - last.bot, pos = last.bot > 0 && c > 0;
+    out.lines.push(`いまは箱の中: 上限 ${f(last.top)}(${day(last.topI)}の高値)・下限 ${f(last.bot)}(${day(last.botI)}の安値)`
+      + (pos ? `、幅 ${(w / last.bot * 100).toFixed(1)}%` : '')
+      + `。箱が決まったのは${ago ? `${day(last.setI)}(${ago}本前)` : `最新の足(${day(n)})`}。`
+      + (!(w > 0) ? '上限と下限が同じ値段です(値段が動いていません)。'
+        : isNum(c) ? `終値 ${f(c)} は箱の下から${Math.round((c - last.bot) / w * 100)}%の位置`
+        + (pos ? `(上限まで ${aiPct((last.top / c - 1) * 100)}・下限まで ${aiPct((last.bot / c - 1) * 100)})` : '') + '。' : ''));
+  }else if(D.cur){
+    const k = D.cur;
+    out.now = k.ph;
+    out.lines.push(k.ph === 'top'
+      ? `いまは新しい箱を作っている途中: 天井の候補は ${f(k.top)}(${day(k.topI)}の高値)。あと${k.need}本、高値がこれを超えなければ天井に決まります。`
+      : `いまは新しい箱を作っている途中: 天井 ${f(k.top)}(${day(k.topI)}の高値)は決まり、底の候補は ${f(k.bot)}(${day(k.botI)}の安値)。`
+        + `あと${k.need}本、安値がこれを割らなければ箱が決まります。`);
+  }
+  const prev = inBox ? B[B.length - 2] : last;
+  if(prev) out.lines.push(`${inBox ? 'ひとつ前の箱' : '直前の箱'}: 上限 ${f(prev.top)}・下限 ${f(prev.bot)}(${day(prev.topI)}〜${day(prev.end)})。`
+    + `${day(prev.end)}に終値で${prev.out > 0 ? '上限を上に抜けました' : '下限を割りました(箱が崩れた)'}。`);
+  const up = dvChain(B, 1), dn = dvChain(B, -1);
+  const seq = (a, k) => (a.length > DV_SHOW ? '… → ' : '') + a.slice(-DV_SHOW).map(x => f(x[k])).join(' → ');
+  if(up.length >= 2){
+    out.rise = up.length;
+    out.lines.push(`階段: 箱が${up.length}段続けて切り上がっています(上限 ${seq(up, 'top')})。`
+      + (last.out < 0 ? `ただし${day(last.end)}に、いちばん上の箱を下に割りました。`
+        : last.out > 0 ? 'いちばん上の箱も上に抜け、次の段を作っているところです。' : ''));
+  }else if(dn.length >= 2){
+    out.fall = dn.length;
+    out.lines.push(`階段: 箱が${dn.length}段続けて切り下がっています(下限 ${seq(dn, 'bot')})。`
+      + (last.out > 0 ? `ただし${day(last.end)}に、いちばん下の箱を上に抜けました。`
+        : last.out < 0 ? 'いちばん下の箱も下に割れ、次の段を作っているところです。' : ''));
+  }else if(B.length) out.lines.push('階段: 続けて切り上がった(切り下がった)箱はありません。');
+  /* ダーバスは、新高値をつけた銘柄の箱だけを買いの対象にしました */
+  const T = inBox ? last.top : D.cur ? D.cur.top : null, TI = inBox ? last.topI : D.cur ? D.cur.topI : -1;
+  if(isNum(T) && TI > 0){
+    const [look, lbl] = dvLook();
+    let mx = -Infinity;
+    for(let i = Math.max(0, TI - look); i < TI; i++) if(isNum(d.h[i]) && d.h[i] > mx) mx = d.h[i];
+    const who = inBox ? '箱の上限' : '天井の候補', lb = TI >= look ? `その前の${lbl}` : `その前の読み込んだ範囲(${TI}本)`;
+    if(isFinite(mx)) out.lines.push(T >= mx
+      ? `${who} ${f(T)} は、${lb}でいちばん高い値段です(新高値。ダーバスは、新高値の箱を上に抜けたところを買いの合図にしました)。`
+      : `${who} ${f(T)} は、${lb}の高値 ${f(mx)} より下です(新高値ではありません)。`);
+  }
+  if(B.length){
+    const res = x => x.out > 0 ? `${day(x.end)}に上へ抜けた` : x.out < 0 ? `${day(x.end)}に下に割れた` : 'いまの箱';
+    out.recent = B.slice(-DV_SHOW).reverse().map(x => `上限 ${f(x.top)}・下限 ${f(x.bot)}(${day(x.topI)}から、${res(x)})`);
+    out.lines.push('最近の箱(新しい順): ' + out.recent.join(' / '));
+    out.lines.push(`読み込んだ範囲(${day(0)}〜${day(n)})の箱は${B.length}個: 上へ抜けた ${B.filter(x => x.out > 0).length}個・`
+      + `下に割れた ${B.filter(x => x.out < 0).length}個${inBox ? '・いまの箱 1個' : ''}。`);
+  }else out.lines.push('読み込んだ範囲には、まだ箱ができていません。');
+  return out;
+}
+
+/* チャートの箱(チップ「ダーバス・ボックス」)。上へ抜けた箱=上げの色、下に割れた箱=下げの色、いまの箱=灰色。
+   作りかけの天井・底の候補は点線。いまの箱と候補には値段を書きます */
+function drawDarvas(g){
+  if(!state.toggles.darvas || !state.raw || !state.ind || !state.ind.darvas || typeof state._mainY !== 'function' || !LAY) return;
+  const p = panel('main');
+  if(!p) return;
+  const D = state.ind.darvas, y = state._mainY, n = state.raw.bars.length, bw = barW(p);
+  const sz = LAY.narrow ? 9 : 10, xr = p.x + p.w;
+  g.save();
+  clipPanel(g, p);
+  g.font = `600 ${sz}px ${cssVar('--font') || 'system-ui'}`;
+  const label = (txt, X, Y, col, below) => {
+    if(!isNum(X) || !isNum(Y)) return;
+    /* 線が画面の外でも、値段は端に寄せて書きます */
+    const w = g.measureText(txt).width + 6, ty = clamp(below ? Y + 2 : Y - sz - 3, p.y + 1, p.y + p.h - sz - 3);
+    const lx = Math.min(Math.max(X - w, p.x + 2), xr - w - 2);
+    g.save();
+    g.globalAlpha = .85; g.fillStyle = C.surface; g.fillRect(lx, ty, w, sz + 2);
+    g.globalAlpha = 1; g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText(txt, lx + 3, ty + 1);
+    g.restore();
+  };
+  for(const x of D.boxes){
+    const e = x.end >= 0 ? x.end : n - 1;
+    if(e < state.i0 - 1 || x.topI > state.i1 + 1) continue;
+    const X0 = xAt(p, x.topI) - bw / 2, X1 = xAt(p, e) + bw / 2, Y0 = y(x.top), Y1 = y(x.bot);
+    if(![X0, X1, Y0, Y1].every(isNum)) continue;
+    const col = x.out > 0 ? C.up : x.out < 0 ? C.down : C.ink2;
+    g.globalAlpha = x.out ? .07 : .12; g.fillStyle = col;
+    g.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+    g.globalAlpha = .8; g.strokeStyle = col; g.lineWidth = x.out ? 1 : 1.5; g.setLineDash([]);
+    g.strokeRect(Math.round(X0) + .5, Math.round(Y0) + .5, Math.round(X1 - X0), Math.round(Y1 - Y0));
+    if(!x.out){
+      label(`箱の上限 ${drawFmt(x.top)}`, X1, Y0, col, false);
+      label(`箱の下限 ${drawFmt(x.bot)}`, X1, Y1, col, true);
+    }
+  }
+  const k = D.cur;
+  if(k){
+    const hl = (v, i, txt, below) => {
+      const X0 = xAt(p, i), X1 = xAt(p, n - 1) + bw / 2, Y = Math.round(y(v)) + .5;
+      if(!isNum(X0) || !isNum(Y)) return;
+      g.globalAlpha = .9; g.strokeStyle = C.ink2; g.lineWidth = 1.2; g.setLineDash([2, 3]);
+      g.beginPath(); g.moveTo(X0, Y); g.lineTo(X1, Y); g.stroke();
+      g.setLineDash([]);
+      label(`${txt} ${drawFmt(v)}`, X1, Y, C.ink2, below);
+    };
+    hl(k.top, k.topI, k.ph === 'top' ? '天井の候補' : '天井', false);
+    if(k.ph === 'bot') hl(k.bot, k.botI, '底の候補', true);
+  }
+  g.restore();
+}
+
+/* 判定の欄(チャートパターンの下) */
+function renderDarvas(){
+  const box = $('#dvList'), btn = $('#dvShow');
+  if(btn){
+    const on = !!state.toggles.darvas;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? 'チャートの箱を消す' : 'チャートに箱を描く';
+  }
+  if(!box) return;
+  if(!state.raw){ box.innerHTML = '<p class="patnone">銘柄を読み込むと、ここに出ます。</p>'; return; }
+  const v = dvInfo();
+  if(!v.lines.length){ box.innerHTML = '<p class="patnone">まだ計算できていません。</p>'; return; }
+  const tag = v.now === 'box' ? '箱の中' : v.now ? '箱を作っている途中' : '';
+  const stair = v.rise ? `${v.rise}段切り上がり` : v.fall ? `${v.fall}段切り下がり` : '';
+  box.innerHTML = (tag || stair ? `<p class="dvtag">${esc([tag, stair].filter(Boolean).join('・'), 40)}</p>` : '')
+    + v.lines.map(l => l.startsWith('最近の箱') && v.recent.length
+      ? `<p class="pattxt">最近の箱(新しい順):</p><ul class="dvrec">${v.recent.map(r => `<li>${esc(r, 120)}</li>`).join('')}</ul>`
+      : `<p class="pattxt">${esc(l, 900)}</p>`).join('');
 }
 /* ============================================================
    17. Watchlist, alerts, and the relay setting
@@ -22400,13 +22673,14 @@ async function runSelfTestsInner(){
   let diagTrace = '走りませんでした', diagRun = '走りませんでした';
   {
     const realFetch = window.fetch, prevRelay = Store.get('relay', '');
-    const T_URL = 'https://example.invalid/__diagtest__.json';
-    let mode = 'ok';
+    /* Y_URL は CSP に載っている取得先(直接も試す)、T_URL は載っていない取得先(直接は試さない・v77) */
+    const T_URL = 'https://example.invalid/__diagtest__.json', Y_URL = 'https://query1.finance.yahoo.com/__diagtest__.json';
+    let mode = 'ok', direct = 0;
     const okBody = '{"ok":1,"pad":"' + 'x'.repeat(40) + '"}';
     window.fetch = function(u, o){
       const str = String(u);
       if(str.indexOf('__diagtest__') < 0) return realFetch.call(window, u, o);
-      if(str.startsWith('https://example.invalid/')) return Promise.reject(new TypeError('Failed to fetch'));
+      if(str.startsWith('https://example.invalid/') || str.startsWith('https://query1.')){ direct++; return Promise.reject(new TypeError('Failed to fetch')); }
       if(str.startsWith('https://corsproxy.io/')) return Promise.resolve(new Response('no', {status: 403}));
       if(str.startsWith('https://api.allorigins.win/raw') && mode !== 'fail')
         return Promise.resolve(new Response(mode === 'bin' ? new Uint8Array(600) : okBody, {status: 200}));
@@ -22417,26 +22691,34 @@ async function runSelfTestsInner(){
       Store.set('relay', '');
       const errs = [];
       const t1 = {via: '', fails: []};
-      const j = await relayFetch(T_URL, {trace: t1});
+      const j = await relayFetch(Y_URL, {trace: t1});
       if(!(j && j.ok === 1)) errs.push('中身が違います');
       if(t1.via !== 'allorigins') errs.push('経由 ' + t1.via);
       if(t1.fails.join('|') !== '直接: 接続できません') errs.push('先の失敗 ' + t1.fails.join('|'));
       mode = 'fail';
       const t2 = {via: '', fails: []};
       let threw = false;
-      try { await relayFetch(T_URL, {trace: t2}); } catch(e){ threw = true; }
+      try { await relayFetch(Y_URL, {trace: t2}); } catch(e){ threw = true; }
       if(!threw) errs.push('全部落ちても投げない');
       const want = '直接: 接続できません|corsproxy.io: HTTP 403|allorigins: HTTP 403|codetabs: 接続できません|allorigins(JSON): 接続できません';
       if(t2.via || t2.fails.join('|') !== want) errs.push('全部落ちたときの記録 ' + t2.via + ' ' + t2.fails.join('|'));
       mode = 'bin';
       const t3 = {via: '', fails: []};
-      const buf = await relayFetchBinary(T_URL, 3000, t3);
+      const buf = await relayFetchBinary(Y_URL, 3000, t3);
       if(!(buf && buf.byteLength === 600)) errs.push('ファイルの中身');
       if(t3.via !== 'allorigins' || t3.fails.join('|') !== '直接: 接続できません') errs.push('ファイルの記録 ' + t3.via + ' ' + t3.fails.join('|'));
       /* 記録を渡さないふだんの呼び方は、今までどおり */
       mode = 'ok';
-      const j2 = await relayFetch(T_URL);
+      const j2 = await relayFetch(Y_URL);
       if(!(j2 && j2.ok === 1)) errs.push('記録なしで取れない');
+      /* CSP に載っていない取得先は、直接は試さず中継から */
+      direct = 0;
+      const t4 = {via: '', fails: []};
+      mode = 'fail';
+      try { await relayFetch(T_URL, {trace: t4}); } catch(e){}
+      mode = 'bin';
+      try { await relayFetchBinary(T_URL, 3000); } catch(e){}
+      if(direct !== 0 || t4.fails.some(f => f.startsWith('直接')) || !t4.fails.length) errs.push(`CSPにない取得先へ直接 ${direct}回 ` + t4.fails.join('|'));
       diagTrace = errs.length ? errs.join(' / ') : true;
     }catch(e){ diagTrace = (e && e.message) || String(e); }
     finally { window.fetch = realFetch; Store.set('relay', prevRelay); }
@@ -23778,7 +24060,7 @@ async function runSelfTestsInner(){
       eq(t.includes(`\n${D},${csvNum(d.ich.spanA[n + D])},${csvNum(d.ich.spanB[n + D])}\n\`\`\``), true, '先の雲の最後の行');
       eq(/一目均衡表\(転換線と基準線、雲と先の雲・ねじれ、遅行スパン、三役\)と、ボリンジャーバンド/.test(t), true, '読み方の頼み');
       eq(/雲\(先行スパンA・Bのあいだを塗る。「先の雲」の値で右へのばす\)/.test(t), true, '図の頼み');
-      eq(/雲の上限・下限、基準線、±2σ なども目安に/.test(t), true, '切り替えの価格の目安');
+      eq(/雲の上限・下限、基準線、±2σ(、ダーバス・ボックスの上限・下限)? なども目安に/.test(t), true, '切り替えの価格の目安');
       /* チャート用の値動きの列が、画面の値と同じ */
       const rows = aiTail(120), hd = rows[0].split(','), last = rows[rows.length - 1].split(',');
       const col = h => last[hd.indexOf(h)];
@@ -23790,6 +24072,197 @@ async function runSelfTestsInner(){
       eq(rows[1].split(',').length, hd.length, '古い足の列の数');
       return true;
     } finally { state.toggles.ichimoku = keepT; state.toggles.bb = keepB; }
+  });
+
+  tgroup('ダーバス・ボックス(v77)');
+  /* 手で作った足。h/l/c の配列から、計算と文を確かめます */
+  const dvArr = rows => ({h: rows.map(r => r[0]), l: rows.map(r => r[1]), c: rows.map(r => r[2])});
+  /* 0〜11本目: 箱1(上限100・下限94)を7本目に上へ抜け、箱2(上限104・下限100)の中 */
+  const DV_UP = [[100, 95, 98], [99, 96, 97], [98, 94, 95], [99, 95, 96], [97, 95, 96], [98, 96, 97],
+    [99, 96, 99], [104, 99, 103], [103, 100, 101], [102, 101, 101], [103, 101, 102], [102, 100.5, 101]];
+  const dvState = (rows, fn) => {
+    const a = dvArr(rows), D = TA.darvas(a.h, a.l, a.c, 3);
+    return bandAs(bandBars(rows.length), {c: a.c, h: a.h, l: a.l, darvas: D}, () => fn(D));
+  };
+  test('ダーバス: 天井(3本超えない高値)・底(3本割れない安値)で箱を作り、終値で抜けたら次の箱', () => {
+    const a = dvArr(DV_UP), D = TA.darvas(a.h, a.l, a.c, 3);
+    const s = x => `${x.top}/${x.topI}-${x.bot}/${x.botI}@${x.setI}:${x.end}${x.out > 0 ? '+' : x.out < 0 ? '-' : ''}`;
+    eq(D.boxes.map(s).join(' '), '100/0-94/2@5:7+ 104/7-100/8@11:-1', '箱');
+    eq(D.cur, null, '箱の中なのに作りかけがある');
+    eq(TA.darvas(a.h, a.l, a.c).conf, 3, '本数の既定');
+    /* 上へ抜けた足の高値から次の天井を探す。2本しか経っていなければ、あと1本 */
+    const up = dvArr(DV_UP.concat([[106, 103, 105], [105, 104, 104.5]])), U = TA.darvas(up.h, up.l, up.c, 3);
+    eq(s(U.boxes[1]), '104/7-100/8@11:12+', '箱2を上に抜けた');
+    eq(JSON.stringify(U.cur), JSON.stringify({ph: 'top', top: 106, topI: 12, bot: 104, botI: 13, need: 2}), '天井の候補');
+    /* 天井は決まり、底の候補が2本だけ割られていない → あと1本 */
+    const bt = dvArr(DV_UP.concat([[106, 103, 105], [105, 104, 104.5], [105, 102, 103], [104, 103, 103], [105, 103, 104]]));
+    const BT = TA.darvas(bt.h, bt.l, bt.c, 3);
+    eq(JSON.stringify(BT.cur), JSON.stringify({ph: 'bot', top: 106, topI: 12, bot: 102, botI: 14, need: 1}), '底の候補');
+    /* 天井は、ちょうど3本で決まる(底の候補はまだ2本) */
+    const t3 = dvArr(DV_UP.concat([[106, 103, 105], [105, 104, 104.5], [105, 104.2, 104.6], [105, 104.3, 104.7]]));
+    eq(JSON.stringify(TA.darvas(t3.h, t3.l, t3.c, 3).cur), JSON.stringify({ph: 'bot', top: 106, topI: 12, bot: 104, botI: 13, need: 1}), '3本で天井');
+    /* 同じ高値は天井を超えていない・同じ安値は底を割っていない */
+    const eqv = dvArr([[100, 95, 98], [100, 96, 97], [98, 94, 95], [99, 94, 96], [97, 95, 96], [98, 96, 97]]);
+    eq(TA.darvas(eqv.h, eqv.l, eqv.c, 3).boxes.map(s).join(' '), '100/0-94/2@5:-1', '同じ高値・同じ安値');
+    return true;
+  });
+  test('ダーバス: 箱が決まる前に天井を超えたら探し直す・下限割れ・抜けは終値で・値の無い足は数えない', () => {
+    const s = x => `${x.top}/${x.topI}-${x.bot}/${x.botI}@${x.setI}:${x.end}${x.out > 0 ? '+' : x.out < 0 ? '-' : ''}`;
+    /* 2本目で天井を超える → 天井は2本目から */
+    const r = dvArr([[100, 95, 98], [99, 96, 97], [101, 96, 100], [100, 97, 99], [99, 96, 97], [100, 97, 98], [99, 97, 98], [100, 97, 98]]);
+    eq(TA.darvas(r.h, r.l, r.c, 3).boxes.map(s).join(' '), '101/2-96/4@7:-1', '探し直し');
+    /* 高値だけ上限を超えても(終値は内側)抜けではない。終値が下限を割ったら崩れ */
+    const d = dvArr(DV_UP.slice(0, 6).concat([[101, 96, 99.5], [99, 93, 93.5]]));
+    const DD = TA.darvas(d.h, d.l, d.c, 3);
+    eq(DD.boxes.map(s).join(' '), '100/0-94/2@5:7-', '崩れ');
+    eq(DD.cur && DD.cur.ph + ':' + DD.cur.top + ':' + DD.cur.topI, 'top:99:7', '崩れた足の高値から探し直す');
+    /* 値の無い足(null)は飛ばして数える */
+    const g = DV_UP.slice(0, 3).concat([[null, null, null]], DV_UP.slice(3, 6));
+    const G = dvArr(g), GD = TA.darvas(G.h, G.l, G.c, 3);
+    eq(GD.boxes.map(s).join(' '), '100/0-94/2@6:-1', '値の無い足');
+    eq(TA.darvas([], [], [], 3).boxes.length + (TA.darvas([], [], [], 3).cur === null ? 0 : 1), 0, '空');
+    /* 箱が切り下がる並び */
+    const B = [{top: 10, bot: 8, out: -1}, {top: 9, bot: 7, out: -1}, {top: 8, bot: 6, out: 0}];
+    eq(dvChain(B, -1).length + ':' + dvChain(B, 1).length, '3:1', '階段の数え方');
+    eq(dvChain([{top: 10, bot: 8, out: 1}, {top: 12, bot: 7, out: 0}], 1).length, 1, '下限が下がった箱は切り上がりではない');
+    eq(dvChain([{top: 10, bot: 8, out: -1}, {top: 12, bot: 9, out: 0}], 1).length, 1, '下に割れた箱からは、切り上がりと数えない');
+    eq(dvChain([{top: 100, bot: 94, out: -1}, {top: 98, bot: 95, out: 0}], -1).length, 1, '下限が上がった箱は切り下がりではない');
+    return true;
+  });
+  test('ダーバス: 文(箱の中・ひとつ前の箱・階段・新高値・最近の箱)', () => {
+    const bb = bandBars(12), day = i => fmtStamp(bb[i]);
+    const v = dvState(DV_UP, () => dvInfo()), t = v.lines.join('\n');
+    eq(v.now + ':' + v.rise + ':' + v.fall, 'box:2:0', '状態');
+    eq(/^決め方: 高値のあと3本その高値を超えなければ「天井」/.test(v.rule), true, '決め方');
+    eq(v.lines[0], `いまは箱の中: 上限 104.00(${day(7)}の高値)・下限 100.00(${day(8)}の安値)、幅 4.0%。箱が決まったのは最新の足(${day(11)})。`
+      + '終値 101.00 は箱の下から25%の位置(上限まで +3.0%・下限まで −1.0%)。', '箱の中: ' + v.lines[0]);
+    eq(t.includes(`ひとつ前の箱: 上限 100.00・下限 94.00(${day(0)}〜${day(7)})。${day(7)}に終値で上限を上に抜けました。`), true, 'ひとつ前の箱');
+    eq(t.includes('階段: 箱が2段続けて切り上がっています(上限 100.00 → 104.00)。'), true, '階段');
+    eq(t.includes('箱の上限 104.00 は、その前の読み込んだ範囲(7本)でいちばん高い値段です(新高値。'), true, '新高値');
+    eq(v.recent.join(' / '), `上限 104.00・下限 100.00(${day(7)}から、いまの箱) / 上限 100.00・下限 94.00(${day(0)}から、${day(7)}に上へ抜けた)`, '最近の箱');
+    eq(t.includes(`の箱は2個: 上へ抜けた 1個・下に割れた 0個・いまの箱 1個。`), true, '数');
+    return true;
+  });
+  test('ダーバス: 文(作りかけの天井・底、崩れた箱、箱がまだ無い)', () => {
+    const bb = bandBars(20), day = i => fmtStamp(bb[i]);
+    const top = dvState(DV_UP.concat([[106, 103, 105], [105, 104, 104.5]]), () => dvInfo());
+    eq(top.now, 'top', '状態');
+    eq(top.lines[0], `いまは新しい箱を作っている途中: 天井の候補は 106.00(${day(12)}の高値)。あと2本、高値がこれを超えなければ天井に決まります。`, '天井の候補');
+    eq(top.lines.join('\n').includes(`直前の箱: 上限 104.00・下限 100.00(${day(7)}〜${day(12)})。${day(12)}に終値で上限を上に抜けました。`), true, '直前の箱');
+    eq(top.lines.join('\n').includes('いちばん上の箱も上に抜け、次の段を作っているところです。'), true, '次の段');
+    eq(top.lines.join('\n').includes('天井の候補 106.00 は、'), true, '候補の新高値');
+    const bot = dvState(DV_UP.concat([[106, 103, 105], [105, 104, 104.5], [105, 102, 103], [104, 103, 103], [105, 103, 104]]), () => dvInfo());
+    eq(bot.lines[0], `いまは新しい箱を作っている途中: 天井 106.00(${day(12)}の高値)は決まり、底の候補は 102.00(${day(14)}の安値)。あと1本、安値がこれを割らなければ箱が決まります。`, '底の候補');
+    const dn = dvState(DV_UP.slice(0, 6).concat([[101, 96, 99.5], [99, 93, 93.5]]), () => dvInfo());
+    eq(dn.lines.join('\n').includes(`${day(7)}に終値で下限を割りました(箱が崩れた)。`), true, '崩れた');
+    eq(dn.lines.join('\n').includes('天井の候補 99.00 は、その前の読み込んだ範囲(7本)の高値 101.00 より下です(新高値ではありません)。'), true, '新高値ではない: ' + dn.lines.join(' | '));
+    const few = dvState(DV_UP.slice(0, 3), () => dvInfo());
+    eq(few.lines[few.lines.length - 1], '読み込んだ範囲には、まだ箱ができていません。', '箱がまだ無い');
+    eq(bandAs(bandBars(3), {c: [1, 2, 3]}, () => dvInfo()).lines.length, 0, '計算が無いのに行を出した');
+    /* 0以下の値段(原油先物のマイナスなど)では、幅や割合を出さない */
+    const flat = dvState(Array.from({length: 8}, () => [100, 100, 100]), () => dvInfo());
+    eq(flat.lines[0].includes('上限と下限が同じ値段です(値段が動いていません)。') && !/%の位置|\+0\.0%/.test(flat.lines[0]), true, '値段が動かない箱: ' + flat.lines[0]);
+    const neg = dvState(DV_UP.map(r => r.map(v => v - 100)), () => dvInfo());
+    eq(neg.now === 'box' && !/幅|Infinity|NaN|上限まで/.test(neg.lines[0]), true, '0以下の値段: ' + neg.lines[0]);
+    return true;
+  });
+  test('ダーバス: 依頼文(データの節・読み方・図・切り替えの価格)', () => {
+    const p = aiPrompt({}), t = p.text, v = dvInfo();
+    eq(p.dv, true, '入っていない');
+    const i0 = t.indexOf('### チャートパターン(アプリの判定'), i1 = t.indexOf('### ダーバス・ボックス(アプリの計算)'), i2 = t.indexOf('### 指標の数値(最新の足)');
+    eq(i0 >= 0 && i1 > i0 && i2 > i1, true, '場所(パターンの後・指標の前)');
+    for(const l of [v.rule].concat(v.lines)) eq(t.includes('\n- ' + l + '\n'), true, '行がない: ' + l);
+    eq(/- ボックスとレンジ: データの「ダーバス・ボックス」/.test(t) && /レンジ相場/.test(t) && /ADX も参考に/.test(t), true, '読み方の頼み');
+    eq(t.includes('±2σ、ダーバス・ボックスの上限・下限 なども目安に'), true, '切り替えの価格');
+    eq(t.includes('- ダーバス・ボックス: データの「最近の箱」の上限・下限と始まりの日で、価格の図に四角を重ねる'), true, '図の頼み');
+    eq(t.includes('ボックス(レンジ・レクタングル)、ソーサー'), true, 'パターンの候補の名前');
+    eq(PAT_NAMES.box, 'ボックス(レンジ・レクタングル)', 'パターンの名前');
+    eq(state.ind.darvas.conf === 3 && $('#dvSec .qsrc').textContent.includes(`高値のあと${state.ind.darvas.conf}本`), true, '欄の説明と計算の本数');
+    /* 箱が1つもなければ、箱の読み方や図は頼まない(データの節は、作りかけの天井として出す) */
+    const keepD = state.ind.darvas, n = state.raw.bars.length - 1;
+    try{
+      state.ind.darvas = {boxes: [], cur: {ph: 'top', top: state.ind.h[n], topI: n, bot: null, botI: -1, need: 3}, conf: 3};
+      const p2 = aiPrompt({}), t2 = p2.text;
+      eq(p2.dv, false, '箱が無いのに頼んだ');
+      eq(!t2.includes('- ボックスとレンジ:') && !t2.includes('価格の図に四角を重ねる') && !t2.includes('ダーバス・ボックスの上限・下限 なども'), true, '箱が無いのに読み方・図・目安を頼んだ');
+      eq(t2.includes('### ダーバス・ボックス(アプリの計算)') && t2.includes('天井の候補は'), true, '作りかけの天井が節に無い');
+    } finally { state.ind.darvas = keepD; }
+    return true;
+  });
+  {
+    /* 欄・ボタン・チップ・チャートの箱 */
+    let dvUi;
+    const keepT = state.toggles.darvas, keepGo = patGoChart, keepV = [state.i0, state.i1], keepDraw = drawDarvas;
+    try{
+      let went = 0;
+      visibleDefault(); redraw();                        /* 右端(最新の足)を出しておきます */
+      patGoChart = () => { went++; };
+      setToggle('darvas', false);
+      renderSignals();
+      const v = dvInfo(), box = $('#dvList'), chip = $('.chip[data-t="darvas"]');
+      const D = state.ind.darvas, last = D.boxes[D.boxes.length - 1];
+      /* チャートの箱を数える(本物の描画を、記録つきの台に描かせる) */
+      const rec = () => {
+        const cv2 = document.createElement('canvas'), g = cv2.getContext('2d'), log = {rect: 0, text: []};
+        const sr = g.strokeRect.bind(g), ft = g.fillText.bind(g);
+        g.strokeRect = (...a) => { log.rect++; return sr(...a); };
+        g.fillText = (s2, ...a) => { log.text.push(s2); return ft(s2, ...a); };
+        drawDarvas(g);
+        return log;
+      };
+      const vis = D.boxes.filter(x => !(((x.end >= 0 ? x.end : state.raw.bars.length - 1) < state.i0 - 1) || x.topI > state.i1 + 1)).length;
+      if(!chip) dvUi = 'チップがない';
+      else if(!v.lines.length || !box.textContent.includes(v.lines[0])) dvUi = '欄の中身: ' + box.textContent.slice(0, 60);
+      else if(v.recent.length && $$('#dvList .dvrec li').length !== v.recent.length) dvUi = '最近の箱の一覧';
+      else if(!/箱を描く/.test($('#dvShow').textContent)) dvUi = 'ボタンの文言: ' + $('#dvShow').textContent;
+      else if(rec().rect !== 0) dvUi = '切っているのに描いた';
+      else{
+        let painted = 0;
+        drawDarvas = g => { painted++; return keepDraw(g); };   /* チャートを描くたびに呼ばれるか */
+        $('#dvShow').click();
+        drawDarvas = keepDraw;
+        const L2 = rec();
+        if(!state.toggles.darvas || chip.getAttribute('aria-pressed') !== 'true') dvUi = '押してもチップが入らない';
+        else if(went !== 1) dvUi = 'チャートの画面へ移らない';
+        else if(!painted) dvUi = 'チャートを描くときに箱を描いていない';
+        else if(!/箱を消す/.test($('#dvShow').textContent)) dvUi = 'ボタンの文言(消す)';
+        else if(L2.rect !== vis || !vis) dvUi = `箱の数 ${L2.rect} / ${vis}`;
+        else if(last && !last.out && !L2.text.includes(`箱の上限 ${drawFmt(last.top)}`)) dvUi = 'いまの箱の値段がない: ' + L2.text.join(',');
+        else if(D.cur && !L2.text.some(s2 => s2.startsWith(D.cur.ph === 'top' ? '天井の候補' : '底の候補'))) dvUi = '候補の値段がない';
+        else if(!/ダーバス・ボックス/.test($('#legend') ? $('#legend').textContent : 'ダーバス・ボックス')) dvUi = '凡例にない';
+        else if(!reportLegend(reportPanelList()).main.some(s2 => s2.startsWith('ダーバス・ボックス: 四角い箱'))) dvUi = 'PDFの図の見方にない';
+        else{
+          chip.click();
+          dvUi = !state.toggles.darvas && /箱を描く/.test($('#dvShow').textContent) && rec().rect === 0 ? true : 'チップで切っても残る';
+        }
+      }
+    }catch(e){ dvUi = (e && e.message) || String(e); }
+    finally{ patGoChart = keepGo; drawDarvas = keepDraw; setToggle('darvas', keepT); [state.i0, state.i1] = keepV; renderSignals(); redraw(); }
+    test('ダーバス: 判定の欄に出し、ボタンとチップでチャートに箱を描く(凡例・PDFの図の見方にも)', () => dvUi);
+  }
+  test('ボックス(レンジ・レクタングル)の形は、上下の線のあいだを塗る', () => {
+    const keepP = patterns, keepT = state.toggles.pattern, keepSel = patSel;
+    try{
+      const n = state.raw.bars.length - 1, d = state.ind;
+      const hi = d.h[n] * 1.02, lo = d.l[n] * 0.98;
+      const bx = {key: 'box', name: PAT_NAMES.box, tone: 'flat', status: 'forming', score: 70, lv: 'fine', target: null, inval: null,
+        pts: [{i: n - 30, p: hi, k: 'H', tag: ''}, {i: n - 20, p: lo, k: 'L', tag: ''}, {i: n - 10, p: hi, k: 'H', tag: ''}, {i: n - 5, p: lo, k: 'L', tag: ''}],
+        lines: [patSeg('upper', () => hi, n - 30, n), patSeg('lower', () => lo, n - 20, n)]};
+      patterns = () => [bx];
+      state.toggles.pattern = true; patSel = 0;
+      const cnt = key => {
+        bx.key = key;
+        const cv2 = document.createElement('canvas'), g = cv2.getContext('2d');
+        let fills = 0;
+        const fl = g.fill.bind(g);
+        g.fill = (...a) => { if(g.globalAlpha < 0.1) fills++; return fl(...a); };
+        drawPatterns(g);
+        return fills;
+      };
+      eq(cnt('box'), 1, 'ボックスを塗らない');
+      eq(cnt('ch_up'), 0, 'ボックス以外を塗った');
+      return true;
+    } finally { patterns = keepP; state.toggles.pattern = keepT; patSel = keepSel; redraw(); }
   });
 
   tgroup('チャートパターン(v71)');
@@ -24042,7 +24515,8 @@ async function runSelfTestsInner(){
   test('パターン範囲: 期間を選ぶと、その範囲だけで山と谷を取り直す', () => {
     patSpan = '6mo'; patCache = null;
     const list = patterns(), w = patCache.w, {ts} = drawTimes(), n = ts.length;
-    const d = new Date(ts[n - 1]); d.setMonth(d.getMonth() - 6);
+    const d = new Date(ts[n - 1]), dd = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() - 6);
+    d.setDate(Math.min(dd, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
     eq(w.from, ts.findIndex(t => t >= d.getTime()), '範囲の始め');
     eq(w.to, n - 1, '範囲の終わり');
     eq(list.every(x => x.pts.every(q => q.i >= w.from && q.i <= w.to)), true, '範囲の外の点');
@@ -24827,6 +25301,21 @@ async function runSelfTestsInner(){
       state.ind = keep;
     }
   });
+  test('MACDの差が0(値段が動いていない)なら「買い優勢」と言わない(v77)', () => {
+    const keep = state.ind, n = state.raw.bars.length - 1;
+    try{
+      const hist = keep.macd.hist.slice();
+      state.ind = Object.assign({}, keep, {macd: Object.assign({}, keep.macd, {hist})});
+      hist[n] = 0;
+      const z = headSpec('macd', n);
+      hist[n] = Math.abs(keep.c[n]) * 1e-12;
+      const z2 = headSpec('macd', n);
+      hist[n] = 1; const up = headSpec('macd', n);
+      hist[n] = -1; const dn = headSpec('macd', n);
+      return eq(z.status.short + '/' + z2.status.short + '/' + up.status.short + '/' + dn.status.short, '同じ/同じ/買い優勢/売り優勢', 'MACDの状態')
+        && eq(z.status.tone, 'flat', '色');
+    } finally { state.ind = keep; }
+  });
   test('見出しの帯の字が、狭い画面でも右へはみ出さない', () => {
     const keepT = Object.assign({}, state.toggles), keepL = LAY;
     const cv2 = document.createElement('canvas'); cv2.width = 320; cv2.height = 900;
@@ -25366,6 +25855,125 @@ async function runSelfTestsInner(){
   test('節目の刻みが値幅に合う', () =>
     eq(roundStep(1.2), 0.2) && eq(roundStep(25), 5) && eq(roundStep(0.04), 0.01)
     && eq(roundStep(0), null));
+  test('節目: 値段が横ばい(幅が丸めの誤差だけ)でも固まらない(v77)', () => {
+    /* 値動きの止まった銘柄で「節目・ピボット」を入れると、刻みが値段の分解能より細かくなり、
+       線を引くループが終わらずにタブが固まっていました */
+    const keep = state.toggles.pivot;
+    try{
+      state.toggles.pivot = true;
+      const p = panel('main') || {x: 0, y: 0, w: 300, h: 200};
+      const cv2 = document.createElement('canvas'), g = cv2.getContext('2d');
+      let lines = 0;
+      const st = g.stroke.bind(g);
+      g.stroke = () => { lines++; return st(); };
+      const y = v => p.y + p.h / 2;
+      drawPivot(g, p, y, 99.99999999999999, 100.00000000000001);
+      eq(lines < 200, true, '線が多すぎる: ' + lines);
+      lines = 0;
+      drawPivot(g, p, v => p.y + p.h * (101 - v) / 2, 99, 101);
+      eq(lines >= 3, true, 'ふつうの幅で節目を引かない: ' + lines);
+      return true;
+    } finally { state.toggles.pivot = keep; }
+  });
+
+  tgroup('全体の点検(v77)');
+  test('値段が動かない銘柄でも、値段の軸は値段の1%ずつ上下に空ける(v77)', () => {
+    /* 幅が0のとき、値段に関係なく±1にしていたので、5000円の横ばいだと 4999〜5001 の軸になっていました */
+    const keepV = [state.i0, state.i1], keepZ = state.yZoom;
+    try{
+      state.yZoom = 1;
+      const bars = bandBars(60).map(b => ({...b, o: 5000, h: 5000, l: 5000, c: 5000, v: 100}));
+      const r = bandAs(bars, computeAll(bars, state.toggles, '1d'), () => {
+        state.i0 = 0; state.i1 = 60; redraw();
+        const y = state._mainY, p = panel('main');
+        return {top: y(5050), bot: y(4950), p};
+      });
+      eq(r.top >= r.p.y - 1 && r.bot <= r.p.y + r.p.h + 1 && r.bot - r.top > r.p.h * 0.8, true,
+        `軸が狭すぎる: ${Math.round(r.top)}〜${Math.round(r.bot)} / ${r.p.y}〜${r.p.y + r.p.h}`);
+      return true;
+    } finally { state.yZoom = keepZ; [state.i0, state.i1] = keepV; redraw(); }
+  });
+  test('ジグザグ: 1本の高値と安値だけで、同じ足に山と谷を置かない(v77)', () => {
+    /* 1本目の値幅が区切りの割合より大きいと、その足に「山」と「谷」が両方出ていました */
+    const H = [106, 108, 109, 107], Lo = [100, 104, 105, 103];
+    const z = aiZigzag(H, Lo, 0, 3, 0.05);
+    eq(z.map(q => q.k + q.i).join(' '), 'L0 H2 L3', '点の並び');
+    eq(z.every((q, j) => j === 0 || q.i !== z[j - 1].i), true, '同じ足に2つ');
+    return true;
+  });
+  test('一目: 抜けた直後に同じ値の足があっても、抜けた日は向きが変わった足(v77)', () => {
+    const r = ichCase(z => { z.ich.tenkan[31] = 100; z.ich.tenkan[32] = 100; });
+    return eq(r.lines[1].includes(`上に抜けたのは ${fmtStamp(bandBars(40)[33])}(6本前)`), true, '抜けた日: ' + r.lines[1]);
+  });
+  test('パターン: 完成した形の答え合わせで「まだ…を抜けていません」と言わない(v77)', () => {
+    const d = patRun(PW.dtop, .05)[0];
+    eq(d.status, 'done', '前提');
+    const none = {bars: 5, brk: -1, hit: -1, fail: -1, dir: -1};
+    const t = patDescribe({...d, after: none});
+    eq(t.includes('答え合わせ(範囲より後の5本): まだ目標には届いていません。') && !/抜けていません/.test(t), true, '完成した形: ' + t);
+    const v = patDescribe({...d, key: 'vbot', tone: 'bull', target: null, after: {...none, dir: 1}});
+    eq(v.includes('答え合わせ(範囲より後の5本): 形は崩れていません。') && !/目標/.test(v), true, '目標のない形: ' + v);
+    return true;
+  });
+  test('パターン: 逆V字の天井は「上げ幅」「上げ始めの値段」で説明する(v77)', () => {
+    const vt = {key: 'vtop', name: PAT_NAMES.vtop, tone: 'bear', status: 'forming', neck: 100, inval: 130, target: null, rec: 0.7,
+      pts: [{i: 10, p: 100, k: 'L', tag: '上げ始め'}, {i: 20, p: 130, k: 'H', tag: '天井'}]};
+    const t = patDescribe(vt);
+    eq(/上げ幅の70%を失っています。.+ まで下げると、上げをすべて失います。/.test(t) && !/下げ幅|取り戻/.test(t), true, '途中: ' + t);
+    const d = patDescribe({...vt, status: 'done', breakAt: 25});
+    eq(d.includes('上げ始めの値段まで下げました') && !d.includes('下げ始め'), true, '完成: ' + d);
+    const vb = patDescribe({...vt, key: 'vbot', tone: 'bull', status: 'done', breakAt: 25});
+    eq(vb.includes('下げ始めの値段まで戻しました'), true, 'V字の底: ' + vb);
+    return true;
+  });
+  test('パターン: 過去の範囲で判定したV字は、範囲の終わりの終値まで線を引く(v77)', () => {
+    const keepP = patterns, keepT = state.toggles.pattern, keepSel = patSel, keepV = [state.i0, state.i1];
+    try{
+      visibleDefault(); redraw();
+      const n = state.raw.bars.length - 1, d = state.ind, e = n - 3;
+      const vb = {key: 'vbot', name: PAT_NAMES.vbot, tone: 'bull', status: 'forming', score: 70, lv: 'fine', target: null,
+        inval: d.l[n - 10], neck: d.h[n - 20], rec: 0.7, endI: e, lines: [],
+        pts: [{i: n - 20, p: d.h[n - 20], k: 'H', tag: '下げ始め'}, {i: n - 10, p: d.l[n - 10], k: 'L', tag: '底'}]};
+      patterns = () => [vb];
+      state.toggles.pattern = true; patSel = 0;
+      const cv2 = document.createElement('canvas'), g = cv2.getContext('2d'), xs = [];
+      const lt = g.lineTo.bind(g);
+      g.lineTo = (X, Y) => { xs.push(X); return lt(X, Y); };
+      drawPatterns(g);
+      const p = panel('main');
+      eq(xs.some(X => Math.abs(X - xAt(p, e)) < 0.5), true, '範囲の終わりまで引かない');
+      eq(xs.some(X => Math.abs(X - xAt(p, n)) < 0.5), false, '今日の足まで引いた');
+      return true;
+    } finally { patterns = keepP; state.toggles.pattern = keepT; patSel = keepSel; [state.i0, state.i1] = keepV; redraw(); }
+  });
+  test('市場: 「この銘柄」の行は、表示中の通貨(換算後)の終値で(v77)', () => {
+    /* ドル建ての株を円で見ているとき、ほかの数字は円なのに、この行だけドルでした */
+    const keepIv = state.interval, keepInd = state.ind;
+    try{
+      AiMkt.rows = mktRows(); AiMkt.at = new Date(2026, 11, 12, 9, 5).getTime();
+      state.interval = '1d';
+      state.ind = Object.assign({}, keepInd, {c: keepInd.c.map(v => isNum(v) ? v * 150 : v)});
+      let n = state.ind.c.length - 1;
+      while(n > 0 && !isNum(state.ind.c[n])) n--;
+      const me = aiMktLines().find(l => l.startsWith('- この銘柄 '));
+      return eq(!!me && me.includes(`: ${csvNum(state.ind.c[n])}(`), true, '換算後の終値でない: ' + me);
+    } finally { state.interval = keepIv; state.ind = keepInd; patCache = null; mktBack(); }
+  });
+  test('パターン範囲: 月末から「直近1か月」は前の月の末日から(3/31 → 2/28)(v77)', () => {
+    /* 3/31 の1か月前を Date に任せると「2/31」= 3/3 になり、範囲が数日短くなっていました */
+    const keepT = drawTimes, keepS = patSpan;
+    try{
+      const n = state.raw.bars.length;
+      const ts = Array.from({length: n}, (_, i) => new Date(2026, 2, 31 - (n - 1 - i)).getTime());
+      drawTimes = () => ({ts});
+      patSpan = '1mo';
+      const w = patWindow();
+      eq(ts[w.from], new Date(2026, 1, 28).getTime(), '範囲の始め: ' + new Date(ts[w.from]).toLocaleDateString());
+      patSpan = '3mo';
+      eq(ts[patWindow().from], new Date(2025, 11, 31).getTime(), '3か月前');
+      return true;
+    } finally { drawTimes = keepT; patSpan = keepS; patCache = null; }
+  });
   test('市場の時間帯は現地時刻で判定する', () => {
     /* 夏時間があるので日本時間の決め打ちにはできません。
        2026/8/12 17:00 JST = ロンドン 9:00(夏時間) */
@@ -29484,6 +30092,15 @@ $('#patShow').addEventListener('click', () => {
   const on = !state.toggles.pattern;
   setToggle('pattern', on);
   renderPatterns();
+  redraw();
+  if(on) patGoChart();
+});
+/* ダーバス・ボックス(v77): チップと同じ切り替え */
+$('#dvShow').addEventListener('click', () => {
+  if(!state.raw) return;
+  const on = !state.toggles.darvas;
+  setToggle('darvas', on);
+  renderDarvas();
   redraw();
   if(on) patGoChart();
 });
