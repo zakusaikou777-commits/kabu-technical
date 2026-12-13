@@ -20144,8 +20144,8 @@ const ALERT_KINDS = {
   rsiLo: {t: 'RSIが下に抜けたら',  needs: ['v'], unit: '', def: 30},
   above: {t: '価格が上に抜けたら', needs: ['v'], unit: '円/ドル'},
   below: {t: '価格が下に抜けたら', needs: ['v'], unit: '円/ドル'},
-  dvUp:  {t: 'ダーバスの箱を上に抜けたら(終値で箱の上限を超えた)', needs: []},
-  dvDn:  {t: 'ダーバスの箱を下に割れたら(終値で箱の下限を割った)', needs: []}
+  dvUp:  {t: 'ダーバスの箱を上に抜けたら', needs: []},
+  dvDn:  {t: 'ダーバスの箱を下に割れたら', needs: []}
 };
 /* いちばん新しい足で、終値が箱を抜けたか(アラート用・v78)。抜けた箱の上限と下限も返します */
 function dvBreakNow(D, n){
@@ -24381,6 +24381,14 @@ async function runSelfTestsInner(){
   test('アラート: ダーバスの箱を上に抜けたら・下に割れたら(いちばん新しい足の終値で)', () => {
     eq(!!(ALERT_KINDS.dvUp && ALERT_KINDS.dvDn) && !ALERT_KINDS.dvUp.needs.length && !ALERT_KINDS.dvDn.needs.length, true, '種類');
     eq(sanitizeAlerts([{id: 1, code: '7203.T', kind: 'dvUp'}, {id: 2, code: '7203.T', kind: 'dvDn'}]).length, 2, '保存で消える');
+    /* 条件の選択欄は、いちばん長い条件の幅になります。幅320pxの画面からはみ出さないこと */
+    const sel = document.createElement('select');
+    sel.className = 'mini'; sel.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden';
+    sel.innerHTML = Object.keys(ALERT_KINDS).map(k => `<option>${esc(ALERT_KINDS[k].t, 60)}</option>`).join('');
+    document.body.appendChild(sel);
+    const w = sel.getBoundingClientRect().width;
+    sel.remove();
+    eq(w <= 300, true, '条件の選択欄が広すぎる: ' + Math.round(w) + 'px');
     const mk = extra => { const a = dvArr(DV_UP.concat(extra)); return TA.darvas(a.h, a.l, a.c, 3); };
     eq(JSON.stringify(dvBreakNow(mk([[101, 98, 99]]), 12)), '{"dir":-1,"top":104,"bot":100}', '下に割れた');
     eq(JSON.stringify(dvBreakNow(mk([[106, 103, 105]]), 12)), '{"dir":1,"top":104,"bot":100}', '上に抜けた');
