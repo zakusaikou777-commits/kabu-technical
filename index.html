@@ -4686,8 +4686,11 @@ function headSpec(key, i){
       items.push(L('MACD', fmtOsc(at(m.line)), C.ink1));
       items.push(L('シグナル', fmtOsc(at(m.signal)), C.sig, {w: 1.6, dash: [5, 3]}));
       items.push(L('差', fmtOsc(h), isNum(h) && h < 0 ? C.down : C.up, {mark: 'bar'}));
-      if(isNum(h)) status = h >= 0 ? st('MACDがシグナルの上(買い優勢)', '買い優勢', 'up')
-                                   : st('MACDがシグナルの下(売り優勢)', '売り優勢', 'down');
+      /* 値段が動いていないと、差は丸めの誤差だけ(0)。そのときは「買い優勢」と言いません(v77) */
+      const tiny = Math.abs(at(d.c) || 0) * 1e-9;
+      if(isNum(h)) status = h > tiny ? st('MACDがシグナルの上(買い優勢)', '買い優勢', 'up')
+                         : h < -tiny ? st('MACDがシグナルの下(売り優勢)', '売り優勢', 'down')
+                         : st('MACDとシグナルが同じ(どちらでもない)', '同じ');
       break;
     }
     case 'stoch': {
@@ -19532,7 +19535,8 @@ function dvInfo(){
     out.lines.push(`いまは箱の中: 上限 ${f(last.top)}(${day(last.topI)}の高値)・下限 ${f(last.bot)}(${day(last.botI)}の安値)`
       + (pos ? `、幅 ${(w / last.bot * 100).toFixed(1)}%` : '')
       + `。箱が決まったのは${ago ? `${day(last.setI)}(${ago}本前)` : `最新の足(${day(n)})`}。`
-      + (isNum(c) ? `終値 ${f(c)} は箱の下から${w > 0 ? Math.round((c - last.bot) / w * 100) : 50}%の位置`
+      + (!(w > 0) ? '上限と下限が同じ値段です(値段が動いていません)。'
+        : isNum(c) ? `終値 ${f(c)} は箱の下から${Math.round((c - last.bot) / w * 100)}%の位置`
         + (pos ? `(上限まで ${aiPct((last.top / c - 1) * 100)}・下限まで ${aiPct((last.bot / c - 1) * 100)})` : '') + '。' : ''));
   }else if(D.cur){
     const k = D.cur;
@@ -24127,6 +24131,8 @@ async function runSelfTestsInner(){
     eq(few.lines[few.lines.length - 1], '読み込んだ範囲には、まだ箱ができていません。', '箱がまだ無い');
     eq(bandAs(bandBars(3), {c: [1, 2, 3]}, () => dvInfo()).lines.length, 0, '計算が無いのに行を出した');
     /* 0以下の値段(原油先物のマイナスなど)では、幅や割合を出さない */
+    const flat = dvState(Array.from({length: 8}, () => [100, 100, 100]), () => dvInfo());
+    eq(flat.lines[0].includes('上限と下限が同じ値段です(値段が動いていません)。') && !/%の位置|\+0\.0%/.test(flat.lines[0]), true, '値段が動かない箱: ' + flat.lines[0]);
     const neg = dvState(DV_UP.map(r => r.map(v => v - 100)), () => dvInfo());
     eq(neg.now === 'box' && !/幅|Infinity|NaN|上限まで/.test(neg.lines[0]), true, '0以下の値段: ' + neg.lines[0]);
     return true;
@@ -25264,6 +25270,21 @@ async function runSelfTestsInner(){
     } finally {
       state.ind = keep;
     }
+  });
+  test('MACDの差が0(値段が動いていない)なら「買い優勢」と言わない(v77)', () => {
+    const keep = state.ind, n = state.raw.bars.length - 1;
+    try{
+      const hist = keep.macd.hist.slice();
+      state.ind = Object.assign({}, keep, {macd: Object.assign({}, keep.macd, {hist})});
+      hist[n] = 0;
+      const z = headSpec('macd', n);
+      hist[n] = Math.abs(keep.c[n]) * 1e-12;
+      const z2 = headSpec('macd', n);
+      hist[n] = 1; const up = headSpec('macd', n);
+      hist[n] = -1; const dn = headSpec('macd', n);
+      return eq(z.status.short + '/' + z2.status.short + '/' + up.status.short + '/' + dn.status.short, '同じ/同じ/買い優勢/売り優勢', 'MACDの状態')
+        && eq(z.status.tone, 'flat', '色');
+    } finally { state.ind = keep; }
   });
   test('見出しの帯の字が、狭い画面でも右へはみ出さない', () => {
     const keepT = Object.assign({}, state.toggles), keepL = LAY;
