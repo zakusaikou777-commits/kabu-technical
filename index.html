@@ -1261,6 +1261,7 @@ body.botnav #setMore{order:-1}
       <button class="chip" id="aiPdf">PDFにする(チャートの画像つき)</button>
       <button class="chip" id="aiTxt" style="border-style:dashed">.txt で保存</button>
     </div>
+    <label class="opt" style="margin:0 0 6px"><input type="checkbox" id="aiPdfMarks" checked>PDFの図に、ダーバス・ボックスとチャートパターンの線も描く(チャートのチップが切れていても)</label>
     <p class="qsrc" id="aiMsg" role="status" style="margin:0"></p>
     <div class="filters" id="aiMkt" style="margin:8px 0 0;align-items:center">
       <span class="qsrc" id="aiMktTxt" role="status" style="margin:0;flex:1 1 200px"></span>
@@ -1937,7 +1938,7 @@ body.botnav #setMore{order:-1}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v77';
+const APP_VER = 'v78';
 const APP_DATE = '2026-12-13';
 
 /* ============================================================
@@ -17901,10 +17902,16 @@ function reportLegend(panels){
    描き直して画像にし、すぐ画面用に描き戻します(同じ処理の中なので画面は変わりません)。
    スマホで撮ると、幅390pxの図を紙の幅まで引き伸ばすことになり、文字がつぶれていました */
 const RPT_CHART = {w: 960, h: 1240};
+/* PDF の図には、チップが切れていてもダーバス・ボックスとチャートパターンを描きます(v78)。
+   2ページ目以降の文字には、チップに関係なく箱とパターンの説明が入るので、図もそろえます。
+   AIの欄のチェックで切れます(画面のチャートは変えません) */
+const RPT_MARKS = ['darvas', 'pattern'];
+let pdfMarks = Store.get('pdfMarks', 1) !== 0;
 function reportChart(){
-  const keep = {hold: subOneHold, hover: state.hover, sel: Draw.sel};
-  let img = '', panels = [];
+  const keep = {hold: subOneHold, hover: state.hover, sel: Draw.sel, T: {}};
+  let img = '', panels = [], legend = null;
   try{
+    if(pdfMarks) for(const k of RPT_MARKS) if(!state.toggles[k]){ keep.T[k] = false; state.toggles[k] = true; }
     printLay = {w: RPT_CHART.w, h: RPT_CHART.h};
     subOneHold = true;
     state.hover = -1;
@@ -17917,10 +17924,12 @@ function reportChart(){
     paint();
     img = cv.toDataURL('image/png');
     panels = LAY.panels.map(p => ({key: p.key, title: p.key === 'main' ? '価格' : p.title}));
+    legend = reportLegend(panels);          /* 図に描いたものと同じ状態で(描き戻す前に) */
   }catch(e){
     img = '';
     try { console.warn('[report chart]', e); } catch(e2){}
   }finally{
+    Object.assign(state.toggles, keep.T);
     printLay = null;
     subOneHold = keep.hold;
     state.hover = keep.hover;
@@ -17929,7 +17938,16 @@ function reportChart(){
     readColors();
     try { redraw(); } catch(e){}
   }
-  return {img, panels};
+  return {img, panels, legend};
+}
+/* 依頼文(PDF)の「1ページ目の図」の説明に足す一言。図に描いた箱とパターンを伝えます */
+function rptMarkNote(){
+  const on = k => !!state.toggles[k] || pdfMarks;
+  const D = state.ind && state.ind.darvas, out = [];
+  if(on('darvas') && D && (D.boxes.length || D.cur)) out.push('アプリが計算したダーバス・ボックスの箱(四角)');
+  const x = on('pattern') ? patSelected() : null;
+  if(x) out.push(`アプリが判定したチャートパターン「${x.name}」の線と印`);
+  return out.length ? `図には、${out.join('と、')}も描いてあります(色は1ページ目の「図の見方」)。` : '';
 }
 
 /* 2ページ目以降の中身(と、文字だけのコピー)。どちらもここから作るので、
@@ -18001,7 +18019,7 @@ function buildReport(opts){
   const verdict = sig.score >= 3 ? '強気寄り' : sig.score <= -3 ? '弱気寄り' : '中立';
   const facts = reportFacts();
   const chart = withChart ? reportChart() : {img: '', panels: reportPanelList()};
-  const legend = reportLegend(chart.panels);
+  const legend = chart.legend || reportLegend(chart.panels);
   const sections = reportSections({sig, facts, verdict, stamp});
   const name = `${state.raw.name}(${state.raw.code})`;
   const b = state.raw.bars, v1 = Math.min(state.i1, b.length - 1), v0 = clamp(state.i0, 0, v1);
@@ -18597,7 +18615,8 @@ function aiPrompt(opts){
   L.push(`# 依頼: ${name} の現状分析と今後の見通し`, '');
   L.push('あなたは経験のある証券アナリストです。下の「データ」は、私が使っているテクニカル分析ツールが'
     + `${reportStamp()} に出力したものです(最終足は ${last}・${IV_LABEL[state.interval] || state.interval})。`);
-  if(o.pdf) L.push('このPDFの1ページ目は、いま表示しているチャートの画像です。形を確かめるのに使ってください。数値は画像から読まず、下のデータの値を使ってください。');
+  if(o.pdf) L.push('このPDFの1ページ目は、いま表示しているチャートの画像です。形を確かめるのに使ってください。数値は画像から読まず、下のデータの値を使ってください。'
+    + rptMarkNote());
   if(kind === 'demo'){
     L.push('これは練習用のサンプルデータで、実在の銘柄ではありません。Web検索はせず、データだけを使って、'
       + 'テクニカルの面から現状分析と今後の見通しをレポートにまとめてください。', '');
@@ -19351,6 +19370,12 @@ function patDescribe(x){
 /* 1行の見出し: 「ダブルトップ(弱気・近さ72%・最近の形・形の途中)」 */
 const patHead = x => `${x.name}(${PAT_TONE[x.tone]}・近さ${x.score}%・${PAT_LV[x.lv]}・${PAT_STATUS[x.status]})`;
 
+/* 判定の欄で選んでいる形(別の見方を選んでいればそちら)。無ければ null */
+function patSelected(){
+  const list = patterns();
+  const base = list[Math.min(patSel, list.length - 1)];
+  return (patSelAlt && base && base.alt ? base.alt : base) || null;
+}
 /* チャートパターンの線(チップ「パターン」)。判定の欄で選んだ形を1つだけ描きます。
    山と谷を結ぶ線、ネックライン(または上下の線)を右端まで、目標=破線、崩れる値段=点線 */
 function drawPatterns(g){
@@ -19359,9 +19384,7 @@ function drawPatterns(g){
   if(!state.toggles.pattern || !state.raw || !state.ind || typeof state._mainY !== 'function' || !LAY) return;
   const p = panel('main');
   if(!p) return;
-  const list = patterns();
-  const base = list[Math.min(patSel, list.length - 1)];
-  const x = patSelAlt && base && base.alt ? base.alt : base;
+  const list = patterns(), base = list[Math.min(patSel, list.length - 1)], x = patSelected();
   if(!x) return;
   state._pat = x;
   const y = state._mainY, n = state.raw.bars.length;
@@ -20036,7 +20059,8 @@ async function quoteFor(code, fallbackName){
   const ind = {
     c: bars.map(b => b.c),
     ma: [5, 25, 75].map(p => TA.sma(bars.map(b => b.c), p)),
-    rsi: TA.rsi(bars.map(b => b.c), 14)
+    rsi: TA.rsi(bars.map(b => b.c), 14),
+    darvas: TA.darvas(bars.map(b => b.h), bars.map(b => b.l), bars.map(b => b.c), 3)
   };
   const prev = n > 0 ? bars[n-1].c : bars[n].c;
   return {
@@ -20047,6 +20071,7 @@ async function quoteFor(code, fallbackName){
     ma5: ind.ma[0][n], ma25: ind.ma[1][n], ma75: ind.ma[2][n],
     gap25: isNum(ind.ma[1][n]) && ind.ma[1][n] ? (bars[n].c / ind.ma[1][n] - 1) * 100 : null,
     cross: crossState(ind.ma[0], ind.ma[1], n),
+    dv: dvBreakNow(ind.darvas, n),
     at: Date.now(), bars, last: bars[n]
   };
 }
@@ -20118,8 +20143,15 @@ const ALERT_KINDS = {
   rsiHi: {t: 'RSIが上に抜けたら',  needs: ['v'], unit: '', def: 70},
   rsiLo: {t: 'RSIが下に抜けたら',  needs: ['v'], unit: '', def: 30},
   above: {t: '価格が上に抜けたら', needs: ['v'], unit: '円/ドル'},
-  below: {t: '価格が下に抜けたら', needs: ['v'], unit: '円/ドル'}
+  below: {t: '価格が下に抜けたら', needs: ['v'], unit: '円/ドル'},
+  dvUp:  {t: 'ダーバスの箱を上に抜けたら(終値で箱の上限を超えた)', needs: []},
+  dvDn:  {t: 'ダーバスの箱を下に割れたら(終値で箱の下限を割った)', needs: []}
 };
+/* いちばん新しい足で、終値が箱を抜けたか(アラート用・v78)。抜けた箱の上限と下限も返します */
+function dvBreakNow(D, n){
+  const B = D && D.boxes, z = B && B[B.length - 1];
+  return z && z.end === n && z.out ? {dir: z.out, top: z.top, bot: z.bot} : null;
+}
 
 function sanitizeAlerts(list){
   return (Array.isArray(list) ? list : []).slice(0, 60).map(a => ({
@@ -20184,6 +20216,8 @@ function alertFires(a, r){
     case 'rsiLo': return isNum(r.rsi) && isNum(a.v) && r.rsi <= a.v ? `RSI ${r.rsi.toFixed(0)}(${a.v}以下)` : null;
     case 'above': return isNum(r.price) && isNum(a.v) && r.price >= a.v ? `${fmtNum(r.price, r.currency, r.code)}(${a.v}以上)` : null;
     case 'below': return isNum(r.price) && isNum(a.v) && r.price <= a.v ? `${fmtNum(r.price, r.currency, r.code)}(${a.v}以下)` : null;
+    case 'dvUp': return r.dv && r.dv.dir > 0 ? `${fmtNum(r.price, r.currency, r.code)}(箱の上限 ${fmtNum(r.dv.top, r.currency, r.code)} を終値で超えました)` : null;
+    case 'dvDn': return r.dv && r.dv.dir < 0 ? `${fmtNum(r.price, r.currency, r.code)}(箱の下限 ${fmtNum(r.dv.bot, r.currency, r.code)} を終値で割りました)` : null;
   }
   return null;
 }
@@ -20394,8 +20428,14 @@ const RULES = [
   {k: 'lor', t: 'Lorentzianが買いに転換', dir: 1, fn: d =>
     d.lorentz ? edges(d, i => d.lorentz.sig[i] > 0, i => isNum(d.lorentz.pred[i])) : []},
   {k: 'lorS', t: 'Lorentzianが売りに転換', dir: -1, fn: d =>
-    d.lorentz ? edges(d, i => d.lorentz.sig[i] < 0, i => isNum(d.lorentz.pred[i])) : []}
+    d.lorentz ? edges(d, i => d.lorentz.sig[i] < 0, i => isNum(d.lorentz.pred[i])) : []},
+  /* ダーバス・ボックス(v78)。終値で箱の上限を抜けた足・下限を割った足。箱はその足より前の値だけで決まっています */
+  {k: 'dvUp', t: 'ダーバスの箱を上に抜けた', dir: 1, fn: d => dvBreaks(d.darvas, 1)},
+  {k: 'dvDn', t: 'ダーバスの箱を下に割れた', dir: -1, fn: d => dvBreaks(d.darvas, -1)}
 ];
+function dvBreaks(D, dir){
+  return D && D.boxes ? D.boxes.filter(b => b.out === dir && b.end >= 0).map(b => b.end) : [];
+}
 
 const cmpOk = (...v) => v.every(isNum);
 
@@ -24265,6 +24305,135 @@ async function runSelfTestsInner(){
     } finally { patterns = keepP; state.toggles.pattern = keepT; patSel = keepSel; redraw(); }
   });
 
+  tgroup('ダーバス・ボックスをPDF・シグナルの効き目・アラートに(v78)');
+  test('PDF: チップが切れていても、図にダーバス・ボックスとパターンを描き、図の見方と依頼文にも書く(切り替えで止まる)', () => {
+    const keepP = patterns, keepDD = drawDarvas, keepDP = drawPatterns, keepM = pdfMarks, keepSel = patSel, keepAlt = patSelAlt;
+    const keepT = {darvas: state.toggles.darvas, pattern: state.toggles.pattern};
+    try{
+      const n = state.raw.bars.length - 1, d = state.ind;
+      const hi = d.h[n] * 1.02, lo = d.l[n] * 0.98;
+      const bx = {key: 'box', name: PAT_NAMES.box, tone: 'flat', status: 'forming', score: 70, lv: 'fine', target: null, inval: null,
+        pts: [{i: n - 30, p: hi, k: 'H', tag: ''}, {i: n - 20, p: lo, k: 'L', tag: ''}],
+        lines: [patSeg('upper', () => hi, n - 30, n), patSeg('lower', () => lo, n - 20, n)]};
+      patterns = () => [bx]; patSel = 0; patSelAlt = false;
+      state.toggles.darvas = false; state.toggles.pattern = false;
+      const seen = {dv: 0, pat: 0};
+      drawDarvas = g => { if(printLay && state.toggles.darvas) seen.dv++; return keepDD(g); };
+      drawPatterns = g => { if(printLay && state.toggles.pattern) seen.pat++; return keepDP(g); };
+      pdfMarks = true;
+      const c1 = reportChart();
+      eq(seen.dv > 0 && seen.pat > 0, true, '図に描いていない: ' + JSON.stringify(seen));
+      eq(c1.legend.main.some(l => l.startsWith('ダーバス・ボックス: 四角い箱')), true, '図の見方に箱がない');
+      eq(c1.legend.main.some(l => l.startsWith(`チャートパターン「${PAT_NAMES.box}」`)), true, '図の見方にパターンがない');
+      eq(state.toggles.darvas === false && state.toggles.pattern === false, true, 'チップが戻っていない');
+      eq(state._pat, null, '画面にパターンが残った');
+      eq(buildReport().legend.main.some(l => l.startsWith('ダーバス・ボックス')) && /ダーバス・ボックス: 四角い箱/.test($('#rptLegend').textContent), true, 'PDFの1ページ目の図の見方');
+      const note = `図には、アプリが計算したダーバス・ボックスの箱(四角)と、アプリが判定したチャートパターン「${PAT_NAMES.box}」の線と印も描いてあります`;
+      eq(aiPrompt({pdf: true}).text.includes(note), true, '依頼文に図の説明がない');
+      eq(aiPrompt({}).text.includes('図には、アプリが計算した'), false, 'PDFでない依頼文に図の説明');
+      seen.dv = seen.pat = 0;
+      pdfMarks = false;
+      const c2 = reportChart();
+      eq(seen.dv + seen.pat, 0, '切り替えで止まらない');
+      eq(c2.legend.main.some(l => /^ダーバス|^チャートパターン/.test(l)), false, '止めたのに図の見方に出た');
+      eq(aiPrompt({pdf: true}).text.includes('図には、アプリが計算した'), false, '止めたのに依頼文に出た');
+      state.toggles.darvas = true;
+      eq(aiPrompt({pdf: true}).text.includes('図には、アプリが計算したダーバス・ボックスの箱(四角)も描いてあります'), true, 'チップが入っていれば書く');
+      return true;
+    } finally {
+      patterns = keepP; drawDarvas = keepDD; drawPatterns = keepDP; pdfMarks = keepM; patSel = keepSel; patSelAlt = keepAlt;
+      Object.assign(state.toggles, keepT); redraw();
+    }
+  });
+  test('PDF: 「図に箱とパターンも描く」のチェックはAIの欄にあり、覚えておく(最初は入)', () => {
+    const el = $('#aiPdfMarks'), keepM = pdfMarks, keepS = Store.get('pdfMarks', null);
+    try{
+      eq(!!el && $('#aiCard').contains(el), true, 'AIの欄にない');
+      eq(el.defaultChecked, true, '最初から入っていない');
+      eq(el.checked, pdfMarks, 'チェックと設定が違う');
+      el.checked = false; el.dispatchEvent(new Event('change'));
+      eq(pdfMarks === false && Store.get('pdfMarks', null) === 0, true, '切っても覚えない');
+      el.checked = true; el.dispatchEvent(new Event('change'));
+      eq(pdfMarks === true && Store.get('pdfMarks', null) === 1, true, '入れても覚えない');
+      return true;
+    } finally { pdfMarks = keepM; if(el) el.checked = keepM; if(keepS === null) Store.del('pdfMarks'); else Store.set('pdfMarks', keepS); }
+  });
+  test('シグナルの効き目: ダーバスの箱を上に抜けた・下に割れた足を数える(箱はその足より前に決まっている)', () => {
+    const a = dvArr(DV_UP.concat([[101, 98, 99]])), D = TA.darvas(a.h, a.l, a.c, 3);
+    const up = RULES.find(r => r.k === 'dvUp'), dn = RULES.find(r => r.k === 'dvDn');
+    eq(!!up && up.dir === 1 && !!dn && dn.dir === -1, true, 'ルールがない');
+    eq(up.fn({darvas: D}).join(','), '7', '上抜けの足');
+    eq(dn.fn({darvas: D}).join(','), '12', '下抜けの足');
+    eq(up.fn({}).length + dn.fn({darvas: {boxes: []}}).length, 0, '箱が無いとき');
+    const d = state.ind;
+    eq(d.darvas.boxes.every(b => b.end < 0 || b.setI < b.end), true, '抜けた足より後の値で箱を決めている');
+    const keepH = $('#histBody').innerHTML;
+    try{
+      const res = runSignalHistory(5);
+      const want = d.darvas.boxes.filter(b => b.out > 0 && b.end + 5 < d.c.length).length;
+      const row = res.rows.find(r => r.key === 'dvUp');
+      eq(want ? !!row && row.n === want : !row, true, `表の回数: ${row && row.n} / ${want}`);
+      renderSignalHistory(res);
+      eq(!want || $('#histBody').textContent.includes('ダーバスの箱を上に抜けた'), true, '表に出ない');
+    } finally { $('#histBody').innerHTML = keepH; }
+    return true;
+  });
+  test('アラート: ダーバスの箱を上に抜けたら・下に割れたら(いちばん新しい足の終値で)', () => {
+    eq(!!(ALERT_KINDS.dvUp && ALERT_KINDS.dvDn) && !ALERT_KINDS.dvUp.needs.length && !ALERT_KINDS.dvDn.needs.length, true, '種類');
+    eq(sanitizeAlerts([{id: 1, code: '7203.T', kind: 'dvUp'}, {id: 2, code: '7203.T', kind: 'dvDn'}]).length, 2, '保存で消える');
+    const mk = extra => { const a = dvArr(DV_UP.concat(extra)); return TA.darvas(a.h, a.l, a.c, 3); };
+    eq(JSON.stringify(dvBreakNow(mk([[101, 98, 99]]), 12)), '{"dir":-1,"top":104,"bot":100}', '下に割れた');
+    eq(JSON.stringify(dvBreakNow(mk([[106, 103, 105]]), 12)), '{"dir":1,"top":104,"bot":100}', '上に抜けた');
+    eq(dvBreakNow(mk([[103, 101, 102]]), 12), null, '箱の中');
+    eq(dvBreakNow(mk([[101, 98, 99], [100, 98, 99]]), 13), null, '前の足で割れたのに出した');
+    eq(dvBreakNow({boxes: []}, 0), null, '箱が無い');
+    const r = {code: 'X', currency: 'JPY', price: 105, dv: {dir: 1, top: 104, bot: 100}};
+    const up = alertFires({kind: 'dvUp'}, r);
+    eq(/箱の上限 ¥104\.0 を終値で超えました/.test(up || '') && alertFires({kind: 'dvDn'}, r) === null, true, '上抜けの発報: ' + up);
+    const r2 = {...r, price: 99, dv: {dir: -1, top: 104, bot: 100}}, dn = alertFires({kind: 'dvDn'}, r2);
+    eq(/箱の下限 ¥100\.0 を終値で割りました/.test(dn || '') && alertFires({kind: 'dvUp'}, r2) === null, true, '下抜けの発報: ' + dn);
+    eq(alertFires({kind: 'dvUp'}, {...r, dv: null}), null, '抜けていないのに発報');
+    return true;
+  });
+  let dvAlert = '(未完了)';
+  {
+    const keepY = fetchYahoo, keepList = Alerts.list, keepSave = Alerts.save, keepAnn = announceAlerts;
+    const keepIv = state.interval, keepInd = state.ind;
+    try{
+      const rows = DV_UP.concat([[101, 98, 99]]);
+      fetchYahoo = async () => ({name: 'テスト銘柄', currency: 'JPY',
+        bars: bandBars(rows.length).map((b, i) => ({...b, h: rows[i][0], l: rows[i][1], o: rows[i][2], c: rows[i][2], v: 100}))});
+      const q = await quoteFor('7203.T', 'テスト銘柄');
+      let fired = [], saved = 0;
+      Alerts.list = [{id: 1, code: '7203.T', kind: 'dvDn', v: null, on: true, hit: 0, at: 0},
+                     {id: 2, code: '7203.T', kind: 'dvUp', v: null, on: true, hit: 0, at: 0}];
+      Alerts.save = () => { saved++; };
+      announceAlerts = f => { fired = fired.concat(f); };
+      checkAlerts([q]);
+      const f1 = fired.map(f => f.a.kind + ':' + f.why).join(' | ');
+      checkAlerts([q]);
+      const again = fired.length;
+      checkAlerts([{...q, dv: null}]);
+      const rearmed = Alerts.list.every(a => !a.hit);
+      /* チャートの自動更新(日足を表示中)でも同じ判定 */
+      state.interval = '1d';
+      const n = state.raw.bars.length - 1;
+      state.ind = Object.assign({}, keepInd, {darvas: {boxes: [{top: 1, bot: 0.5, end: n, out: 1}]}});
+      const sr = quoteRowFromState();
+      if(!q.dv || q.dv.dir !== -1 || q.dv.bot !== 100) dvAlert = 'お気に入りの値に箱がない: ' + JSON.stringify(q.dv);
+      else if(!/^dvDn:¥99\.00\(箱の下限 ¥100\.0 を終値で割りました\)$/.test(f1)) dvAlert = '発報: ' + f1;
+      else if(again !== 1) dvAlert = '続けて何度も発報した';
+      else if(!rearmed) dvAlert = '抜けていない足で解除されない';
+      else if(!sr.dv || sr.dv.dir !== 1) dvAlert = 'チャートの自動更新で箱を見ない: ' + JSON.stringify(sr.dv);
+      else dvAlert = true;
+    }catch(e){ dvAlert = (e && e.message) || String(e); }
+    finally{
+      fetchYahoo = keepY; Alerts.list = keepList; Alerts.save = keepSave; announceAlerts = keepAnn;
+      state.interval = keepIv; state.ind = keepInd;
+    }
+  }
+  test('アラート: お気に入りの更新とチャートの自動更新で、箱を抜けた足に1回だけ知らせる', () => dvAlert);
+
   tgroup('チャートパターン(v71)');
   /* 判定の範囲は「自動」で試します(使っている人が選んだ範囲は、v72 の試験のあとで戻します) */
   var patSpanKeep = patSpan, patRangeKeep = patRange;
@@ -24691,6 +24860,8 @@ async function runSelfTestsInner(){
       eq(texts.some(s => s.startsWith(`別の見方 ${a.name} 近さ${a.score}%`)), true, '札: ' + texts.join(' / '));
       $$('#patList .patitem')[k].click();
       eq(!patSelAlt && state._pat === list[k], true, '本体に戻らない');
+      texts.length = 0; drawPatterns(g);
+      eq(texts.some(s => s.startsWith(`${list[k].name} 近さ${list[k].score}%`)) && !texts.some(s => s.startsWith('別の見方')), true, '本体の札: ' + texts.join(' / '));
       return true;
     }finally{ patGoChart = keepGo; setToggle('pattern', keepT); patSel = 0; patSelAlt = false; renderPatterns(); redraw(); }
   });
@@ -28688,6 +28859,7 @@ function quoteRowFromState(){
     chg: prev ? (d.c[n] / prev - 1) * 100 : 0,
     gap25: isNum(d.ma[1][n]) && d.ma[1][n] ? (d.c[n] / d.ma[1][n] - 1) * 100 : null,
     cross: crossState(d.ma[0], d.ma[1], n),
+    dv: dvBreakNow(d.darvas, n),
     at: Date.now()
   };
 }
@@ -30047,6 +30219,11 @@ $('#aiPdf').addEventListener('click', async () => {
     aiMsg('印刷の画面で「送信先」を「PDFに保存」にしてください(iPhoneは共有 →「PDFとして保存」)。'
       + 'できたPDFをAIのチャットに添付して、「PDFの依頼文のとおりに分析してください」と送ります。');
   }catch(e){ aiMsg('作れませんでした: ' + cleanText(e.message, 90), true); }
+});
+$('#aiPdfMarks').checked = pdfMarks;
+$('#aiPdfMarks').addEventListener('change', e => {
+  pdfMarks = !!e.target.checked;
+  Store.set('pdfMarks', pdfMarks ? 1 : 0);
 });
 $('#aiTxt').addEventListener('click', () => {
   try{
