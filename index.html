@@ -629,6 +629,24 @@ td:first-child,th:first-child{text-align:left}
   .fi-gap,.fi-x{display:block}
 }
 .favempty{font-size:12.5px;color:var(--ink-3);margin:10px 0 0;line-height:1.7}
+/* 最近シグナルが出た銘柄(v79) */
+.favscan{margin:8px 0 4px;padding:8px 8px 4px;border:1px solid var(--hairline);border-radius:10px}
+.fsh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--ink-1)}
+.fsh .fn{font-weight:600;color:var(--ink-3)}
+.fsf{display:flex;gap:4px;margin-left:auto}
+.fsf button{font:inherit;font-size:11.5px;min-height:28px;padding:2px 10px;border-radius:999px;border:1px solid var(--hairline);
+  background:none;color:var(--ink-2);cursor:pointer}
+.fsf button[aria-pressed="true"]{background:var(--ink-1);color:var(--surface-1);border-color:var(--ink-1)}
+.fsitem{display:block;width:100%;margin:6px 0 0;padding:7px 2px 2px;background:none;border:0;border-top:1px solid var(--hairline);
+  border-radius:0;color:var(--ink-1);font:inherit;text-align:left;cursor:pointer}
+.fsitem:hover{background:var(--wash)}
+.fs-nm{display:flex;align-items:baseline;gap:6px;min-width:0}
+.fs-nm b{font-size:13px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-ev{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.fsc{font-size:11px;line-height:1.5;padding:1px 7px;border-radius:999px;background:var(--wash);color:var(--ink-2)}
+.fsc.wup{background:color-mix(in srgb,var(--up) 14%,transparent);color:var(--up)}
+.fsc.wdn{background:color-mix(in srgb,var(--down) 14%,transparent);color:var(--down)}
+.fsnote{font-size:11px;color:var(--ink-3);margin:6px 0 4px;line-height:1.6}
 .navrow{display:flex;align-items:center;gap:8px;margin:9px 0 0;flex-wrap:wrap}
 /* 作図 */
 .drawbox{margin:0 0 12px;padding:10px 0 0;border-top:1px solid var(--hairline)}
@@ -898,6 +916,18 @@ body.botnav #setMore{order:-1}
 .pattxt{display:block;font-size:12px;color:var(--ink-2);line-height:1.6;margin-top:4px}
 .patnone{font-size:12.5px;color:var(--ink-2);margin:0;line-height:1.6}
 /* ---- v77: ダーバス・ボックス ---- */
+/* 損切りと株数の計算(v79) */
+.rkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 10px}
+.rkf{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2);min-width:0}
+.rkf input{width:100%;min-width:0;box-sizing:border-box}
+.rkcand{margin:10px 0 0}
+.rkrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}
+.rkl{font-size:12px;color:var(--ink-2);margin-right:2px}
+.rkc{font-size:12px}
+.rkout{margin:10px 0 0}
+.rklist{margin:0;padding-left:1.2em;font-size:13px;line-height:1.8;color:var(--ink-1)}
+.rkbig{font-size:17px}
+.wwarn{color:var(--critical)}
 .dvsec{margin-top:16px;padding-top:12px;border-top:1px solid var(--hairline)}
 .dvsec h3{font-size:14px;margin:0 0 6px}
 .dvlist .pattxt{margin:0 0 4px}
@@ -983,6 +1013,7 @@ body.botnav #setMore{order:-1}
       <button class="chip" id="favRefresh">値を更新</button>
       <span class="qsrc" id="favStamp" role="status"></span>
     </div>
+    <div id="favScan" class="favscan hide"></div>
     <div id="favList" class="favlist"></div>
     <div class="filters" style="margin:9px 0 0">
       <button class="chip" id="favTidy" style="border-style:dashed" aria-pressed="false">整理する</button>
@@ -1251,6 +1282,22 @@ body.botnav #setMore{order:-1}
         <button class="chip" id="cdShow" aria-pressed="false">チャートに印を付ける</button>
       </div>
     </div>
+  </div>
+
+  <!-- v79: 損切りと株数の計算 -->
+  <div class="card" id="riskCard">
+    <h2>損切りと株数の計算</h2>
+    <p class="qsrc" style="margin:0 0 10px">「いくらで買い、いくらで損切りするか」から、<b>1回の取引で失う金額が決めた額に収まる株数</b>を計算します(買いの場合)。
+      損切りと目標の値段は、下の候補(アプリの計算)を押して入れることもできます。</p>
+    <div class="rkgrid">
+      <label class="rkf"><span>買う値段</span><input type="text" id="rkEntry" inputmode="decimal" autocomplete="off"></label>
+      <label class="rkf"><span>損切りの値段</span><input type="text" id="rkStop" inputmode="decimal" autocomplete="off"></label>
+      <label class="rkf"><span>目標の値段(なくてもよい)</span><input type="text" id="rkTarget" inputmode="decimal" autocomplete="off"></label>
+      <label class="rkf"><span id="rkRiskLab">失ってよい金額(1回の取引)</span><input type="text" id="rkRisk" inputmode="decimal" autocomplete="off"></label>
+      <label class="rkf"><span>売買の単位(株)</span><input type="text" id="rkUnit" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <div class="rkcand" id="rkCand"></div>
+    <div class="rkout" id="rkOut" role="status"><p class="patnone">銘柄を読み込むと、計算できます。</p></div>
   </div>
 
   <div class="card" id="aiCard">
@@ -7481,6 +7528,7 @@ function renderSignals(){
   try { renderPatterns(); } catch(e){}
   try { renderDarvas(); } catch(e){}
   try { renderCandles(); } catch(e){}
+  try { renderRisk(); } catch(e){}
   try { aiMktAuto(); } catch(e){}
 }
 
@@ -7992,6 +8040,7 @@ function renderBook(){
         : `<p class="favempty">このフォルダは空です。`
           + `「整理する」を押して、銘柄の横の箱からここへ入れてください。</p>`) + moved;
   renderFavStamp();
+  try { renderFavScan(); } catch(e){}
   const tools = $('#favTools');
   if(tools) tools.classList.toggle('hide', !Book.favs.length || favTidy);
   const so = $('#favSort');
@@ -10052,7 +10101,7 @@ function pctlOf(arr, qs){
    どちらも中身は移動するだけで、IDも処理もそのままです。
    ============================================================ */
 const SECTIONS = [
-  {k:'read',  label:'判定',    cards:['sigCard', 'patCard', 'aiCard', 'histCard']},
+  {k:'read',  label:'判定',    cards:['sigCard', 'patCard', 'aiCard', 'riskCard', 'histCard']},
   {k:'fetch', label:'吸い出し', cards:['fundCard', 'sectorCard', 'rateCard', 'shortCard',
                                       'marginCard', 'gyakuCard', 'earnCard', 'kenriCard', 'diagCard']},
   {k:'cmp',   label:'比べる',   cards:['cmpPickCard', 'cmpCard', 'newsCard', 'linkCard']},
@@ -19914,6 +19963,144 @@ function renderCandles(){
     + `<p class="pattxt">${esc(v.lines[2], 400)}</p>`;
 }
 /* ============================================================
+   v79: 損切りと株数の計算
+   「いくらで買い、いくらで損切りするか」から、1回の取引で失う金額が
+   決めた額に収まる株数を出します(買いの場合)。値段はチャートと同じ表示通貨です。
+   ============================================================ */
+/* 計算だけ(画面に触れません)。返り値: {err} か
+   {per(1株の損失), pct, unit, shares, cost, loss, unitLoss, tErr, gainPer, gainPct, rr(損益比), need(必要な勝率%), gain} */
+function riskCalc(q){
+  const e = q.entry, s = q.stop, t = q.target, risk = q.risk;
+  const unit = isNum(q.unit) && q.unit >= 1 ? Math.floor(q.unit) : 1;
+  if(!isNum(e) || !(e > 0)) return {err: '買う値段を入れてください。'};
+  if(!isNum(s)) return {err: '損切りの値段を入れてください(下の候補を押すと入ります)。'};
+  if(!(s > 0)) return {err: '損切りの値段は、0より大きくしてください。'};
+  if(!(s < e)) return {err: '損切りの値段は、買う値段より下にしてください(買いの計算です)。'};
+  const per = e - s, out = {per, pct: per / e * 100, unit};
+  if(isNum(risk) && risk > 0){
+    /* 30000 ÷ 0.3 が 99999.99… になって1株減る、を防ぎます */
+    out.shares = Math.floor(risk / per / unit * (1 + 1e-12) + 1e-9) * unit;
+    out.cost = out.shares * e;
+    out.loss = out.shares * per;
+    out.unitLoss = unit * per;
+  }
+  if(isNum(t)){
+    if(t > e){
+      out.gainPer = t - e;
+      out.gainPct = (t - e) / e * 100;
+      out.rr = (t - e) / per;
+      out.need = 100 / (1 + out.rr);
+      if(out.shares) out.gain = out.shares * (t - e);
+    }else out.tErr = '目標の値段は、買う値段より上にしてください。';
+  }
+  return out;
+}
+/* 入力欄に入れる数(桁区切りなし) */
+function rkNum(v){
+  if(!isNum(v)) return '';
+  const a = Math.abs(v);
+  return String(+v.toFixed(a >= 1000 ? 1 : a >= 10 ? 2 : 4));
+}
+/* アプリの計算から出す候補。{last, atr, stops:[{k,t,v}], targets:[{k,t,v}]} */
+function riskCands(){
+  const out = {last: null, atr: null, stops: [], targets: []};
+  const d = state.ind;
+  if(!state.raw || !d || !d.c.length) return out;
+  const n = d.c.length - 1, c = d.c[n];
+  if(!isNum(c)) return out;
+  out.last = c;
+  out.atr = d.atr && isNum(d.atr[n]) ? d.atr[n] : null;
+  const S = (k, t, v) => { if(isNum(v) && v > 0 && v < c) out.stops.push({k, t, v}); };
+  const G = (k, t, v) => { if(isNum(v) && v > c) out.targets.push({k, t, v}); };
+  const B = d.darvas && d.darvas.boxes, last = B && B[B.length - 1];
+  if(last && !last.out){ S('box', '箱の下限', last.bot); G('box', '箱の上限', last.top); }
+  else if(last && last.out > 0) S('box', '抜けた箱の上限', last.top);
+  if(isNum(out.atr)) S('atr', 'ATRの2倍下', c - 2 * out.atr);
+  let lo = Infinity, hi = -Infinity;
+  for(let i = Math.max(0, n - 19); i <= n; i++) if(isNum(d.l[i]) && d.l[i] < lo) lo = d.l[i];
+  for(let i = 0; i <= n; i++) if(isNum(d.h[i]) && d.h[i] > hi) hi = d.h[i];
+  if(isFinite(lo)) S('low', '直近20本の安値', lo);
+  if(d.ma && d.ma[1]) S('ma', `MA${P.ma[1]}`, d.ma[1][n]);
+  let x = null;
+  try { x = patSelected(); } catch(e){ x = null; }
+  if(x && x.tone === 'bull'){
+    S('pat', `「${x.name}」が崩れる値段`, x.inval);
+    G('pat', `「${x.name}」の目標`, x.target);
+  }
+  if(isFinite(hi)) G('hi', '読み込んだ範囲の高値', hi);
+  return out;
+}
+const Risk = {
+  key: '',                                               /* どの銘柄・通貨の入力か */
+  saved(){ const v = Store.get('risk', null); return v && typeof v === 'object' ? v : {}; },
+  unitKind(){ const c = String((state.raw && state.raw.code) || ''); return isJpCode(c) || /\.T$/i.test(c) ? 'jp' : 'other'; },
+  unitDefault(){ const s = this.saved(), k = this.unitKind(); return isNum(s[k]) && s[k] >= 1 ? s[k] : k === 'jp' ? 100 : 1; },
+  read(){
+    const v = id => { const el = $(id); return el ? toNum(el.value) : NaN; };
+    return {entry: v('#rkEntry'), stop: v('#rkStop'), target: v('#rkTarget'), risk: v('#rkRisk'), unit: v('#rkUnit')};
+  }
+};
+function renderRisk(){
+  const out = $('#rkOut'), cand = $('#rkCand');
+  if(!out || !cand) return;
+  const ids = ['#rkEntry', '#rkStop', '#rkTarget', '#rkRisk', '#rkUnit'].map(s => $(s));
+  if(!state.raw || !state.ind){
+    ids.forEach(el => { if(el) el.disabled = true; });
+    cand.innerHTML = '';
+    out.innerHTML = '<p class="patnone">銘柄を読み込むと、計算できます。</p>';
+    return;
+  }
+  ids.forEach(el => { if(el) el.disabled = false; });
+  const cur = shownCurrency(), K = riskCands(), f = v => fmtNum(v, cur);
+  /* 銘柄(か表示通貨)が変わったら、値段の欄を入れ直します。同じ銘柄の更新では、入れた値を残します */
+  const key = `${state.raw.code}|${cur || ''}`;
+  if(Risk.key !== key){
+    Risk.key = key;
+    $('#rkEntry').value = rkNum(K.last);
+    $('#rkStop').value = '';
+    $('#rkTarget').value = '';
+    $('#rkUnit').value = String(Risk.unitDefault());
+    const s = Risk.saved();
+    if($('#rkRisk').value === '' && isNum(s.amt) && s.amt > 0) $('#rkRisk').value = String(s.amt);
+  }
+  const lab = $('#rkRiskLab');
+  if(lab) lab.textContent = `失ってよい金額(1回の取引${cur === 'JPY' ? '・円' : cur ? '・' + cur : ''})`;
+  const q = Risk.read();
+  const chip = (to, x) => `<button class="chip rkc" data-rk="${to}" data-v="${rkNum(x.v)}">${esc(x.t, 30)} ${esc(f(x.v), 16)}</button>`;
+  const rr2 = isNum(q.entry) && isNum(q.stop) && q.stop < q.entry ? [{k: 'rr2', t: '損益比 1:2 の値段', v: q.entry + 2 * (q.entry - q.stop)}] : [];
+  cand.innerHTML = (K.stops.length ? `<div class="rkrow"><span class="rkl">損切りの候補</span>${K.stops.map(x => chip('stop', x)).join('')}</div>` : '')
+    + (K.targets.length || rr2.length ? `<div class="rkrow"><span class="rkl">目標の候補</span>${K.targets.concat(rr2).map(x => chip('target', x)).join('')}</div>` : '');
+  const r = riskCalc(q);
+  if(r.err){ out.innerHTML = `<p class="patnone">${esc(r.err, 80)}</p>`; return; }
+  const L = [];
+  let atrNote = '';
+  if(isNum(K.atr) && K.atr > 0){
+    const m = r.per / K.atr;
+    atrNote = `。ふだんの1本の値幅(ATR ${f(K.atr)})の${m.toFixed(1)}倍`
+      + (m < 1 ? '。<b class="wwarn">ふだんの値動きより狭いので、普通の揺れで損切りにかかりやすい幅です</b>' : '');
+  }
+  L.push(`<li>1株あたりの損失: <b>${esc(f(r.per), 16)}</b>(買う値段の ${r.pct.toFixed(1)}%)${atrNote}</li>`);
+  if(isNum(r.shares)){
+    if(r.shares > 0){
+      L.push(`<li>買える株数: <b class="rkbig">${r.shares.toLocaleString('ja-JP')}株</b>${r.unit > 1 ? `(${r.unit}株単位)` : ''}</li>`);
+      L.push(`<li>必要なお金: <b>${esc(f(r.cost), 20)}</b>・損切りになったときの損失: <b>${esc(f(r.loss), 20)}</b>(決めた額 ${esc(f(q.risk), 20)} 以内)</li>`);
+    }else{
+      L.push(`<li><b class="wwarn">決めた額では、${r.unit > 1 ? `1単位(${r.unit}株)` : '1株'}も買えません。</b>`
+        + `${r.unit > 1 ? r.unit + '株' : '1株'}買うと、損切りで ${esc(f(r.unitLoss), 20)} 失います(必要なお金 ${esc(f(r.unit * q.entry), 20)})。`
+        + '損切りを近づけるか、見送るかです。</li>');
+    }
+  }else L.push('<li>「失ってよい金額」を入れると、買える株数が出ます。</li>');
+  if(r.tErr) L.push(`<li>${esc(r.tErr, 60)}</li>`);
+  else if(isNum(r.rr)){
+    L.push(`<li>目標まで: <b>+${esc(f(r.gainPer), 16)}</b>(+${r.gainPct.toFixed(1)}%)。損益比 <b>1 : ${r.rr.toFixed(1)}</b>`
+      + `(損1に対して益${r.rr.toFixed(1)})${isNum(r.gain) ? `・届いたときの利益 <b>${esc(f(r.gain), 20)}</b>` : ''}</li>`);
+    L.push(`<li>この損益比で続けたとき、損をしないために必要な勝率: <b>${r.need.toFixed(0)}%</b> より上`
+      + (r.rr < 1 ? '。<b class="wwarn">益より損のほうが大きい取引です</b>' : '') + '</li>');
+  }
+  out.innerHTML = `<ul class="rklist">${L.join('')}</ul>`
+    + '<p class="qsrc" style="margin:8px 0 0">手数料・税金は入っていません。値段が損切りの値段を飛び越えて始まると(窓開け)、損失はこれより大きくなります。売買の推奨ではありません。</p>';
+}
+/* ============================================================
    17. Watchlist, alerts, and the relay setting
    Three things that share one piece of machinery: fetching a lot
    of symbols without hammering anything. Everything here runs off
@@ -20287,6 +20474,7 @@ async function quoteFor(code, fallbackName){
     gap25: isNum(ind.ma[1][n]) && ind.ma[1][n] ? (bars[n].c / ind.ma[1][n] - 1) * 100 : null,
     cross: crossState(ind.ma[0], ind.ma[1], n),
     dv: dvBreakNow(ind.darvas, n),
+    sig: scanSignals(bars),
     at: Date.now(), bars, last: bars[n]
   };
 }
@@ -20781,6 +20969,89 @@ function renderSignalHistory(res){
     + `薄い行は<b>${MIN_SAMPLE}回未満</b>で、的中率にほとんど意味がありません。`
     + `いずれも手数料・スリッページを含まず、いま画面に出ている期間だけを後から当てはめた結果です。`
     + `将来こうなるという意味ではありません。</p>`;
+}
+/* ---- お気に入りの一括スキャン(v79) -------------------------------------
+   「値を更新」で取った日足(6か月)から、直近3本でシグナルが出た銘柄を並べます。
+   取りに行くのは値の更新と同じ1回だけ(追加の通信はしません)。
+   指標の設定は、画面のチャートとは関係なく、日足の決まった値で計算します
+   (MA 5/25/75・MACD 12/26/9・RSI 14・一目 9/26/52・ダーバス 3本・ローソク足の形)。
+   --------------------------------------------------------------------- */
+const SCAN_BARS = 3;
+const SCAN_RULES = ['gc', 'dc', 'macdUp', 'macdDn', 'cloudUp', 'cloudDn', 'dvUp', 'dvDn'];
+function scanInd(bars){
+  const o = bars.map(b => b.o), h = bars.map(b => b.h), l = bars.map(b => b.l),
+        c = bars.map(b => b.c), v = bars.map(b => b.v || 0);
+  return {o, h, l, c, v,
+    ma: [5, 25, 75].map(n => TA.sma(c, n)), rsi: TA.rsi(c, 14), macd: TA.macd(c, 12, 26, 9),
+    ich: TA.ichimoku(h, l, c, 9, 26, 52, 26), darvas: TA.darvas(h, l, c, 3),
+    candle: TA.candles(o, h, l, c), volMa: TA.sma(v, 25)};
+}
+/* 返り値 [{k, t(言い方), dir(1 買い / -1 売り / 0 注目), ago(何本前。0 = いちばん新しい足)}](新しい順) */
+function scanSignals(bars){
+  if(!Array.isArray(bars) || bars.length < 30) return [];
+  const d = scanInd(bars), n = bars.length - 1, from = n - SCAN_BARS + 1, got = new Map();
+  /* 同じ種類が続けて出たら、いちばん新しいものだけ */
+  const put = (k, t, dir, i) => {
+    if(i < from || i > n) return;
+    const had = got.get(k);
+    if(!had || n - i < had.ago) got.set(k, {k, t, dir, ago: n - i});
+  };
+  for(const r of RULES){
+    const cd = r.k.indexOf('cd_') === 0;
+    if(!cd && SCAN_RULES.indexOf(r.k) < 0) continue;
+    let idx = [];
+    try { idx = r.fn(d) || []; } catch(e){ idx = []; }
+    for(const i of idx) put(r.k, cd ? r.t.replace(/^ローソク足: /, '') : r.t, r.dir, i);
+  }
+  /* 逆張りの目安は「買い・売り」と言い切らず、注目として出します */
+  for(const i of edges(d, j => isNum(d.rsi[j]) && d.rsi[j] <= 30, j => isNum(d.rsi[j]))) put('rsiLo', 'RSIが30を割った(売られすぎ)', 0, i);
+  for(const i of edges(d, j => isNum(d.rsi[j]) && d.rsi[j] >= 70, j => isNum(d.rsi[j]))) put('rsiHi', 'RSIが70を超えた(買われすぎ)', 0, i);
+  for(let i = Math.max(1, from); i <= n; i++){
+    /* 出来高は、その足を入れない前の25本の平均と比べます */
+    const m = d.volMa[i - 1];
+    if(isNum(m) && m > 0 && d.v[i] >= 2 * m) put('vol2', `出来高が25日平均の${(d.v[i] / m).toFixed(1)}倍`, 0, i);
+    let hi = -Infinity, lo = Infinity;
+    for(let j = 0; j < i; j++){ if(isNum(d.c[j])){ if(d.c[j] > hi) hi = d.c[j]; if(d.c[j] < lo) lo = d.c[j]; } }
+    if(i >= 60 && isNum(d.c[i])){
+      if(d.c[i] > hi) put('hi', '終値がこの6か月の高値を更新', 1, i);
+      if(d.c[i] < lo) put('lo', '終値がこの6か月の安値を更新', -1, i);
+    }
+  }
+  return [...got.values()].sort((a, b) => a.ago - b.ago || Math.abs(b.dir) - Math.abs(a.dir));
+}
+let favScanDir = 0;                                      /* 0 すべて / 1 買いだけ / -1 売りだけ */
+function favScanRows(){
+  const fav = new Set(Book.favs.map(f => f.code));
+  return watchRows.filter(r => !r.error && !r.alertOnly && fav.has(r.code) && Array.isArray(r.sig))
+    .map(r => ({r, ev: favScanDir ? r.sig.filter(e => e.dir === favScanDir) : r.sig}))
+    .filter(x => x.ev.length)
+    .sort((a, b) => a.ev[0].ago - b.ev[0].ago || b.ev.length - a.ev.length);
+}
+function renderFavScan(){
+  const box = $('#favScan');
+  if(!box) return;
+  const done = watchRows.filter(r => !r.error && !r.alertOnly && Array.isArray(r.sig)).length;
+  box.classList.toggle('hide', !Book.favs.length || favTidy);
+  if(!Book.favs.length || favTidy){ box.innerHTML = ''; return; }
+  const head = n => `<div class="fsh"><span>最近シグナルが出た銘柄</span>${n === null ? '' : `<span class="fn">${n}</span>`}`
+    + (done ? '<span class="fsf" role="group" aria-label="絞り込み">'
+      + [[0, 'すべて'], [1, '買い'], [-1, '売り']].map(([v, t]) =>
+        `<button data-scan="${v}" aria-pressed="${favScanDir === v}">${t}</button>`).join('') + '</span>' : '')
+    + '</div>';
+  if(!done){
+    box.innerHTML = head(null) + '<p class="fsnote">「値を更新」を押すと、お気に入りの中から、直近3本(日足)でシグナルが出た銘柄をここに並べます。</p>';
+    return;
+  }
+  const rows = favScanRows(), ago = a => a ? `${a}本前` : '最新の足';
+  const item = x => `<button class="fsitem" data-code="${esc(x.r.code, 24)}">`
+    + `<span class="fs-nm"><b>${esc(x.r.name || x.r.code, 40)}</b><span class="fi-cd">${esc(x.r.code, 16)}</span></span>`
+    + `<span class="fs-ev">${x.ev.slice(0, 4).map(e =>
+        `<span class="fsc ${e.dir > 0 ? 'wup' : e.dir < 0 ? 'wdn' : ''}">${e.dir > 0 ? '買 ' : e.dir < 0 ? '売 ' : ''}${esc(e.t, 40)}・${ago(e.ago)}</span>`).join('')
+      + (x.ev.length > 4 ? `<span class="fsc">ほか${x.ev.length - 4}件</span>` : '')}</span></button>`;
+  box.innerHTML = head(rows.length)
+    + (rows.length ? rows.map(item).join('')
+      : `<p class="fsnote">直近3本で${favScanDir > 0 ? '買いの' : favScanDir < 0 ? '売りの' : ''}シグナルが出た銘柄はありません(${done}銘柄を調べました)。</p>`)
+    + '<p class="fsnote">日足で数えています(場中は、今日の足がまだ途中です)。「買・売」は教科書どおりの向きで、売買の推奨ではありません。押すとその銘柄を開きます。</p>';
 }
 /* The relay source, kept here so the tool can hand it over without
    needing the zip. Byte-identical to worker.js in the package. */
@@ -29699,6 +29970,16 @@ $('#favList').addEventListener('click', e => {
   navPicked();
   run();
 });
+/* 最近シグナルが出た銘柄(v79): 絞り込みと、押した銘柄を開く */
+$('#favScan').addEventListener('click', e => {
+  const f = e.target.closest('[data-scan]');
+  if(f){ favScanDir = +f.dataset.scan || 0; renderFavScan(); return; }
+  const b = e.target.closest('[data-code]');
+  if(!b) return;
+  $('#sym').value = b.dataset.code;
+  navPicked();
+  run();
+});
 /* フォルダの選び直し。「新しいフォルダ…」だけ名前を聞きます。 */
 $('#favList').addEventListener('change', e => {
   const sel = e.target.closest('[data-move]');
@@ -30506,6 +30787,22 @@ $('#dvShow').addEventListener('click', () => {
   renderDarvas();
   redraw();
   if(on) patGoChart();
+});
+/* 損切りと株数の計算(v79) */
+$('#riskCard').addEventListener('input', e => {
+  if(!e.target.closest('input')) return;
+  const q = Risk.read(), s = Risk.saved();
+  /* 失ってよい金額と売買の単位は、次に開いたときも同じにします */
+  if(e.target.id === 'rkRisk') Store.set('risk', Object.assign(s, {amt: isNum(q.risk) && q.risk > 0 ? q.risk : null}));
+  if(e.target.id === 'rkUnit' && isNum(q.unit) && q.unit >= 1) Store.set('risk', Object.assign(s, {[Risk.unitKind()]: Math.floor(q.unit)}));
+  renderRisk();
+});
+$('#rkCand').addEventListener('click', e => {
+  const b = e.target.closest('[data-rk]');
+  if(!b) return;
+  const el = $(b.dataset.rk === 'stop' ? '#rkStop' : '#rkTarget');
+  if(el) el.value = b.dataset.v;
+  renderRisk();
 });
 /* ローソク足の形(v79): チップと同じ切り替え */
 $('#cdShow').addEventListener('click', () => {
