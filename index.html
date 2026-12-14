@@ -453,6 +453,10 @@ table.wtab tbody tr:hover{background:var(--wash)}
 .whot{color:var(--up);font-weight:700} .wcold{color:var(--down);font-weight:700}
 .werr{color:var(--ink-3);font-size:11.5px;text-align:right}
 tr.hweak{opacity:.42}
+tr.btsel{background:var(--wash)}
+table.bttab td.wl{min-width:150px}
+.btd{margin:10px 0 0}
+.btlist{margin:4px 0 0;padding-left:1.6em;font-size:12px;line-height:1.8;color:var(--ink-2)}
 .hdir{display:inline-block;margin-left:6px;font-size:10px;color:var(--ink-3)}
 .hsm{font-size:11px;color:var(--ink-2)}
 .arow{display:flex;align-items:center;gap:9px;padding:7px 2px;border-bottom:1px solid var(--hairline);
@@ -1875,6 +1879,17 @@ body.botnav #setMore{order:-1}
       </label>
     </div>
     <div id="histBody"></div>
+  </div>
+
+  <!-- v79: 売買ルールの通し成績(買いの合図で買い、売りの合図で売る、をくり返した場合) -->
+  <div class="card" id="btCard">
+    <h2>売買ルールの通し成績</h2>
+    <p class="qsrc" style="margin:0 0 10px">上の表は「シグナルが出た何本後か」を見ます。こちらは、<b>買いの合図で買い、売りの合図で売る</b>のを
+      いま表示している期間でくり返した場合の、通しの成績です。何もせず持ち続けた場合と比べます。</p>
+    <div class="filters" style="margin-bottom:8px">
+      <button class="chip" id="btBtn">計算する</button>
+    </div>
+    <div id="btBody"></div>
   </div>
 
   <div class="card" id="relayCard">
@@ -7529,6 +7544,7 @@ function renderSignals(){
   try { renderDarvas(); } catch(e){}
   try { renderCandles(); } catch(e){}
   try { renderRisk(); } catch(e){}
+  try { if(Bt.res) renderBacktest(); } catch(e){}
   try { aiMktAuto(); } catch(e){}
 }
 
@@ -10101,7 +10117,7 @@ function pctlOf(arr, qs){
    どちらも中身は移動するだけで、IDも処理もそのままです。
    ============================================================ */
 const SECTIONS = [
-  {k:'read',  label:'判定',    cards:['sigCard', 'patCard', 'aiCard', 'riskCard', 'histCard']},
+  {k:'read',  label:'判定',    cards:['sigCard', 'patCard', 'aiCard', 'riskCard', 'histCard', 'btCard']},
   {k:'fetch', label:'吸い出し', cards:['fundCard', 'sectorCard', 'rateCard', 'shortCard',
                                       'marginCard', 'gyakuCard', 'earnCard', 'kenriCard', 'diagCard']},
   {k:'cmp',   label:'比べる',   cards:['cmpPickCard', 'cmpCard', 'newsCard', 'linkCard']},
@@ -20970,6 +20986,152 @@ function renderSignalHistory(res){
     + `いずれも手数料・スリッページを含まず、いま画面に出ている期間だけを後から当てはめた結果です。`
     + `将来こうなるという意味ではありません。</p>`;
 }
+/* ============================================================
+   v79: 売買ルールの通し成績
+   上の表(シグナルの何本後)とは別に、「買いの合図で買い、売りの合図で売る」を
+   くり返した場合の、通しの成績を出します。
+   ・買いだけ・1度に1つ。持っていないときの買いの合図で買い、持っているときの売りの合図で売る
+   ・売買は、合図の次の足の始値(合図の足の終値は、見てからでは買えないので)
+   ・最後まで売りの合図が出なければ、最後の終値で評価します(「保有中」)
+   ・手数料・税金・配当は入れません。いま読み込んでいる期間に後から当てはめた結果です
+   ============================================================ */
+const BT_MIN = 5;                                        /* これより少ない回数は、薄く出します */
+function btRun(d, buyIdx, sellIdx){
+  const n = d.c.length, B = new Set(buyIdx), S = new Set(sellIdx), trades = [];
+  let pos = null;
+  for(let i = 0; i + 1 < n; i++){
+    if(!pos){
+      if(B.has(i) && !S.has(i) && isNum(d.o[i + 1]) && d.o[i + 1] > 0) pos = {ei: i + 1, ep: d.o[i + 1]};
+    }else if(S.has(i) && isNum(d.o[i + 1])){
+      trades.push({ei: pos.ei, ep: pos.ep, xi: i + 1, xp: d.o[i + 1], ret: (d.o[i + 1] / pos.ep - 1) * 100, bars: i + 1 - pos.ei, open: false});
+      pos = null;
+    }
+  }
+  if(pos && isNum(d.c[n - 1]))
+    trades.push({ei: pos.ei, ep: pos.ep, xi: n - 1, xp: d.c[n - 1], ret: (d.c[n - 1] / pos.ep - 1) * 100, bars: n - 1 - pos.ei, open: true});
+  /* 資産の推移(持っているあいだは終値で評価)。最大の下落は、それまでの山からの落ち込みの最大 */
+  let eq = 1, peak = 1, dd = 0, held = 0;
+  const see = v => { if(v > peak) peak = v; else if(peak > 0 && (peak - v) / peak > dd) dd = (peak - v) / peak; };
+  for(const t of trades){
+    const last = t.open ? t.xi : t.xi - 1;
+    for(let i = t.ei; i <= last; i++) if(isNum(d.c[i])) see(eq * d.c[i] / t.ep);
+    eq *= t.xp / t.ep;
+    see(eq);
+    held += t.open ? t.xi - t.ei + 1 : t.xi - t.ei;
+  }
+  const wins = trades.filter(t => t.ret > 0).length;
+  return {trades, n: trades.length, wins, win: trades.length ? wins / trades.length * 100 : null,
+          total: (eq - 1) * 100, avg: trades.length ? trades.reduce((a, t) => a + t.ret, 0) / trades.length : null,
+          dd: dd * 100, expo: n > 1 ? held / (n - 1) * 100 : 0, open: trades.some(t => t.open)};
+}
+/* 比べる相手: 最初の足の始値で買って、最後まで持ち続けた場合 */
+function btHold(d){
+  const n = d.c.length, p0 = d.o[0];
+  if(n < 2 || !isNum(p0) || !(p0 > 0) || !isNum(d.c[n - 1])) return null;
+  let peak = 1, dd = 0;
+  for(let i = 0; i < n; i++){
+    if(!isNum(d.c[i])) continue;
+    const v = d.c[i] / p0;
+    if(v > peak) peak = v; else if((peak - v) / peak > dd) dd = (peak - v) / peak;
+  }
+  return {total: (d.c[n - 1] / p0 - 1) * 100, dd: dd * 100};
+}
+/* ダーバス流の損切りの線: 箱を上に抜けたら買い。線は、抜けた箱の上限から始め、
+   新しい箱ができるたびにその下限まで、また上に抜けるたびにその箱の上限まで引き上げます(下げません)。
+   終値がその線を割ったら売り。どの足でも、その足までに決まった箱だけを使います */
+function dvTrail(d){
+  const D = d.darvas, buy = [], sell = [];
+  if(!D || !D.boxes || !D.boxes.length) return {buy, sell};
+  const upAt = new Map(), setAt = new Map();
+  for(const b of D.boxes){
+    if(b.out > 0 && b.end >= 0) upAt.set(b.end, b);
+    if(isNum(b.setI)) setAt.set(b.setI, (setAt.get(b.setI) || []).concat(b));
+  }
+  let stop = null;
+  for(let i = 0; i < d.c.length; i++){
+    const u = upAt.get(i);
+    if(stop === null){
+      if(u){ buy.push(i); stop = u.top; }
+      continue;
+    }
+    for(const b of setAt.get(i) || []) stop = Math.max(stop, b.bot);
+    if(isNum(d.c[i]) && d.c[i] < stop){ sell.push(i); stop = null; continue; }
+    if(u) stop = Math.max(stop, u.top);
+  }
+  return {buy, sell};
+}
+const btRule = k => { const r = RULES.find(x => x.k === k); return d => { try { return (r && r.fn(d)) || []; } catch(e){ return []; } }; };
+const BT_RULES = [
+  {k: 'gc',    t: () => 'ゴールデンクロス / デッドクロス', fn: d => ({buy: btRule('gc')(d), sell: btRule('dc')(d)})},
+  {k: 'ma',    t: () => `終値がMA${P.ma[1]}を上抜け / 下抜け`, fn: d => ({
+    buy:  edges(d, i => cmpOk(d.c[i], d.ma[1][i]) && d.c[i] > d.ma[1][i], i => cmpOk(d.c[i], d.ma[1][i])),
+    sell: edges(d, i => cmpOk(d.c[i], d.ma[1][i]) && d.c[i] < d.ma[1][i], i => cmpOk(d.c[i], d.ma[1][i]))})},
+  {k: 'macd',  t: () => 'MACDがシグナルを上抜け / 下抜け', fn: d => ({buy: btRule('macdUp')(d), sell: btRule('macdDn')(d)})},
+  {k: 'st',    t: () => 'スーパートレンドが上向き / 下向き', fn: d => ({buy: btRule('stUp')(d), sell: btRule('stDn')(d)})},
+  {k: 'cloud', t: () => '雲を上抜け / 雲を下抜け', fn: d => ({buy: btRule('cloudUp')(d), sell: btRule('cloudDn')(d)})},
+  {k: 'rsi',   t: () => 'RSIが30を割る / 70を超える', fn: d => ({buy: btRule('rsiLo')(d), sell: btRule('rsiHi')(d)})},
+  {k: 'dv',    t: () => 'ダーバスの箱を上抜け / 損切りの線を割る', fn: dvTrail}
+];
+const Bt = {res: null, key: '', sel: ''};
+const btKey = () => state.raw ? `${state.raw.code}|${state.interval}|${state.raw.bars.length}|${state.raw.bars.length ? state.raw.bars[state.raw.bars.length - 1].t : 0}` : '';
+function runBacktest(){
+  if(!state.raw) throw new Error('先に銘柄を読み込んでください');
+  const d = state.ind, b = state.raw.bars, n = b.length - 1, hold = btHold(d);
+  if(!hold) throw new Error('足が少なすぎて計算できません');
+  const rows = BT_RULES.map(R => {
+    let sig = {buy: [], sell: []};
+    try { sig = R.fn(d) || sig; } catch(e){}
+    const r = btRun(d, sig.buy, sig.sell);
+    return Object.assign(r, {key: R.k, title: R.t(), weak: r.n < BT_MIN, edge: r.n ? r.total - hold.total : null});
+  });
+  rows.sort((x, y) => (x.n ? 0 : 1) - (y.n ? 0 : 1) || (x.weak ? 1 : 0) - (y.weak ? 1 : 0) || y.total - x.total);
+  return {rows, hold, bars: b.length, name: `${state.raw.name}(${state.raw.code})`,
+          iv: IV_LABEL[state.interval] || state.interval, from: fmtStamp(b[0], true), to: fmtStamp(b[n], true)};
+}
+function renderBacktest(){
+  const box = $('#btBody'), res = Bt.res;
+  if(!box) return;
+  if(!res){ box.innerHTML = ''; return; }
+  if(Bt.key !== btKey()){
+    box.innerHTML = '<p class="qsrc">銘柄か期間が変わりました。「計算する」を押すと、いまのチャートで計算し直します。</p>';
+    return;
+  }
+  const pct = v => (isNum(v) ? (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%' : '—');
+  const tone = v => !isNum(v) ? '' : v > 0 ? 'wup' : v < 0 ? 'wdn' : '';
+  const cur = shownCurrency(), b = state.raw.bars, f = v => fmtNum(v, cur), day = i => fmtStamp(b[clamp(i, 0, b.length - 1)], true);
+  const head = `<p class="qsrc" style="margin:0 0 10px;line-height:1.7">${esc(res.name, 60)}・${esc(res.iv, 8)} ${res.bars}本`
+    + `(${esc(res.from, 16)}〜${esc(res.to, 16)})に当てはめた結果です。同じ期間を<b>最初から持ち続けた場合</b>は `
+    + `<b class="${tone(res.hold.total)}">${pct(res.hold.total)}</b>(途中の最大の下落 −${res.hold.dd.toFixed(1)}%)でした。</p>`;
+  const rows = res.rows.map(r => `<tr class="${r.weak ? 'hweak' : ''}${Bt.sel === r.key ? ' btsel' : ''}" data-bt="${r.key}" tabindex="0">
+      <td class="wl">${esc(r.title, 60)}${r.open ? '<span class="hdir">保有中</span>' : ''}</td>
+      <td class="wnum">${r.n}回</td>
+      <td class="wnum">${isNum(r.win) ? r.win.toFixed(0) + '%' : '—'}</td>
+      <td class="wnum ${tone(r.n ? r.total : null)}"><b>${r.n ? pct(r.total) : '—'}</b></td>
+      <td class="wnum ${tone(r.edge)}"><b>${pct(r.edge)}</b></td>
+      <td class="wnum">${r.n ? '−' + r.dd.toFixed(1) + '%' : '—'}</td>
+      <td class="wnum hsm">${r.n ? r.expo.toFixed(0) + '%' : '—'}</td>
+    </tr>`).join('');
+  let detail = '';
+  const sel = res.rows.find(r => r.key === Bt.sel);
+  if(sel){
+    detail = `<div class="btd"><p class="pattxt"><b>${esc(sel.title, 60)}</b> の取引(${sel.n}回・1回あたり平均 ${pct(sel.avg)})</p>`
+      + (sel.n ? `<ol class="btlist">${sel.trades.map(t => `<li>${esc(day(t.ei), 16)} ${esc(f(t.ep), 16)} で買い → `
+          + (t.open ? `まだ持っています(最後の終値 ${esc(f(t.xp), 16)} で評価)` : `${esc(day(t.xi), 16)} ${esc(f(t.xp), 16)} で売り`)
+          + `: <b class="${tone(t.ret)}">${pct(t.ret)}</b><span class="hdir">${t.bars}本</span></li>`).join('')}</ol>`
+        : '<p class="pattxt">この期間には、買いの合図が出ていません。</p>') + '</div>';
+  }
+  box.innerHTML = head
+    + '<div class="tscroll"><table class="wtab bttab"><thead><tr>'
+    + '<th class="wl">ルール(買い / 売り)</th><th>回数</th><th>勝率</th><th>合計の損益</th>'
+    + '<th>持ち続けとの差</th><th>最大の下落</th><th>持っていた割合</th></tr></thead><tbody>'
+    + rows + '</tbody></table></div>' + detail
+    + `<p class="qsrc" style="margin:10px 0 0;line-height:1.7">「/」の左が買いの合図、右が売りの合図です(ダーバスの損切りの線は、抜けた箱の上限から始めて、新しい箱ができるたびに引き上げます)。行を押すと、1回ずつの取引が出ます。`
+    + `「合計の損益」は、毎回、手持ちの全額で売買したときの通算です。`
+    + `<b>「持ち続けとの差」がプラスでなければ、そのルールは何もせず持っていた場合に負けています。</b>`
+    + `「最大の下落」は、途中でいちばん大きく減ったときの割合(小さいほど安心して続けられます)。`
+    + `薄い行は<b>${BT_MIN}回未満</b>で、たまたまの可能性が高い結果です(期間を2年・5年にすると回数が増えます)。`
+    + `買いだけ・1度に1つ・合図の次の足の始値で売買・手数料や税金や配当は含まず、後から当てはめた結果です。将来こうなるという意味ではありません。</p>`;
+}
 /* ---- お気に入りの一括スキャン(v79) -------------------------------------
    「値を更新」で取った日足(6か月)から、直近3本でシグナルが出た銘柄を並べます。
    取りに行くのは値の更新と同じ1回だけ(追加の通信はしません)。
@@ -30637,6 +30799,20 @@ $('#histBtn').addEventListener('click', () => {
   catch(e){ $('#histBody').innerHTML = `<p class="qsrc">${esc(e.message, 90)}</p>`; }
   finally { $('#histBtn').disabled = false; }
 });
+
+/* 売買ルールの通し成績(v79) */
+$('#btBtn').addEventListener('click', () => {
+  try { Bt.res = runBacktest(); Bt.key = btKey(); Bt.sel = ''; renderBacktest(); }
+  catch(e){ Bt.res = null; $('#btBody').innerHTML = `<p class="qsrc">${esc(e.message, 90)}</p>`; }
+});
+const btPick = e => {
+  const tr = e.target.closest('[data-bt]');
+  if(!tr) return;
+  Bt.sel = Bt.sel === tr.dataset.bt ? '' : tr.dataset.bt;
+  renderBacktest();
+};
+$('#btBody').addEventListener('click', btPick);
+$('#btBody').addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); btPick(e); } });
 
 /* ---- own relay -------------------------------------------------------- */
 $('#relaySave').addEventListener('click', async () => {
