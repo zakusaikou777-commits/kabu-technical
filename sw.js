@@ -66,6 +66,23 @@ self.addEventListener('notificationclick', event => {
   })());
 });
 
+/* v79: 自分の中継サーバー(worker.js)が送るプッシュ通知。ページを閉じていても届きます。
+   中身は {t: 見出し, b: 本文, tag} の JSON です。通知を出さずに終わると、ブラウザが
+   「バックグラウンドで更新されました」という代わりの通知を出すので、どんな中身でも必ず出します。
+   押したときの動きは、上の notificationclick と同じです(アプリを前に出す・無ければ開く)。 */
+self.addEventListener('push', event => {
+  let d = null;
+  try { d = event.data ? event.data.json() : null; }
+  catch (e) { try { d = {b: event.data.text()}; } catch (e2) { d = null; } }
+  if (!d || typeof d !== 'object') d = {};
+  event.waitUntil(self.registration.showNotification(String(d.t || '株価アラート').slice(0, 60), {
+    body: String(d.b || 'アラートの条件を満たしました。').slice(0, 300),
+    tag: String(d.tag || 'push').slice(0, 64),
+    icon: './icon-192.png', badge: './icon-192.png', lang: 'ja', renotify: true,
+    data: {at: Date.now()}
+  }));
+});
+
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;

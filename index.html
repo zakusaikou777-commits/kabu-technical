@@ -920,6 +920,8 @@ body.botnav #setMore{order:-1}
 .pattxt{display:block;font-size:12px;color:var(--ink-2);line-height:1.6;margin-top:4px}
 .patnone{font-size:12.5px;color:var(--ink-2);margin:0;line-height:1.6}
 /* ---- v77: ダーバス・ボックス ---- */
+/* 閉じていても鳴るアラート(v79) */
+.pushbox{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--hairline)}
 /* 足ごとの向き(v79) */
 .tfbox{margin:12px 0 2px;padding:10px 10px 8px;border:1px solid var(--hairline);border-radius:10px}
 .tfh{font-size:12.5px;font-weight:700;margin:0 0 6px}
@@ -1853,9 +1855,9 @@ table.tftab td.tfv{font-weight:700;text-align:left}
 
   <div class="card" id="alertCard">
     <h2>アラート</h2>
-    <p class="qsrc" style="margin:0 0 10px"><b>このページを開いている間だけ動きます。</b>
-      サーバーを持たない作りなので、閉じている間の値動きは見張れません。
-      お気に入りの「値を更新」を押したときと、自動更新のたびに判定します。</p>
+    <p class="qsrc" style="margin:0 0 10px"><b>ふだんは、このページを開いている間だけ動きます。</b>
+      お気に入りの「値を更新」を押したときと、自動更新のたびに判定します。
+      閉じている間も見張るには、下の「閉じていても通知する」を入にします(自分の中継サーバーが要ります)。</p>
     <div id="alertFired" class="hide"></div>
     <div id="alertList" style="margin-bottom:10px"></div>
     <div class="filters" style="margin-bottom:6px;align-items:flex-end">
@@ -1875,6 +1877,29 @@ table.tftab td.tfv{font-weight:700;text-align:left}
       <button class="chip" id="alNotify" style="border-style:dashed">通知を許可</button>
     </div>
     <p class="qsrc" id="alMsg" style="margin:0"></p>
+    <!-- v79: 閉じていても鳴るアラート(自分の中継サーバーが15分おきに見回って、プッシュ通知を送ります) -->
+    <div class="pushbox" id="pushBox">
+      <div class="tfh">閉じていても通知する</div>
+      <p class="qsrc" id="pushMsg" role="status" style="margin:0 0 8px;line-height:1.7"></p>
+      <div class="filters">
+        <button class="chip" id="pushOn">入にする</button>
+        <button class="chip hide" id="pushTest">テスト通知を送る</button>
+        <button class="chip hide" id="pushOff" style="border-style:dashed">切る</button>
+      </div>
+      <details class="dhelp">
+        <summary>しくみと注意</summary>
+        <p class="qsrc" style="margin:8px 0 0;line-height:1.7">自分の中継サーバー(Cloudflare の worker.js)が、15分おきに日足の株価を取って、
+          預けたアラートの条件を確かめます。満たしていたら、ブラウザのプッシュ通知でこの端末に知らせます。
+          <b>同じアラートは、同じ日には1回だけ</b>鳴ります。</p>
+        <ul class="qsrc" style="margin:6px 0 0;padding-left:1.3em;line-height:1.8">
+          <li>準備は「通信(中継サーバー)」の置きかたにある「閉じていても通知するには」を見てください(KV と Cron Triggers の設定)。</li>
+          <li>端末ごとに入れます(スマホとパソコンの両方に届けたいときは、両方で入にします。5台まで)。</li>
+          <li>アラートの銘柄と条件、この端末のあて先は、<b>自分の Cloudflare のアカウント(KV)</b>に入ります。通知は、暗号化してブラウザの会社(Google・Apple・Mozilla など)の配達の仕組みを通ります。</li>
+          <li>株価は無料のデータなので、15〜20分ほど遅れます。見回りも15分おきなので、<b>合わせて30分ほど遅れることがあります</b>。</li>
+          <li>スマホの省電力の設定によっては、通知が遅れたり届かなかったりします。iPhone・iPad は「ホーム画面に追加」したアイコンから開いて入にしてください。</li>
+        </ul>
+      </details>
+    </div>
   </div>
 
   <div class="card" id="histCard">
@@ -20770,6 +20795,8 @@ const Alerts = {
     renderAlerts();
     /* alerts are an account-level intention, not a device setting */
     if(typeof scheduleSync === 'function') scheduleSync();
+    /* 閉じていても鳴るアラート(v79): サーバーに預けた条件も同じにします */
+    if(typeof pushSyncSoon === 'function') pushSyncSoon();
   },
   add(code, kind, v){
     if(this.list.length >= 60) throw new Error('アラートは60件までです');
@@ -20939,6 +20966,212 @@ function notifyAbility(){
   if(iOS && !installed)
     return {ok: false, why: 'iPhone/iPad では「ホーム画面に追加」したアイコンから開いたときだけ通知が出せます。Safari のタブのままだと、画面を開いている間の表示だけになります。'};
   return {ok: Notification.permission === 'granted', why: ''};
+}
+/* ============================================================
+   v79: 閉じていても鳴るアラート
+   アラートの条件を自分の中継サーバー(worker.js)に預け、サーバーが15分おきに株価を見て、
+   条件を満たしたらプッシュ通知を送ります。このページを閉じていても届きます。
+   ・自分の中継サーバーが要ります(Cloudflare の KV と Cron Triggers の設定も)
+   ・通知の送り先(この端末のあて先)とアラートの条件は、自分の Cloudflare の KV に入ります
+   ・端末ごとに入れます(Googleドライブ同期では、入/切は運びません)
+   ============================================================ */
+const Push = {
+  st: '',                                                /* '' まだ見ていない / 'ready' / 'on' / 'old' / 'nokv' */
+  msg: '', busy: false, info: null, timer: null, sent: '',
+  saved(){ const v = Store.get('push', null); return v && typeof v === 'object' && v.on ? v : null; }
+};
+function pushSupported(){
+  return typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+    && typeof PushManager === 'function' && typeof Notification === 'function' && !!window.isSecureContext;
+}
+/* 使えない理由(この端末の言葉で) */
+function pushWhyNot(){
+  if(!window.isSecureContext || location.protocol === 'file:') return '公開URL(https)で開いているときだけ使えます(保存したファイルを直接開いた画面では使えません)。';
+  const a = notifyAbility();
+  return !a.ok && a.why ? a.why : 'このブラウザは、閉じているあいだの通知(プッシュ通知)に対応していません。';
+}
+function b64uBytes(s){
+  const t = String(s || '').replace(/-/g, '+').replace(/_/g, '/'), bin = atob(t + '==='.slice((t.length + 3) % 4));
+  const out = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+const pushErr = (code, m) => Object.assign(new Error(m || code), {code});
+/* 中継サーバーの /push/... を呼びます。body があれば POST。
+   Content-Type は text/plain にして、事前の問い合わせ(プリフライト)を省きます */
+async function pushCall(path, body, base){
+  base = base || ownRelay();
+  if(!base) throw pushErr('norelay', '自分の中継サーバーが設定されていません');
+  let res;
+  try{
+    res = await fetch(base + '/push/' + path, body
+      ? {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(body), referrerPolicy: 'no-referrer'}
+      : {referrerPolicy: 'no-referrer'});
+  }catch(e){ throw pushErr('net', '中継サーバーにつながりません'); }
+  let j = null;
+  try { j = JSON.parse(await res.text()); } catch(e){ j = null; }
+  /* 古い worker.js は /push/ を知らないので、JSON ではない返事をします */
+  if(!j || typeof j !== 'object' || typeof j.ok !== 'boolean') throw pushErr('old', 'worker.js が古い版です');
+  if(!j.ok) throw pushErr(j.error === 'no-kv' ? 'nokv' : String(j.error || 'err'), String(j.error || 'HTTP ' + res.status));
+  return j;
+}
+/* サーバーに預けるアラート(動かしているものだけ)。y は Yahoo の銘柄コード */
+function pushAlerts(){
+  return Alerts.list.filter(a => a.on && a.code && owns(ALERT_KINDS, a.kind)).map(a => {
+    let y = '';
+    try { const s = normalizeSymbol(a.code); y = s ? s.y : ''; } catch(e){ y = ''; }
+    const name = (Book.favs.find(f => f.code === a.code) || {}).name || a.code;
+    return {id: a.id, code: a.code, y, name: cleanText(name, 40), kind: a.kind, v: isNum(a.v) ? a.v : null};
+  }).filter(a => a.y);
+}
+async function pushReg(){
+  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]);
+  if(!reg || !reg.pushManager) throw pushErr('nosw', '通知の受け取り口(サービスワーカー)が動いていません。ページを開き直してください');
+  return reg;
+}
+const PUSH_FAIL = {
+  denied: '通知が許可されていません。ブラウザのサイト設定で通知を許可してから、もう一度押してください。',
+  net: '中継サーバーにつながりません。回線を確かめて、もう一度押してください。',
+  norelay: '自分の中継サーバーが設定されていません。',
+  'origin-not-allowed': 'worker.js の ALLOW_ORIGIN が、このページのURLと合っていません。',
+  'bad-endpoint': 'このブラウザの通知の送り先には、worker.js が対応していません。',
+  'not-registered': '中継サーバーに、この端末の登録がありません。いちど切ってから、入れ直してください。',
+  server: '中継サーバーの中でエラーが起きました。少し待って、もう一度押してください。'
+};
+function pushFail(e){
+  const code = e && e.code;
+  if(code === 'old' || code === 'nokv'){ Push.st = code; Push.msg = ''; return; }
+  Push.msg = owns(PUSH_FAIL, code) ? PUSH_FAIL[code]
+    : /^push \d+$/.test(String(code)) ? `通知の送り先が受け取りを断りました(${String(code).slice(5)})。いちど切ってから、入れ直してください。`
+    : 'できませんでした(' + (cleanText(e && e.message, 80) || 'エラー') + ')。';
+}
+async function pushEnable(){
+  if(Push.busy) return;
+  Push.busy = true; Push.msg = '準備しています…';
+  renderPush();
+  try{
+    if(!pushSupported()) throw pushErr('unsupported', pushWhyNot());
+    if(await askNotify() !== 'granted') throw pushErr('denied');
+    const k = await pushCall('key');
+    const reg = await pushReg(), want = b64uBytes(k.key);
+    let sub = await reg.pushManager.getSubscription();
+    /* 中継サーバーを置き直すと鍵が変わります。古い鍵の登録は使えないので、作り直します */
+    const had = sub && sub.options && sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+    if(sub && had && (had.length !== want.length || had.some((v, i) => v !== want[i]))){ try { await sub.unsubscribe(); } catch(e){} sub = null; }
+    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: want});
+    const alerts = pushAlerts();
+    const r = await pushCall('sub', {sub: sub.toJSON(), alerts, app: location.origin + location.pathname});
+    Store.set('push', {on: 1, relay: ownRelay(), ep: sub.endpoint});
+    Push.sent = JSON.stringify(alerts);
+    Push.st = 'on';
+    Push.msg = `入れました(アラート ${r.n}件を預けました)。「テスト通知を送る」で、届くか確かめられます。`;
+    pushStatus().catch(() => {});
+  }catch(e){ pushFail(e); }
+  finally{ Push.busy = false; renderPush(); }
+}
+/* 切る。サーバーに届かなくても、端末の側は必ず切ります(サーバーの登録は、次に送れなかったときに消えます) */
+async function pushDisable(quiet){
+  if(Push.busy) return;
+  Push.busy = true;
+  const s = Push.saved();
+  try{
+    let ep = s && s.ep, sub = null;
+    try { sub = pushSupported() ? await (await pushReg()).pushManager.getSubscription() : null; } catch(e){ sub = null; }
+    if(sub) ep = sub.endpoint;
+    if(ep) await pushCall('unsub', {endpoint: ep}, (s && s.relay) || ownRelay()).catch(() => {});
+    if(sub){ try { await sub.unsubscribe(); } catch(e){} }
+  }finally{
+    Store.del('push');
+    Push.st = 'ready'; Push.info = null; Push.sent = '';
+    Push.msg = quiet ? '' : '切りました。';
+    Push.busy = false;
+    renderPush();
+  }
+}
+/* アラートを足した・消した・止めたとき、サーバーに預けた条件も同じにします */
+async function pushSync(force){
+  const s = Push.saved();
+  if(!s || Push.busy || !pushSupported() || !ownRelay()) return false;
+  const alerts = pushAlerts(), sig = JSON.stringify(alerts);
+  if(!force && sig === Push.sent) return false;
+  try{
+    const sub = await (await pushReg()).pushManager.getSubscription();
+    if(!sub){
+      /* ブラウザの側で登録が消えていました(サイトのデータを消した、など) */
+      Store.del('push'); Push.st = 'ready'; Push.info = null;
+      Push.msg = 'この端末の通知の登録が消えていました。もう一度「入にする」を押してください。';
+      renderPush();
+      return false;
+    }
+    const r = await pushCall('sub', {sub: sub.toJSON(), alerts, app: location.origin + location.pathname});
+    Push.sent = sig;
+    if(Push.info) Push.info.n = r.n;
+    Push.st = 'on';
+    renderPush();
+    return true;
+  }catch(e){ pushFail(e); renderPush(); return false; }
+}
+function pushSyncSoon(){
+  if(!Push.saved()) return;
+  clearTimeout(Push.timer);
+  Push.timer = setTimeout(() => { pushSync(false).catch(() => {}); }, 2500);
+}
+/* サーバーの様子(登録があるか・預けている件数・最後の見回り) */
+async function pushStatus(){
+  const s = Push.saved();
+  if(!s || !s.ep || !ownRelay()) return null;
+  try{
+    const j = await pushCall('status', {endpoint: s.ep});
+    Push.info = {registered: !!j.registered, n: +j.n || 0, cron: j.cron && typeof j.cron === 'object' ? j.cron : null};
+    Push.st = 'on';
+    renderPush();
+    /* サーバーの側に登録が無ければ(KV を作り直した、など)、預け直します */
+    if(!j.registered) await pushSync(true);
+    return Push.info;
+  }catch(e){ pushFail(e); renderPush(); return null; }
+}
+async function pushTest(){
+  const s = Push.saved();
+  if(!s || Push.busy) return;
+  Push.busy = true; Push.msg = 'テスト通知を送っています…';
+  renderPush();
+  try{
+    await pushCall('test', {endpoint: s.ep});
+    Push.msg = 'テスト通知を送りました。数秒で届きます(届かないときは、端末の通知の設定と、省電力の設定を確かめてください)。';
+  }catch(e){ pushFail(e); }
+  finally{ Push.busy = false; renderPush(); }
+}
+function pushInit(){
+  const s = Push.saved();
+  Push.st = s ? 'on' : 'ready';
+  renderPush();
+  if(s && pushSupported() && ownRelay()) pushStatus().then(() => pushSync(false)).catch(() => {});
+}
+function renderPush(){
+  const msg = $('#pushMsg'), on = $('#pushOn'), off = $('#pushOff'), test = $('#pushTest');
+  if(!msg || !on || !off || !test) return;
+  const sup = pushSupported(), relay = !!ownRelay(), isOn = Push.st === 'on' && !!Push.saved();
+  const when = t => new Date(t).toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+  let t;
+  if(!sup) t = esc(pushWhyNot(), 200);
+  else if(!relay) t = '自分の中継サーバーが要ります。下の「通信(中継サーバー)」で置いてから、ここを入にしてください。';
+  else if(Push.st === 'old') t = '<b>中継サーバーの worker.js が古い版です。</b>下の「通信(中継サーバー)」の「worker.js を保存」で新しい版を保存して、Cloudflare に貼り替えてください。';
+  else if(Push.st === 'nokv') t = '<b>中継サーバーに、保存場所(KV)がつながっていません。</b>下の「通信(中継サーバー)」の「閉じていても通知するには」の手順で、KV を <code>ALERTS</code> という名前でつないでください。';
+  else if(isOn){
+    const i = Push.info, c = i && i.cron;
+    t = '<b>入っています。</b>自分の中継サーバーが15分おきに株価を見て、条件を満たしたらこの端末に通知します'
+      + (i ? `(預けているアラート ${i.n}件)。` : '。')
+      + (!i ? '' : c && isNum(c.at)
+        ? `最後の見回り: ${esc(when(c.at), 20)}(${+c.syms || 0}銘柄・通知 ${+c.sent || 0}件${+c.errs ? `・失敗 ${+c.errs}件` : ''})。`
+          + (Date.now() - c.at > 3600e3 ? '<b>1時間以上、見回りが動いていません。</b>Cloudflare の Cron Triggers を確かめてください。' : '')
+        : '<b>まだ見回りの記録がありません。</b>Cloudflare の Cron Triggers(<code>*/15 * * * *</code>)を設定したか確かめてください(設定してから最初の見回りまで、15分ほどかかります)。');
+  }else t = '切れています。入にすると、アラートの条件を自分の中継サーバーに預けて、このページを閉じていても通知が届くようにします。';
+  msg.innerHTML = t + (Push.msg ? `<br>${esc(Push.msg, 200)}` : '');
+  on.classList.toggle('hide', isOn);
+  on.disabled = Push.busy || !sup || !relay;
+  off.classList.toggle('hide', !isOn);
+  test.classList.toggle('hide', !isOn);
+  off.disabled = test.disabled = Push.busy;
 }
 /* ============================================================
    18. What these signals actually did, on this stock
@@ -30976,6 +31209,11 @@ const btPick = e => {
 $('#btBody').addEventListener('click', btPick);
 $('#btBody').addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); btPick(e); } });
 
+/* 閉じていても鳴るアラート(v79) */
+$('#pushOn').addEventListener('click', () => { pushEnable().catch(() => {}); });
+$('#pushOff').addEventListener('click', () => { pushDisable().catch(() => {}); });
+$('#pushTest').addEventListener('click', () => { pushTest().catch(() => {}); });
+
 /* ---- own relay -------------------------------------------------------- */
 $('#relaySave').addEventListener('click', async () => {
   const v = $('#relayUrl').value.trim().replace(/\/+$/, '');
@@ -30992,6 +31230,9 @@ $('#relaySave').addEventListener('click', async () => {
   relayStatus('つながるか確かめています…');
   try{
     await testRelay(v);
+    /* 中継サーバーを替えたら、前のサーバーに預けたアラートは外します(前のサーバーが鳴らし続けないように) */
+    const ps = Push.saved();
+    if(ps && ps.relay && ps.relay !== v) await pushDisable(true).catch(() => {});
     Store.set('relay', v);
     markPref('relay');
     relayStatus('つながりました。これ以降、株価・ニュース・空売り・信用の取得はここを通ります。'
@@ -31001,11 +31242,15 @@ $('#relaySave').addEventListener('click', async () => {
       + 'デプロイ直後は数十秒かかることがあります。保存はしていません。', 'err');
   }
 });
-$('#relayClear').addEventListener('click', () => {
+$('#relayClear').addEventListener('click', async () => {
+  /* 閉じていても鳴るアラートは、自分の中継サーバーが送っています。使わないなら、預けた条件も外します */
+  const had = !!Push.saved();
+  if(had) await pushDisable(true).catch(() => {});
   Store.set('relay', '');
   markPref('relay');
   $('#relayUrl').value = '';
-  relayStatus('公開の中継サーバーに戻しました。');
+  relayStatus('公開の中継サーバーに戻しました。' + (had ? '「閉じていても通知する」も切りました。' : ''));
+  renderPush();
 });
 $('#relayDl').addEventListener('click', () => {
   const blob = new Blob([WORKER_SRC], {type: 'text/javascript;charset=utf-8'});
@@ -31370,6 +31615,8 @@ $('#updBarX').addEventListener('click', () => Upd.dismiss());
     });
   }
   Upd.init();
+  /* 閉じていても鳴るアラート(v79): 入っていれば、サーバーの様子を見て、預けた条件を合わせます */
+  try { pushInit(); } catch(e){}
 })();
 
 </script>
