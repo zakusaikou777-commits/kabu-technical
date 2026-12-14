@@ -2077,7 +2077,7 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v78';
+const APP_VER = 'v79';
 const APP_DATE = '2026-12-13';
 
 /* ============================================================
@@ -20280,7 +20280,8 @@ function renderRisk(){
   ids.forEach(el => { if(el) el.disabled = false; });
   const cur = shownCurrency(), K = riskCands(), f = v => fmtNum(v, cur);
   /* 銘柄(か表示通貨)が変わったら、値段の欄を入れ直します。同じ銘柄の更新では、入れた値を残します */
-  const key = `${state.raw.code}|${cur || ''}`;
+  /* CSV は、どのファイルもコードが同じ 'CSV' なので、名前も見ます(別のCSVに替えても、前の値段が残っていました) */
+  const key = `${state.raw.code}|${state.raw.name || ''}|${cur || ''}`;
   if(Risk.key !== key){
     Risk.key = key;
     $('#rkEntry').value = rkNum(K.last);
@@ -21500,7 +21501,9 @@ const BT_RULES = [
   {k: 'dv',    t: () => 'ダーバスの箱を上抜け / 損切りの線を割る', fn: dvTrail}
 ];
 const Bt = {res: null, key: '', sel: ''};
-const btKey = () => state.raw ? `${state.raw.code}|${state.interval}|${state.raw.bars.length}|${state.raw.bars.length ? state.raw.bars[state.raw.bars.length - 1].t : 0}` : '';
+/* 結果がどのデータのものか。銘柄・足・本数・最後の足に加えて、指標の設定(MAの期間など)も入れます
+   — 設定を変えると合図の出る足が変わるので、前の結果は出したままにしません。 */
+const btKey = () => state.raw ? `${state.raw.code}|${state.raw.name || ''}|${state.interval}|${state.raw.bars.length}|${state.raw.bars.length ? state.raw.bars[state.raw.bars.length - 1].t : 0}|${JSON.stringify(P)}` : '';
 function runBacktest(){
   if(!state.raw) throw new Error('先に銘柄を読み込んでください');
   const d = state.ind, b = state.raw.bars, n = b.length - 1, hold = btHold(d);
@@ -21520,7 +21523,7 @@ function renderBacktest(){
   if(!box) return;
   if(!res){ box.innerHTML = ''; return; }
   if(Bt.key !== btKey()){
-    box.innerHTML = '<p class="qsrc">銘柄か期間が変わりました。「計算する」を押すと、いまのチャートで計算し直します。</p>';
+    box.innerHTML = '<p class="qsrc">銘柄・期間・指標の設定のどれかが変わりました。「計算する」を押すと、いまのチャートで計算し直します。</p>';
     return;
   }
   const pct = v => (isNum(v) ? (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%' : '—');
@@ -26509,6 +26512,14 @@ async function runSelfTestsInner(){
     eq(!!key('macdUp') && key('macdUp').ago === 2, true, 'MACDの上抜け');
     eq(a.some(x => x.k === 'dc' || x.k === 'macdDn'), false, '出ていない売りを出した');
     eq(a.every((x, i) => !i || a[i - 1].ago <= x.ago), true, '新しい順');
+    eq(a.some(x => x.k === 'vol2'), false, '出来高がふだん並みなのに、急増と言った');
+    /* 並びは、新しい足が先。同じ足なら、買い・売りが「注目」より先 */
+    const lastVol = m => flat.concat([101, 102, 103]).map((_, i) => i === 39 ? 1000 * m : 1000);
+    const c = scanSignals(scanBars(flat.concat([101, 102, 103]), lastVol(3)));
+    eq(c.map(x => x.k + ':' + x.ago).join(' '), 'vol2:0 gc:2 macdUp:2 dvUp:2 rsiHi:2', '並び');   /* 横ばいは箱になるので、箱の上抜けも出ます */
+    /* 出来高は、前の25本の平均の2倍から */
+    eq(scanSignals(scanBars(flat.concat([101, 102, 103]), lastVol(1.99))).some(x => x.k === 'vol2'), false, '1.99倍で急増と言った');
+    eq(scanSignals(scanBars(flat.concat([101, 102, 103]), lastVol(2))).find(x => x.k === 'vol2').t, '出来高が25日平均の2.0倍', '2倍');
     /* さらに2本たつと、4本前のことなので出しません */
     const b = scanSignals(scanBars(flat.concat([101, 102, 103, 104, 105])));
     eq(b.some(x => x.k === 'gc' || x.k === 'macdUp'), false, '4本前のシグナルを出した: ' + JSON.stringify(b));
@@ -26669,6 +26680,13 @@ async function runSelfTestsInner(){
       bandAs(state.raw.bars, state.ind, () => { state.raw.code = '7203'; renderRisk(); });
       eq($('#rkStop').value + '|' + $('#rkRisk').value + '|' + $('#rkUnit').value, '|30,000|100', '銘柄が変わったとき');
       eq(/失ってよい金額\(1回の取引・円\)/.test($('#rkRiskLab').textContent), true, '金額の欄の名前: ' + $('#rkRiskLab').textContent);
+      /* CSV は、どれもコードが 'CSV'。名前が違えば別の銘柄として、値段を入れ直します */
+      const asCsv = (name, fn) => bandAs(state.raw.bars, state.ind, () => { state.raw.code = 'CSV'; state.raw.name = name; renderRisk(); return fn ? fn() : null; });
+      asCsv('a.csv', () => type('#rkStop', '5'));
+      asCsv('a.csv');
+      eq($('#rkStop').value, '5', '同じCSVの描き直しで値が消えた');
+      asCsv('b.csv');
+      eq($('#rkStop').value, '', '別のCSVに替えても、前の損切りの値段が残った');
       return true;
     } finally {
       if(keepS === null) Store.del('risk'); else Store.set('risk', keepS);
@@ -26878,7 +26896,16 @@ async function runSelfTestsInner(){
       /* 銘柄か期間が変わったら、前の結果を出したままにしません */
       Bt.key = 'ほかの銘柄';
       renderSignals();
-      eq(/銘柄か期間が変わりました/.test(box.textContent) && !box.querySelector('table'), true, '古い結果を出したまま');
+      eq(/のどれかが変わりました/.test(box.textContent) && !box.querySelector('table'), true, '古い結果を出したまま');
+      /* 指標の設定(MAの期間)を変えたときも */
+      $('#btBtn').click();
+      eq(!!box.querySelector('table'), true, '計算し直しても表が出ない');
+      const keepP = P;
+      try{
+        P = Object.assign({}, P, {ma: [P.ma[0], P.ma[1] + 1, P.ma[2]]});
+        renderBacktest();
+        eq(!box.querySelector('table'), true, '設定を変えても、前の結果を出したまま');
+      } finally { P = keepP; }
       return noInjection('#btBody', '通し成績');
     } finally { Bt.res = keep.res; Bt.key = keep.key; Bt.sel = keep.sel; $('#btBody').innerHTML = keep.html; }
   });
