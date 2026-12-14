@@ -453,6 +453,10 @@ table.wtab tbody tr:hover{background:var(--wash)}
 .whot{color:var(--up);font-weight:700} .wcold{color:var(--down);font-weight:700}
 .werr{color:var(--ink-3);font-size:11.5px;text-align:right}
 tr.hweak{opacity:.42}
+tr.btsel{background:var(--wash)}
+table.bttab td.wl{min-width:150px}
+.btd{margin:10px 0 0}
+.btlist{margin:4px 0 0;padding-left:1.6em;font-size:12px;line-height:1.8;color:var(--ink-2)}
 .hdir{display:inline-block;margin-left:6px;font-size:10px;color:var(--ink-3)}
 .hsm{font-size:11px;color:var(--ink-2)}
 .arow{display:flex;align-items:center;gap:9px;padding:7px 2px;border-bottom:1px solid var(--hairline);
@@ -629,6 +633,24 @@ td:first-child,th:first-child{text-align:left}
   .fi-gap,.fi-x{display:block}
 }
 .favempty{font-size:12.5px;color:var(--ink-3);margin:10px 0 0;line-height:1.7}
+/* 最近シグナルが出た銘柄(v79) */
+.favscan{margin:8px 0 4px;padding:8px 8px 4px;border:1px solid var(--hairline);border-radius:10px}
+.fsh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--ink-1)}
+.fsh .fn{font-weight:600;color:var(--ink-3)}
+.fsf{display:flex;gap:4px;margin-left:auto}
+.fsf button{font:inherit;font-size:11.5px;min-height:28px;padding:2px 10px;border-radius:999px;border:1px solid var(--hairline);
+  background:none;color:var(--ink-2);cursor:pointer}
+.fsf button[aria-pressed="true"]{background:var(--ink-1);color:var(--surface-1);border-color:var(--ink-1)}
+.fsitem{display:block;width:100%;margin:6px 0 0;padding:7px 2px 2px;background:none;border:0;border-top:1px solid var(--hairline);
+  border-radius:0;color:var(--ink-1);font:inherit;text-align:left;cursor:pointer}
+.fsitem:hover{background:var(--wash)}
+.fs-nm{display:flex;align-items:baseline;gap:6px;min-width:0}
+.fs-nm b{font-size:13px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-ev{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.fsc{font-size:11px;line-height:1.5;padding:1px 7px;border-radius:999px;background:var(--wash);color:var(--ink-2)}
+.fsc.wup{background:color-mix(in srgb,var(--up) 14%,transparent);color:var(--up)}
+.fsc.wdn{background:color-mix(in srgb,var(--down) 14%,transparent);color:var(--down)}
+.fsnote{font-size:11px;color:var(--ink-3);margin:6px 0 4px;line-height:1.6}
 .navrow{display:flex;align-items:center;gap:8px;margin:9px 0 0;flex-wrap:wrap}
 /* 作図 */
 .drawbox{margin:0 0 12px;padding:10px 0 0;border-top:1px solid var(--hairline)}
@@ -898,10 +920,39 @@ body.botnav #setMore{order:-1}
 .pattxt{display:block;font-size:12px;color:var(--ink-2);line-height:1.6;margin-top:4px}
 .patnone{font-size:12.5px;color:var(--ink-2);margin:0;line-height:1.6}
 /* ---- v77: ダーバス・ボックス ---- */
+/* 閉じていても鳴るアラート(v79) */
+.pushbox{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--hairline)}
+/* 足ごとの向き(v79) */
+.tfbox{margin:12px 0 2px;padding:10px 10px 8px;border:1px solid var(--hairline);border-radius:10px}
+.tfh{font-size:12.5px;font-weight:700;margin:0 0 6px}
+table.tftab{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+table.tftab th,table.tftab td{padding:5px 4px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--hairline)}
+table.tftab thead th{font-weight:600;color:var(--ink-3);font-size:11px}
+table.tftab tbody th{text-align:left;font-weight:700}
+table.tftab td.tfv{font-weight:700;text-align:left}
+.tfn{color:var(--ink-3)}
+.tfsum{font-size:12.5px;line-height:1.6;margin:8px 0 0;color:var(--ink-1)}
+.tfnote{font-size:11.5px;line-height:1.6;margin:6px 0 0;color:var(--ink-2)}
+.tfhelp{margin-top:6px}
+/* 損切りと株数の計算(v79) */
+.rkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 10px}
+.rkf{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2);min-width:0}
+.rkf input{width:100%;min-width:0;box-sizing:border-box}
+.rkcand{margin:10px 0 0}
+.rkrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}
+.rkl{font-size:12px;color:var(--ink-2);margin-right:2px}
+.rkc{font-size:12px}
+.rkout{margin:10px 0 0}
+.rklist{margin:0;padding-left:1.2em;font-size:13px;line-height:1.8;color:var(--ink-1)}
+.rkbig{font-size:17px}
+.wwarn{color:var(--critical)}
 .dvsec{margin-top:16px;padding-top:12px;border-top:1px solid var(--hairline)}
 .dvsec h3{font-size:14px;margin:0 0 6px}
 .dvlist .pattxt{margin:0 0 4px}
 .dvrec{margin:0 0 6px;padding-left:1.3em;font-size:12px;color:var(--ink-2);line-height:1.6}
+.cdrec li{margin:0 0 5px}
+.cdrec b{color:var(--ink-1)}
+.cdside{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700}
 .dvtag{display:inline-block;font-size:12px;font-weight:700;color:var(--ink-1);border:1px solid var(--hairline);
   border-radius:999px;padding:2px 10px;margin:0 0 6px}
 </style>
@@ -980,6 +1031,7 @@ body.botnav #setMore{order:-1}
       <button class="chip" id="favRefresh">値を更新</button>
       <span class="qsrc" id="favStamp" role="status"></span>
     </div>
+    <div id="favScan" class="favscan hide"></div>
     <div id="favList" class="favlist"></div>
     <div class="filters" style="margin:9px 0 0">
       <button class="chip" id="favTidy" style="border-style:dashed" aria-pressed="false">整理する</button>
@@ -1087,6 +1139,7 @@ body.botnav #setMore{order:-1}
     <button class="chip" data-t="fib" aria-pressed="false"><i class="sw" style="background:var(--ink-3)"></i>フィボナッチ</button>
     <button class="chip" data-t="pattern" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up),var(--down))"></i>パターン</button>
     <button class="chip" data-t="darvas" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up),var(--ink-3),var(--down))"></i>ダーバス・ボックス</button>
+    <button class="chip" data-t="candle" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up) 50%,var(--down) 50%)"></i>足の形</button>
     <button class="chip" data-t="st" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up),var(--down))"></i>スーパートレンド</button>
     <button class="chip" data-t="vwap" aria-pressed="false"><i class="sw" style="background:var(--smooth)"></i>VWAP</button>
     <button class="chip" data-t="don" aria-pressed="false"><i class="sw" style="background:var(--band)"></i>ドンチャン</button>
@@ -1194,6 +1247,8 @@ body.botnav #setMore{order:-1}
     <!-- 次の権利付最終日。最初に開く束なので、切り替えずに目に入ります。 -->
     <div class="knote hide" id="kenriNote"></div>
     <div class="verdict" id="verdict"></div>
+    <!-- v79: 足ごとの向き(日足・週足・月足を同じ5項目で並べます) -->
+    <div class="tfbox hide" id="tfBox"></div>
     <div class="sig" id="signals"></div>
     <div class="filters" style="margin:10px 0 0">
       <button class="chip" id="sigMore" aria-pressed="false">各項目の説明を表示</button>
@@ -1236,6 +1291,33 @@ body.botnav #setMore{order:-1}
         <button class="chip" id="dvShow" aria-pressed="false">チャートに箱を描く</button>
       </div>
     </div>
+    <!-- v79: ローソク足の形(酒田五法など)。1〜3本の足の並びから、昔からある形を探します -->
+    <div class="dvsec" id="cdSec">
+      <h3>ローソク足の形</h3>
+      <p class="qsrc" style="margin:0 0 8px">包み足・はらみ足・明けの明星・赤三兵・長いヒゲ・窓など、1〜3本の足の並びで決まる形を探します。
+        <b>形だけで売買は決まりません。</b>この銘柄で実際に効いたかは、「このシグナルは効いているのか」で数えられます。
+        場中は、いちばん新しい足がまだ途中です(終値が動くと、形が消えることがあります)。</p>
+      <div class="dvlist" id="cdList"><p class="patnone">銘柄を読み込むと、ここに出ます。</p></div>
+      <div class="filters" style="margin:10px 0 0">
+        <button class="chip" id="cdShow" aria-pressed="false">チャートに印を付ける</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v79: 損切りと株数の計算 -->
+  <div class="card" id="riskCard">
+    <h2>損切りと株数の計算</h2>
+    <p class="qsrc" style="margin:0 0 10px">「いくらで買い、いくらで損切りするか」から、<b>1回の取引で失う金額が決めた額に収まる株数</b>を計算します(買いの場合)。
+      損切りと目標の値段は、下の候補(アプリの計算)を押して入れることもできます。</p>
+    <div class="rkgrid">
+      <label class="rkf"><span>買う値段</span><input type="text" id="rkEntry" inputmode="decimal" autocomplete="off"></label>
+      <label class="rkf"><span>損切りの値段</span><input type="text" id="rkStop" inputmode="decimal" autocomplete="off"></label>
+      <label class="rkf"><span>目標の値段(なくてもよい)</span><input type="text" id="rkTarget" inputmode="decimal" autocomplete="off"></label>
+      <label class="rkf"><span id="rkRiskLab">失ってよい金額(1回の取引)</span><input type="text" id="rkRisk" inputmode="decimal" autocomplete="off"></label>
+      <label class="rkf"><span>売買の単位(株)</span><input type="text" id="rkUnit" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <div class="rkcand" id="rkCand"></div>
+    <div class="rkout" id="rkOut" role="status"><p class="patnone">銘柄を読み込むと、計算できます。</p></div>
   </div>
 
   <div class="card" id="aiCard">
@@ -1773,9 +1855,9 @@ body.botnav #setMore{order:-1}
 
   <div class="card" id="alertCard">
     <h2>アラート</h2>
-    <p class="qsrc" style="margin:0 0 10px"><b>このページを開いている間だけ動きます。</b>
-      サーバーを持たない作りなので、閉じている間の値動きは見張れません。
-      お気に入りの「値を更新」を押したときと、自動更新のたびに判定します。</p>
+    <p class="qsrc" style="margin:0 0 10px"><b>ふだんは、このページを開いている間だけ動きます。</b>
+      お気に入りの「値を更新」を押したときと、自動更新のたびに判定します。
+      閉じている間も見張るには、下の「閉じていても通知する」を入にします(自分の中継サーバーが要ります)。</p>
     <div id="alertFired" class="hide"></div>
     <div id="alertList" style="margin-bottom:10px"></div>
     <div class="filters" style="margin-bottom:6px;align-items:flex-end">
@@ -1795,6 +1877,29 @@ body.botnav #setMore{order:-1}
       <button class="chip" id="alNotify" style="border-style:dashed">通知を許可</button>
     </div>
     <p class="qsrc" id="alMsg" style="margin:0"></p>
+    <!-- v79: 閉じていても鳴るアラート(自分の中継サーバーが15分おきに見回って、プッシュ通知を送ります) -->
+    <div class="pushbox" id="pushBox">
+      <div class="tfh">閉じていても通知する</div>
+      <p class="qsrc" id="pushMsg" role="status" style="margin:0 0 8px;line-height:1.7"></p>
+      <div class="filters">
+        <button class="chip" id="pushOn">入にする</button>
+        <button class="chip hide" id="pushTest">テスト通知を送る</button>
+        <button class="chip hide" id="pushOff" style="border-style:dashed">切る</button>
+      </div>
+      <details class="dhelp">
+        <summary>しくみと注意</summary>
+        <p class="qsrc" style="margin:8px 0 0;line-height:1.7">自分の中継サーバー(Cloudflare の worker.js)が、15分おきに日足の株価を取って、
+          預けたアラートの条件を確かめます。満たしていたら、ブラウザのプッシュ通知でこの端末に知らせます。
+          <b>同じアラートは、同じ日には1回だけ</b>鳴ります。</p>
+        <ul class="qsrc" style="margin:6px 0 0;padding-left:1.3em;line-height:1.8">
+          <li>準備は、設定の「通信(中継サーバー)」にある「閉じていても通知するには(任意)」を見てください(worker.js の貼り替えと、KV・Cron Triggers の設定)。</li>
+          <li>端末ごとに入れます(スマホとパソコンの両方に届けたいときは、両方で入にします。5台まで)。</li>
+          <li>アラートの銘柄と条件、この端末のあて先は、<b>自分の Cloudflare のアカウント(KV)</b>に入ります。通知は、暗号化してブラウザの会社(Google・Apple・Mozilla など)の配達の仕組みを通ります(中身は読まれませんが、差出人の連絡先として、このページのURLが伝わります)。</li>
+          <li>株価は無料のデータなので、15〜20分ほど遅れます。見回りも15分おきなので、<b>合わせて30分ほど遅れることがあります</b>。</li>
+          <li>スマホの省電力の設定によっては、通知が遅れたり届かなかったりします。iPhone・iPad は「ホーム画面に追加」したアイコンから開いて入にしてください。</li>
+        </ul>
+      </details>
+    </div>
   </div>
 
   <div class="card" id="histCard">
@@ -1813,6 +1918,17 @@ body.botnav #setMore{order:-1}
       </label>
     </div>
     <div id="histBody"></div>
+  </div>
+
+  <!-- v79: 売買ルールの通し成績(買いの合図で買い、売りの合図で売る、をくり返した場合) -->
+  <div class="card" id="btCard">
+    <h2>売買ルールの通し成績</h2>
+    <p class="qsrc" style="margin:0 0 10px">上の表は「シグナルが出た何本後か」を見ます。こちらは、<b>買いの合図で買い、売りの合図で売る</b>のを
+      いま表示している期間でくり返した場合の、通しの成績です。何もせず持ち続けた場合と比べます。</p>
+    <div class="filters" style="margin-bottom:8px">
+      <button class="chip" id="btBtn">計算する</button>
+    </div>
+    <div id="btBody"></div>
   </div>
 
   <div class="card" id="relayCard">
@@ -1838,13 +1954,36 @@ body.botnav #setMore{order:-1}
         <li>できあがったURL(<code>https://○○.workers.dev</code>)をコピー</li>
         <li>上の欄に貼って「保存して確認」</li>
       </ol>
-      <p class="qsrc" style="margin:9px 0 0">中継できる相手はコード内で7か所に限定してあるので、
+      <p class="qsrc" style="margin:9px 0 0">中継できる相手はコード内の一覧(株価・空売り・金利などの取得先)に限定してあるので、
         URLを知られても他人が別のサイトへの踏み台に使うことはできません。
         さらに絞るなら、<code>worker.js</code> の先頭の <code>ALLOW_ORIGIN</code> に
         このページのURL(<code id="relayOrigin">—</code>)を書いてから貼り付けてください。</p>
       <div class="filters" style="margin:8px 0 0">
         <button class="chip" id="relayDl">worker.js を保存</button>
       </div>
+    </details>
+    <!-- v79: 閉じていても鳴るアラートの準備(KV と Cron Triggers)。使う人だけの追加の設定です -->
+    <details class="dhelp" id="pushHelp">
+      <summary>閉じていても通知するには(任意)</summary>
+      <p class="qsrc" style="margin:8px 0 0;line-height:1.7">アラートを、<b>このページを閉じていても</b>通知で受け取るための追加の設定です
+        (使わないなら、何もしなくて構いません。中継はそのまま動きます)。
+        <b>パソコンで</b>、Cloudflare の管理画面(<code>dash.cloudflare.com</code>)から行います。無料枠で足ります。</p>
+      <ol class="qsrc" style="margin:6px 0 0;padding-left:1.3em;line-height:1.9">
+        <li><b>worker.js を新しいものに貼り替える</b> … 上の「worker.js を保存」で取り出して全部コピーし、
+          管理画面の「Workers &amp; Pages」→ 自分の Worker →「Edit code」で中身を全部貼り替えて「Deploy」
+          (<code>ALLOW_ORIGIN</code> を書き換えていた方は、もう一度書いてください)</li>
+        <li><b>記録の置き場所(KV)を作る</b> … 左のメニューの「Storage &amp; Databases」→「KV」で、新しく1つ作ります
+          (名前は何でも構いません。例: <code>ta-alerts</code>)</li>
+        <li><b>それを Worker につなぐ</b> … 自分の Worker の「Settings」→「Bindings」→「Add」→「KV namespace」。
+          Variable name を <code>ALERTS</code>(半角の大文字)にして、2 で作ったものを選びます</li>
+        <li><b>15分おきに見回らせる</b> … 同じ「Settings」の「Trigger Events」(画面によっては「Triggers」)→「Cron Triggers」を追加し、
+          式に <code>*/15 * * * *</code> を入れます</li>
+        <li>Worker のURLをブラウザで開いて、<b>「アラートの通知: 使えます」</b>と出れば準備完了です</li>
+        <li>通知を受けたい端末でこのページを開き、「アラート」の「閉じていても通知する」→<b>「入にする」</b>→「テスト通知を送る」</li>
+      </ol>
+      <p class="qsrc" style="margin:9px 0 0;line-height:1.7">Cloudflare の画面の言葉や並びは、ときどき変わります。上の名前どおりでなくても、
+        「KV」「Bindings」「Cron Triggers」に近いものを探してください。Cron Triggers は、入れてから動きだすまで最大15分ほどかかります。
+        <code>ALLOW_ORIGIN</code> を書いておくと、ほかの人があなたの Worker に通知のあて先を登録することもできなくなります(おすすめ)。</p>
     </details>
   </div>
 
@@ -1938,7 +2077,7 @@ body.botnav #setMore{order:-1}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v78';
+const APP_VER = 'v79';
 const APP_DATE = '2026-12-13';
 
 /* ============================================================
@@ -2618,6 +2757,7 @@ function computeAll(bars, T, interval){
   /* 安いので常に作ります(シグナルの成績はトグルに関係なく数えるため) */
   out.div = TA.divergence(out.rsi, h, l);
   out.darvas = TA.darvas(h, l, c, 3);                    /* v77。判定の欄と依頼文で使うので常に */
+  out.candle = TA.candles(o, h, l, c);                   /* v79。ローソク足の形 */
   if(T.sizeflow) out.sizeflow = TA.sizeFlow(bars, {window: P.flowWin});
   if(T.osgfc)   out.osgfc   = TA.osgfc(bars, OSG);
   /* cheap: it folds bars we already have, so it is not gated like the two
@@ -2855,6 +2995,101 @@ TA.darvas = function(h, l, c, conf){
     ? {ph, top, topI, bot, botI, need: ph === 'top' ? conf - tn : conf - bn} : null;
   return {boxes, cur, conf};
 };
+
+/* ---- ローソク足の形(v79) --------------------------------------------
+   酒田五法などで昔から使われている、1〜3本の足の「形」を探します。
+   どの形も、その足までの値(始値・高値・安値・終値)だけで決まります(後出しなし)。
+
+   大きさの基準(ref)は、その前の14本の値幅(高値−安値)の平均。値段の水準が違う銘柄でも
+   同じ決め方になります(割合ではなく、ふだんの値幅の何倍かで見ます)。
+   流れ(上げのあと・下げのあと)は、形が始まる足の終値を、その5本前の終値と比べます(ふだんの値幅1本ぶん以上の差)。
+
+   返り値 [{i(形が完成した足), k(種類), dir(1 買い / -1 売り / 0 迷い), len(何本の形か)}](古い順)
+   --------------------------------------------------------------------- */
+const CANDLE_KINDS = {
+  mornS:  {t: '明けの明星', s: '明', dir: 1,  len: 3, d: '下げのあと、大きな陰線・小さな足・大きな陽線の順に並んだ形。下げ止まりの形とされます'},
+  eveS:   {t: '宵の明星',   s: '宵', dir: -1, len: 3, d: '上げのあと、大きな陽線・小さな足・大きな陰線の順に並んだ形。上げ止まりの形とされます'},
+  sol3:   {t: '赤三兵',     s: '三', dir: 1,  len: 3, d: '陽線が3本続けて切り上がった形。上げ始めの形とされます'},
+  crow3:  {t: '黒三兵(三羽烏)', s: '三', dir: -1, len: 3, d: '陰線が3本続けて切り下がった形。下げ始めの形とされます'},
+  engU:   {t: '陽の包み足', s: '包', dir: 1,  len: 2, d: '下げのあと、前の陰線を丸ごと包む大きな陽線。買いが売りを押し返した形とされます'},
+  engD:   {t: '陰の包み足', s: '包', dir: -1, len: 2, d: '上げのあと、前の陽線を丸ごと包む大きな陰線。売りが買いを押し返した形とされます'},
+  harU:   {t: '陽のはらみ足', s: 'は', dir: 1,  len: 2, d: '下げのあと、大きな陰線の中に小さな陽線が収まった形。下げの勢いが弱まった形とされます'},
+  harD:   {t: '陰のはらみ足', s: 'は', dir: -1, len: 2, d: '上げのあと、大きな陽線の中に小さな陰線が収まった形。上げの勢いが弱まった形とされます'},
+  hammer: {t: 'たくり線(長い下ヒゲ)', s: 'た', dir: 1,  len: 1, d: '下げのあと、下ヒゲが実体の2倍以上ある足。安いところで買いが入った形とされます'},
+  star:   {t: '流れ星(長い上ヒゲ)',   s: '流', dir: -1, len: 1, d: '上げのあと、上ヒゲが実体の2倍以上ある足。高いところで売りが出た形とされます'},
+  gapU:   {t: '上に窓を開けた', s: '窓', dir: 1,  len: 2, d: '安値が前の足の高値より上(あいだに値がつかなかった)。買いの勢いが強い印とされます'},
+  gapD:   {t: '下に窓を開けた', s: '窓', dir: -1, len: 2, d: '高値が前の足の安値より下(あいだに値がつかなかった)。売りの勢いが強い印とされます'},
+  doji:   {t: '十字線', s: '十', dir: 0, len: 1, d: '上げ(下げ)が続いたあと、始値と終値がほぼ同じ足。買いと売りが釣り合って、勢いが止まった印とされます'}
+};
+TA.candles = function(o, h, l, c){
+  const n = c.length, out = [];
+  const ok = i => i >= 0 && isNum(o[i]) && isNum(h[i]) && isNum(l[i]) && isNum(c[i]);
+  /* その前の14本の値幅の平均(5本以上あるときだけ) */
+  const ref = new Array(n).fill(null);
+  for(let i = 1; i < n; i++){
+    let s = 0, k = 0;
+    for(let j = Math.max(0, i - 14); j < i; j++) if(ok(j)){ s += h[j] - l[j]; k++; }
+    if(k >= 5 && s > 0) ref[i] = s / k;
+  }
+  const body = i => Math.abs(c[i] - o[i]), up = i => c[i] > o[i], dn = i => c[i] < o[i];
+  const top = i => Math.max(o[i], c[i]), bot = i => Math.min(o[i], c[i]);
+  let sol = -9, crow = -9;
+  for(let i = 1; i < n; i++){
+    const R = ref[i];
+    if(!isNum(R) || !ok(i) || !ok(i - 1)) continue;
+    /* 流れ。s は形が始まる足(1本の形なら、その前の足)。5本前の終値と、ふだんの値幅1本ぶん以上の差があるときだけ
+       「上げのあと・下げのあと」とします(横ばいの中のわずかな上下は、流れに数えません) */
+    const fell = s => s >= 5 && ok(s) && ok(s - 5) && c[s - 5] - c[s] >= R;
+    const rose = s => s >= 5 && ok(s) && ok(s - 5) && c[s] - c[s - 5] >= R;
+    const found = [];
+    const add = k => found.push(k);
+    const b0 = body(i), b1 = body(i - 1), rng = h[i] - l[i];
+    /* --- 3本の形 --- */
+    if(ok(i - 2)){
+      const b2 = body(i - 2), mid2 = (o[i - 2] + c[i - 2]) / 2;
+      if(dn(i - 2) && b2 >= 0.6 * R && b1 <= 0.5 * b2 && top(i - 1) <= c[i - 2] + 0.25 * b2
+         && up(i) && c[i] >= mid2 && fell(i - 2)) add('mornS');
+      if(up(i - 2) && b2 >= 0.6 * R && b1 <= 0.5 * b2 && bot(i - 1) >= c[i - 2] - 0.25 * b2
+         && dn(i) && c[i] <= mid2 && rose(i - 2)) add('eveS');
+      /* 3本とも実体がしっかりあり、ヒゲが短く(高値・安値の近くで引け)、始値も終値も切り上がる(切り下がる)。
+         すでに上げ(下げ)が続いたあとのものは数えません(高値圏の赤三兵は「先詰まり」とされます) */
+      const three = (sgn) => [i - 2, i - 1, i].every(j =>
+        (sgn > 0 ? up(j) : dn(j)) && body(j) >= 0.4 * ref[i]
+        && (sgn > 0 ? h[j] - c[j] : c[j] - l[j]) <= 0.5 * body(j))
+        && (sgn > 0 ? c[i] > c[i - 1] && c[i - 1] > c[i - 2] && o[i] > o[i - 1] && o[i - 1] > o[i - 2]
+                    : c[i] < c[i - 1] && c[i - 1] < c[i - 2] && o[i] < o[i - 1] && o[i - 1] < o[i - 2]);
+      if(i >= 8 && ok(i - 3) && ok(i - 8)){
+        if(three(1) && !rose(i - 3)){ if(sol !== i - 1) add('sol3'); sol = i; }
+        if(three(-1) && !fell(i - 3)){ if(crow !== i - 1) add('crow3'); crow = i; }
+      }
+    }
+    /* --- 2本の形 --- */
+    if(dn(i - 1) && up(i) && o[i] <= c[i - 1] && c[i] >= o[i - 1] && b0 > b1 && b0 >= 0.5 * R && fell(i - 1)) add('engU');
+    if(up(i - 1) && dn(i) && o[i] >= c[i - 1] && c[i] <= o[i - 1] && b0 > b1 && b0 >= 0.5 * R && rose(i - 1)) add('engD');
+    if(dn(i - 1) && b1 >= 0.6 * R && up(i) && b0 <= 0.5 * b1 && top(i) <= o[i - 1] && bot(i) >= c[i - 1] && fell(i - 1)) add('harU');
+    if(up(i - 1) && b1 >= 0.6 * R && dn(i) && b0 <= 0.5 * b1 && top(i) <= c[i - 1] && bot(i) >= o[i - 1] && rose(i - 1)) add('harD');
+    if(l[i] - h[i - 1] >= 0.3 * R) add('gapU');
+    if(l[i - 1] - h[i] >= 0.3 * R) add('gapD');
+    /* --- 1本の形 --- */
+    if(rng >= 0.8 * R){
+      const lowS = bot(i) - l[i], upS = h[i] - top(i);
+      if(lowS >= 2 * b0 && lowS >= 0.6 * rng && upS <= 0.15 * rng && fell(i - 1)) add('hammer');
+      else if(upS >= 2 * b0 && upS >= 0.6 * rng && lowS <= 0.15 * rng && rose(i - 1)) add('star');
+      else if(b0 <= 0.05 * rng && (fell(i - 1) || rose(i - 1))) add('doji');
+    }else if(rng >= 0.5 * R && b0 <= 0.05 * rng && (fell(i - 1) || rose(i - 1))) add('doji');
+    /* 同じ足・同じ向きで重なったら、本数の多い形だけを残します(明けの明星と陽の包み足、など)。
+       窓は別の事実なので、いつも残します */
+    for(const k of found){
+      const K = CANDLE_KINDS[k];
+      if(k !== 'gapU' && k !== 'gapD' && found.some(q => q !== k && q !== 'gapU' && q !== 'gapD'
+         && CANDLE_KINDS[q].dir === K.dir && CANDLE_KINDS[q].len > K.len)) continue;
+      out.push({i, k, dir: K.dir, len: K.len});
+    }
+  }
+  return out;
+};
+/* 種類 k の形が完成した足(シグナルの効き目・一括スキャン用) */
+function cdAt(list, k){ return (list || []).filter(x => x.k === k).map(x => x.i); }
 
 /* ---- VWAP -----------------------------------------------------------
    Intraday: resets each session (the only reading that means anything).
@@ -4166,7 +4401,7 @@ const state = {
             shortPanel:false, marginPanel:false, flow:false, sizeflow:false, vprofile:false,
             valuation:false, rates:false, cbank:false, pivot:false,
             session:false, cot:false, kenri:false, sectorAvg:false, events:true, diverge:true,
-            pattern:false, darvas:false},
+            pattern:false, darvas:false, candle:false},
   range: '1y', interval: '1d'
 };
 
@@ -6523,6 +6758,7 @@ function renderBase(){
   drawEvents(bctx);
   drawDarvas(bctx);
   drawPatterns(bctx);
+  drawCandles(bctx);
   drawDrawings(bctx);
   drawVol(bctx); drawRSI(bctx); drawMACD(bctx); drawStoch(bctx); drawADX(bctx); drawLorentz(bctx);
   drawShortPanel(bctx); drawMarginPanel(bctx); drawValuation(bctx);
@@ -6703,6 +6939,10 @@ function showTip(i, X, Y){
     const bx = d.darvas.boxes.find(x => x.topI <= i && (x.end < 0 || i <= x.end));
     if(bx) extra.push(['箱', fmtNum(bx.bot, cur) + '〜' + fmtNum(bx.top, cur)]);
   }
+  if(T.candle && d.candle){
+    const cd = d.candle.filter(x => x.i === i);
+    if(cd.length) extra.push(['足の形', cd.map(x => CANDLE_KINDS[x.k].t).join('・')]);
+  }
   if(T.osgfc && d.osgfc && isNum(d.osgfc.filter[i]))
     extra.push(['OSGFC', fmtNum(d.osgfc.filter[i], cur) + (d.osgfc.dir[i] >= 0 ? ' ▲' : ' ▼')]);
   if(T.lorentz && d.lorentz && isNum(d.lorentz.pred[i]) && !inHead('lorentz'))
@@ -6861,6 +7101,7 @@ function renderLegend(){
   if(T.fib) L.push(`<span class="li"><i class="k" style="background:var(--ink-3)"></i>フィボナッチ</span>`);
   if(T.don) L.push(`<span class="li"><i class="k" style="background:var(--band)"></i>ドンチャン(${P.donchian})</span>`);
   if(T.darvas) L.push(`<span class="li"><i class="kb" style="background:var(--ink-2);opacity:.45"></i>ダーバス・ボックス</span>`);
+  if(T.candle) L.push(`<span class="li"><b style="color:var(--up)">▲</b><b style="color:var(--down)">▼</b> 足の形(▲買い・▼売り・＋十字線)</span>`);
   if(T.mtf && state.ind && !state.ind.mtf)
     L.push(`<span class="li" style="color:var(--ink-3)">上位足: この足種では出せません</span>`);
   if(T.mtf && state.ind && state.ind.mtf) L.push(state.ind.mtf.thin
@@ -7364,6 +7605,10 @@ function renderSignals(){
   /* 判定の束のチャートパターン(v71)も、同じ時に出し直します */
   try { renderPatterns(); } catch(e){}
   try { renderDarvas(); } catch(e){}
+  try { renderTf(); } catch(e){}
+  try { renderCandles(); } catch(e){}
+  try { renderRisk(); } catch(e){}
+  try { if(Bt.res) renderBacktest(); } catch(e){}
   try { aiMktAuto(); } catch(e){}
 }
 
@@ -7875,6 +8120,7 @@ function renderBook(){
         : `<p class="favempty">このフォルダは空です。`
           + `「整理する」を押して、銘柄の横の箱からここへ入れてください。</p>`) + moved;
   renderFavStamp();
+  try { renderFavScan(); } catch(e){}
   const tools = $('#favTools');
   if(tools) tools.classList.toggle('hide', !Book.favs.length || favTidy);
   const so = $('#favSort');
@@ -9935,7 +10181,7 @@ function pctlOf(arr, qs){
    どちらも中身は移動するだけで、IDも処理もそのままです。
    ============================================================ */
 const SECTIONS = [
-  {k:'read',  label:'判定',    cards:['sigCard', 'patCard', 'aiCard', 'histCard']},
+  {k:'read',  label:'判定',    cards:['sigCard', 'patCard', 'aiCard', 'riskCard', 'histCard', 'btCard']},
   {k:'fetch', label:'吸い出し', cards:['fundCard', 'sectorCard', 'rateCard', 'shortCard',
                                       'marginCard', 'gyakuCard', 'earnCard', 'kenriCard', 'diagCard']},
   {k:'cmp',   label:'比べる',   cards:['cmpPickCard', 'cmpCard', 'newsCard', 'linkCard']},
@@ -10073,7 +10319,7 @@ function revealCard(id, quiet){
 /* --- 指標ボタン ------------------------------------------------------
    ふだんは「いま出しているもの」だけ。押すと種類ごとに開きます。 */
 const CHIP_GROUPS = [
-  {label:'トレンド',       keys:['ma','bb','ichimoku','st','vwap','don','mtf','osgfc','lorentz','fib','pattern','darvas']},
+  {label:'トレンド',       keys:['ma','bb','ichimoku','st','vwap','don','mtf','osgfc','lorentz','fib','pattern','darvas','candle']},
   {label:'オシレーター',    keys:['rsi','diverge','macd','stoch','adx']},
   {label:'需給',          keys:['vol','shortPanel','marginPanel','flow','sizeflow','vprofile','cot']},
   {label:'ファンダ・マクロ', keys:['valuation','sectorAvg','rates','cbank','pivot','session','events','kenri']}
@@ -17875,6 +18121,7 @@ function reportLegend(panels){
   if(T.ichimoku) main.push('一目均衡表: 転換線=紫、基準線=濃い紫、雲=先行スパンA・Bのあいだ(赤み=A>B、青み=A<B)');
   if(T.don) main.push(`ドンチャン(${P.donchian}): 灰色の線`);
   if(T.darvas) main.push('ダーバス・ボックス: 四角い箱(上へ抜けた箱=赤、下に割れた箱=青、いまの箱=灰色の太い枠)、点線=作りかけの天井・底の候補');
+  if(T.candle) main.push('ローソク足の形: 足の下の赤い▲=買いの形、足の上の青い▼=売りの形、足の上の灰色の＋=十字線(横の字は形の頭文字。包=包み足、は=はらみ足、明=明けの明星、宵=宵の明星、三=赤三兵・黒三兵、た=たくり線、流=流れ星、窓=窓開け、十=十字線)');
   if(T.fib) main.push('フィボナッチ: 灰色の水平線');
   if(T.pattern && state._pat) main.push(`チャートパターン「${state._pat.name}」: 上げの形=赤、下げの形=青、方向が中立=灰色。`
     + '山と谷を結ぶ線と印、実線=ネックラインや上下の線、破線=目標、点線=崩れる値段');
@@ -17967,6 +18214,8 @@ function reportSections(o){
   ]});
   S.push({k: 'signals', h: `シグナル一覧(${sig.items.length}項目)`, sig: true,
     lines: sig.items.map(s => `[${RPT_TONE[s.tone] || '—'}] ${s.tag}: ${s.ttl} — ${s.txt}`)});
+  const tfl = tfLines();
+  if(tfl.length) S.push({k: 'tf', h: '足ごとの向き(同じ5項目で並べたもの)', sig: true, lines: tfl});
   const pos = reportPosition();
   if(pos.length) S.push({k: 'pos', h: '価格の位置', lines: pos});
   const pats = patterns();
@@ -17979,6 +18228,8 @@ function reportSections(o){
     : ['はっきり当てはまるパターンは見つかりませんでした(山と谷の並びから計算)。'])});
   const dv = dvInfo();
   if(dv.lines.length) S.push({k: 'darvas', h: 'ダーバス・ボックス(アプリの計算)', sig: true, lines: [dv.rule].concat(dv.lines)});
+  const cd = cdInfo();
+  if(cd.lines.length) S.push({k: 'candle', h: 'ローソク足の形(アプリの判定)', sig: true, lines: [cd.rule].concat(cd.lines)});
   const dl = drawReportLines();
   if(dl.length) S.push({k: 'draw', h: '自分で引いた線', lines: dl});
   S.push({k: 'ind', h: '指標の数値(最新の足)', lines: G.ind});
@@ -19699,6 +19950,385 @@ function renderDarvas(){
       : `<p class="pattxt">${esc(l, 900)}</p>`).join('');
 }
 /* ============================================================
+   v79: ローソク足の形(計算は TA.candles)
+   判定の欄・チャートの印(チップ「足の形」)・PDFとAIへの依頼文で、同じ文を使います
+   ============================================================ */
+const CD_LOOK = 30;                                      /* 「最近」として挙げる本数 */
+const CD_SHOW = 8;                                       /* 文で挙げる数(新しい順) */
+const cdSide = dir => dir > 0 ? '買いの形' : dir < 0 ? '売りの形' : '迷いの形';
+/* {rule, lines, now(いちばん新しい足の形), recent(最近の形・新しい順), buy, sell} */
+function cdInfo(){
+  const out = {rule: '', lines: [], now: [], recent: [], buy: 0, sell: 0};
+  const d = state.ind, L = d && d.candle;
+  if(!L || !state.raw || !state.raw.bars.length) return out;
+  const b = state.raw.bars, n = b.length - 1, day = i => fmtStamp(b[clamp(i, 0, n)]);
+  out.rule = '決め方: 1〜3本の足の始値・高値・安値・終値の並びだけで決めます(その足までの値だけ・後出しなし)。'
+    + '大きさは、その前の14本の値幅の平均と比べ、「上げのあと・下げのあと」は5本前の終値と比べます(ふだんの値幅1本ぶん以上の差があるとき)。';
+  out.now = L.filter(x => x.i === n);
+  out.recent = L.filter(x => x.i > n - CD_LOOK).slice(-CD_SHOW).reverse();
+  out.buy = L.filter(x => x.dir > 0).length;
+  out.sell = L.filter(x => x.dir < 0).length;
+  const nm = x => `${CANDLE_KINDS[x.k].t}(${cdSide(x.dir)})`;
+  out.lines.push(out.now.length
+    ? `いちばん新しい足(${day(n)})に出た形: ${out.now.map(x => `${nm(x)} — ${CANDLE_KINDS[x.k].d}`).join(' / ')}。`
+    : `いちばん新しい足(${day(n)})には、はっきりした形は出ていません。`);
+  out.lines.push(out.recent.length
+    ? `最近の形(直近${Math.min(CD_LOOK, n + 1)}本・新しい順): `
+      + out.recent.map(x => `${day(x.i)} ${nm(x)}${n - x.i ? `・${n - x.i}本前` : '・最新の足'}`).join(' / ')
+    : `直近${Math.min(CD_LOOK, n + 1)}本には、はっきりした形は出ていません。`);
+  out.lines.push(`読み込んだ範囲(${day(0)}〜${day(n)})では、買いの形 ${out.buy}回・売りの形 ${out.sell}回・十字線 ${L.length - out.buy - out.sell}回。`
+    + '形だけでは売買の向きは決まりません(出た場所が高値圏か安値圏か、出来高、ほかの指標とあわせて見ます)。');
+  return out;
+}
+
+/* チャートの印(チップ「足の形」)。買いの形は足の下に▲、売りの形は足の上に▼、十字線は足の上に＋。
+   足のあいだが広いときは、形の頭文字も書きます(包=包み足、は=はらみ足、明・宵=明星、三=三兵、た=たくり線、流=流れ星、窓、十) */
+function drawCandles(g){
+  if(!state.toggles.candle || !state.raw || !state.ind || !state.ind.candle || typeof state._mainY !== 'function' || !LAY) return;
+  const p = panel('main');
+  if(!p) return;
+  const d = state.ind, y = state._mainY, bw = barW(p), s = clamp(bw * 0.5, 2.5, 5), sz = LAY.narrow ? 9 : 10;
+  const txt = bw >= 9;                                   /* 字を書けるだけの幅があるか */
+  g.save();
+  clipPanel(g, p);
+  g.font = `700 ${sz}px ${cssVar('--font') || 'system-ui'}`;
+  g.textAlign = 'center';
+  const used = {};                                       /* 同じ足に2つ出たら、外側へずらします */
+  for(const x of d.candle){
+    if(x.i < state.i0 - 1 || x.i > state.i1 + 1) continue;
+    const X = xAt(p, x.i), below = x.dir > 0;
+    const key = x.i + (below ? 'b' : 'a'), k = used[key] = (used[key] || 0) + 1;
+    const off = 5 + (k - 1) * (s * 2 + (txt ? sz + 3 : 3));
+    const Y = below ? y(d.l[x.i]) + off : y(d.h[x.i]) - off;
+    if(!isNum(X) || !isNum(Y)) continue;
+    const col = x.dir > 0 ? C.up : x.dir < 0 ? C.down : C.ink2;
+    g.fillStyle = col; g.strokeStyle = col; g.globalAlpha = .95;
+    if(x.dir){
+      g.beginPath();
+      if(below){ g.moveTo(X, Y); g.lineTo(X - s, Y + s * 1.7); g.lineTo(X + s, Y + s * 1.7); }
+      else { g.moveTo(X, Y); g.lineTo(X - s, Y - s * 1.7); g.lineTo(X + s, Y - s * 1.7); }
+      g.closePath(); g.fill();
+    }else{
+      g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(X - s, Y - s); g.lineTo(X + s, Y - s); g.moveTo(X, Y - s * 2); g.lineTo(X, Y); g.stroke();
+    }
+    if(txt){
+      g.textBaseline = below ? 'top' : 'bottom';
+      g.fillText(CANDLE_KINDS[x.k].s, X, below ? Y + s * 1.7 + 1 : Y - s * (x.dir ? 1.7 : 2) - 1);
+    }
+  }
+  g.restore();
+}
+
+/* 判定の欄(ダーバス・ボックスの下) */
+function renderCandles(){
+  const box = $('#cdList'), btn = $('#cdShow');
+  if(btn){
+    const on = !!state.toggles.candle;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? 'チャートの印を消す' : 'チャートに印を付ける';
+  }
+  if(!box) return;
+  if(!state.raw){ box.innerHTML = '<p class="patnone">銘柄を読み込むと、ここに出ます。</p>'; return; }
+  const v = cdInfo();
+  if(!v.lines.length){ box.innerHTML = '<p class="patnone">まだ計算できていません。</p>'; return; }
+  const b = state.raw.bars, n = b.length - 1;
+  const li = x => { const K = CANDLE_KINDS[x.k];
+    return `<li><b>${esc(fmtStamp(b[x.i]), 16)}</b> ${esc(K.t, 20)}`
+      + `<span class="cdside ${x.dir > 0 ? 'wup' : x.dir < 0 ? 'wdn' : ''}">${x.dir > 0 ? '買い' : x.dir < 0 ? '売り' : '迷い'}</span>`
+      + `<span class="hdir">${n - x.i ? `${n - x.i}本前` : '最新の足'}</span><br>${esc(K.d, 120)}</li>`; };
+  box.innerHTML = (v.now.length
+      ? `<p class="dvtag">最新の足: ${esc(v.now.map(x => CANDLE_KINDS[x.k].t).join('・'), 60)}</p>` : '')
+    + (v.recent.length
+      ? `<p class="pattxt">最近の形(直近${Math.min(CD_LOOK, n + 1)}本・新しい順):</p><ul class="dvrec cdrec">${v.recent.map(li).join('')}</ul>`
+      : `<p class="pattxt">直近${Math.min(CD_LOOK, n + 1)}本には、はっきりした形は出ていません。</p>`)
+    + `<p class="pattxt">${esc(v.lines[2], 400)}</p>`;
+}
+/* ============================================================
+   v79: 足ごとの向き(日足・週足・月足を並べる)
+   同じ5項目(移動平均の並び・中期線との位置・MACD・RSI・一目の雲)を、表示中の足と、
+   その上の足で見ます。上の足は、読み込んである足をまとめて作ります(追加の通信なし)。
+   足りないときだけ、ボタンで10年分の週足・月足を取りに行きます。
+   ============================================================ */
+const TF_PRESET = {
+  day:   {ma: [5, 25, 75],  rsi: 14, macd: [12, 26, 9], ich: [9, 26, 52, 26]},
+  week:  {ma: [13, 26, 52], rsi: 14, macd: [12, 26, 9], ich: [9, 26, 52, 26]},
+  month: {ma: [6, 12, 24],  rsi: 14, macd: [12, 26, 9], ich: [9, 26, 52, 26]}
+};
+const TF_ITEMS = [['ma', '並び'], ['pos', '中期線'], ['macd', 'MACD'], ['rsi', 'RSI'], ['ich', '雲']];
+/* いちばん新しい足での5項目。v: 1 上向き / -1 下向き / 0 どちらでもない / null 計算できない(足が足りない)
+   返り値 {items: {ma, pos, macd, rsi, ich}, score, of(計算できた項目の数), v(総合の向き), word(その言い方)} */
+function tfRead(c, h, l, pr){
+  const n = c.length - 1, at = a => (a && n >= 0 && isNum(a[n]) ? a[n] : null);
+  const it = {}, px = n >= 0 && isNum(c[n]) ? c[n] : null;
+  const m = pr.ma.map(p => at(TA.sma(c, p)));
+  if(m[0] !== null && m[1] !== null && m[2] !== null)
+    it.ma = {v: m[0] > m[1] && m[1] > m[2] ? 1 : m[0] < m[1] && m[1] < m[2] ? -1 : 0,
+             t: m[0] > m[1] && m[1] > m[2] ? '短期>中期>長期(上向きの並び)' : m[0] < m[1] && m[1] < m[2] ? '短期<中期<長期(下向きの並び)' : '並びが混ざっています'};
+  else if(m[0] !== null && m[1] !== null)
+    it.ma = {v: m[0] > m[1] ? 1 : m[0] < m[1] ? -1 : 0, t: `短期線が中期線の${m[0] > m[1] ? '上' : m[0] < m[1] ? '下' : 'ところ'}(長期線は足が足りません)`};
+  else it.ma = {v: null, t: '足が足りません'};
+  it.pos = px !== null && m[1] !== null
+    ? {v: px > m[1] ? 1 : px < m[1] ? -1 : 0, t: `終値が中期線(${pr.ma[1]})の${px > m[1] ? '上' : px < m[1] ? '下' : 'ところ'}`}
+    : {v: null, t: '足が足りません'};
+  const M = TA.macd(c, pr.macd[0], pr.macd[1], pr.macd[2]), ml = at(M.line), ms = at(M.signal);
+  it.macd = ml !== null && ms !== null
+    ? {v: ml > ms ? 1 : ml < ms ? -1 : 0, t: `MACDがシグナルの${ml > ms ? '上' : ml < ms ? '下' : 'ところ'}(MACDは0より${ml >= 0 ? '上' : '下'})`}
+    : {v: null, t: '足が足りません'};
+  const r = at(TA.rsi(c, pr.rsi));
+  it.rsi = r !== null
+    ? {v: r >= 55 ? 1 : r <= 45 ? -1 : 0, num: r, t: `RSI ${r.toFixed(0)}${r >= 70 ? '(買われすぎ)' : r <= 30 ? '(売られすぎ)' : ''}`}
+    : {v: null, t: '足が足りません'};
+  const I = TA.ichimoku(h, l, c, pr.ich[0], pr.ich[1], pr.ich[2], pr.ich[3]), sa = at(I.spanA), sb = at(I.spanB);
+  it.ich = px !== null && sa !== null && sb !== null
+    ? {v: px > Math.max(sa, sb) ? 1 : px < Math.min(sa, sb) ? -1 : 0, t: px > Math.max(sa, sb) ? '雲の上' : px < Math.min(sa, sb) ? '雲の下' : '雲の中'}
+    : {v: null, t: '足が足りません'};
+  let score = 0, of = 0;
+  for(const [k] of TF_ITEMS) if(it[k].v !== null){ score += it[k].v; of++; }
+  const q = of ? score / of : 0;
+  /* 5項目のうち3つ以上が計算できたときだけ、総合の向きを言います */
+  const v = of < 3 ? null : q >= 0.2 ? 1 : q <= -0.2 ? -1 : 0;
+  const word = of < 3 ? '足が足りません' : q >= 0.6 ? '上向き' : q >= 0.2 ? 'やや上向き' : q <= -0.6 ? '下向き' : q <= -0.2 ? 'やや下向き' : '中立';
+  return {items: it, score, of, v, word};
+}
+const Tf = {cache: null, busy: false, msg: ''};
+/* 行の一覧。{kind('base'|'day'|'week'|'month'), label(足の名前), n(足の数), ext(別に取った10年分か), ...tfRead} */
+function tfRows(){
+  if(!state.raw || !state.ind || !state.raw.bars.length) return [];
+  const iv = state.interval, d = state.ind, rows = [];
+  rows.push(Object.assign({kind: 'base', label: IV_LABEL[iv] || '表示中の足', n: d.c.length, ext: false},
+    tfRead(d.c, d.h, d.l, {ma: P.ma, rsi: P.rsi, macd: P.macd, ich: P.ichimoku})));
+  const up = owns(HTF_OF, iv) ? HTF_OF[iv] : null;
+  for(const k of up === 'day' ? ['day'] : up === 'week' ? ['week', 'month'] : up === 'month' ? ['month'] : []){
+    const ext = Tf.cache && Tf.cache.code === state.raw.code && Array.isArray(Tf.cache[k]) ? Tf.cache[k] : null;
+    const b = ext || foldToPeriod(state.raw.bars, k).bars;
+    rows.push(Object.assign({kind: k, label: HTF_LABEL[k], n: b.length, ext: !!ext},
+      tfRead(b.map(x => x.c), b.map(x => x.h), b.map(x => x.l), TF_PRESET[k])));
+  }
+  return rows;
+}
+/* 並べて読んだ一言 */
+function tfSummary(rows){
+  const ok = rows.filter(r => r.v !== null);
+  if(ok.length < 2) return '';
+  const names = a => a.map(r => r.label).join('・');
+  const lo = ok[0], hi = ok.slice(1);
+  if(ok.every(r => r.v === 1)) return `${names(ok)}がそろって上向きです。`;
+  if(ok.every(r => r.v === -1)) return `${names(ok)}がそろって下向きです。`;
+  if(lo.v === -1 && hi.every(r => r.v === 1)) return `${lo.label}は下向きですが、${names(hi)}は上向きです(大きな上げの流れの中の、押し目の形)。`;
+  if(lo.v === 1 && hi.every(r => r.v === -1)) return `${lo.label}は上向きですが、${names(hi)}は下向きです(大きな下げの流れの中の、戻りの形)。`;
+  if(ok.every(r => r.v === 0)) return `${names(ok)}のどれも、はっきりした向きが出ていません。`;
+  return '足によって向きが分かれています(' + ok.map(r => `${r.label}=${r.word}`).join('、') + ')。';
+}
+/* 10年分を取りに行けるか(CSV やサンプルには、取りに行く先がありません) */
+function tfCanFetch(){
+  if(!state.raw || ['1d', '1wk'].indexOf(state.interval) < 0) return false;
+  if(/^CSV|サンプル/.test(String(state.raw.source || '')) || state.raw.code === 'DEMO') return false;
+  try { return !!normalizeSymbol(state.raw.code); } catch(e){ return false; }
+}
+async function tfFetch(){
+  if(Tf.busy || !tfCanFetch()) return;
+  const code = state.raw.code, s = normalizeSymbol(code), got = {code};
+  Tf.busy = true; Tf.msg = '10年分を取得しています…';
+  renderTf();
+  try{
+    for(const k of state.interval === '1wk' ? ['month'] : ['week', 'month']){
+      const data = await fetchYahoo(s.y, '10y', k === 'week' ? '1wk' : '1mo');
+      if(!data || !Array.isArray(data.bars) || data.bars.length < 2) throw new Error('足が返ってきませんでした');
+      got[k] = data.bars;
+    }
+    Tf.cache = got;
+    Tf.msg = '';
+  }catch(e){
+    Tf.msg = '取得できませんでした(' + (cleanText(e && e.message, 60) || 'エラー') + ')。時間をおいて、もう一度押してください。';
+  }finally{
+    Tf.busy = false;
+    renderTf();
+  }
+}
+/* PDF・依頼文に入れる行 */
+function tfLines(){
+  const rows = tfRows();
+  if(rows.length < 2) return [];
+  const L = rows.map(r => `${r.label}(${r.n}本${r.ext ? '・10年分を別に取得' : ''}): ${r.v === null ? '足が足りず、向きは出せません' : r.word}`
+    + ` — ${TF_ITEMS.map(([k, t]) => `${t}: ${r.items[k].t}`).join(' / ')}`);
+  const s = tfSummary(rows);
+  if(s) L.push(s);
+  L.push('見ている5項目: 移動平均の並び(短期・中期・長期)、終値と中期線の位置、MACDとシグナル、RSI(55以上で上向き・45以下で下向き)、一目均衡表の雲。'
+    + '週足は13・26・52週線、月足は6・12・24か月線。いちばん新しい週足・月足は、まだ途中の足です。');
+  return L;
+}
+function renderTf(){
+  const box = $('#tfBox');
+  if(!box) return;
+  const rows = tfRows();
+  if(rows.length < 2){ box.innerHTML = ''; box.classList.add('hide'); return; }
+  box.classList.remove('hide');
+  const mark = x => x.v === null ? '<span class="tfn" title="足が足りません">—</span>'
+    : `<span class="${x.v > 0 ? 'wup' : x.v < 0 ? 'wdn' : 'tfn'}" title="${esc(x.t, 60)}">${x.v > 0 ? '▲' : x.v < 0 ? '▼' : '−'}</span>`;
+  const tr = r => `<tr><th scope="row">${esc(r.label, 8)}</th>`
+    + `<td class="tfv ${r.v > 0 ? 'wup' : r.v < 0 ? 'wdn' : ''}">${esc(r.v === null ? '—' : r.word, 12)}</td>`
+    + TF_ITEMS.map(([k]) => `<td>${k === 'rsi' && isNum(r.items.rsi.num)
+        ? `<span class="${r.items.rsi.v > 0 ? 'wup' : r.items.rsi.v < 0 ? 'wdn' : 'tfn'}" title="${esc(r.items.rsi.t, 40)}">${r.items.rsi.num.toFixed(0)}</span>`
+        : mark(r.items[k])}</td>`).join('') + '</tr>';
+  const thin = rows.some(r => r.kind !== 'base' && !r.ext && r.of < TF_ITEMS.length);
+  const sum = tfSummary(rows);
+  box.innerHTML = '<div class="tfh">足ごとの向き</div>'
+    + '<div class="tscroll"><table class="tftab"><thead><tr><th scope="col">足</th><th scope="col">向き</th>'
+    + TF_ITEMS.map(([, t]) => `<th scope="col">${t}</th>`).join('') + '</tr></thead><tbody>' + rows.map(tr).join('') + '</tbody></table></div>'
+    + (sum ? `<p class="tfsum">${esc(sum, 200)}</p>` : '')
+    + (rows.some(r => r.ext) ? '<p class="tfnote">週足・月足は、別に取った10年分で計算しています。</p>' : '')
+    + (thin ? `<p class="tfnote">「—」は、読み込んである期間では足が足りない項目です`
+        + (tfCanFetch() ? '。' : '(期間を「5年」などにすると増えます)。') + '</p>' : '')
+    + (thin && tfCanFetch() ? `<div class="filters" style="margin:6px 0 0"><button class="chip" id="tfFetch"${Tf.busy ? ' disabled' : ''}>週足・月足を10年分取って計算する</button></div>` : '')
+    + (Tf.msg ? `<p class="tfnote" role="status">${esc(Tf.msg, 120)}</p>` : '')
+    + '<details class="dhelp tfhelp"><summary>見方</summary><p class="tfnote">▲は上向き、▼は下向き、−はどちらでもない、です。'
+    + '<b>並び</b>=移動平均が短期>中期>長期の順か。<b>中期線</b>=終値が中期の移動平均の上か。<b>MACD</b>=MACDがシグナルの上か。'
+    + '<b>RSI</b>=55以上で上向き・45以下で下向き。<b>雲</b>=一目均衡表の雲の上か。'
+    + '「向き」は、この5つを足し合わせたものです(上の「総合」とは別の、足ごとに同じ物差しで見た目安です)。'
+    + '週足は13・26・52週線、月足は6・12・24か月線で見ます。大きな足ほど、向きが変わるのに時間がかかります。'
+    + 'いちばん新しい週足・月足は、まだ途中の足です。</p></details>';
+}
+/* ============================================================
+   v79: 損切りと株数の計算
+   「いくらで買い、いくらで損切りするか」から、1回の取引で失う金額が
+   決めた額に収まる株数を出します(買いの場合)。値段はチャートと同じ表示通貨です。
+   ============================================================ */
+/* 計算だけ(画面に触れません)。返り値: {err} か
+   {per(1株の損失), pct, unit, shares, cost, loss, unitLoss, tErr, gainPer, gainPct, rr(損益比), need(必要な勝率%), gain} */
+function riskCalc(q){
+  const e = q.entry, s = q.stop, t = q.target, risk = q.risk;
+  const unit = isNum(q.unit) && q.unit >= 1 ? Math.floor(q.unit) : 1;
+  if(!isNum(e) || !(e > 0)) return {err: '買う値段を入れてください。'};
+  if(!isNum(s)) return {err: '損切りの値段を入れてください(下の候補を押すと入ります)。'};
+  if(!(s > 0)) return {err: '損切りの値段は、0より大きくしてください。'};
+  if(!(s < e)) return {err: '損切りの値段は、買う値段より下にしてください(買いの計算です)。'};
+  const per = e - s, out = {per, pct: per / e * 100, unit};
+  if(isNum(risk) && risk > 0){
+    /* 30000 ÷ 0.3 が 99999.99… になって1株減る、を防ぎます */
+    out.shares = Math.floor(risk / per / unit * (1 + 1e-12) + 1e-9) * unit;
+    out.cost = out.shares * e;
+    out.loss = out.shares * per;
+    out.unitLoss = unit * per;
+  }
+  if(isNum(t)){
+    if(t > e){
+      out.gainPer = t - e;
+      out.gainPct = (t - e) / e * 100;
+      out.rr = (t - e) / per;
+      out.need = 100 / (1 + out.rr);
+      if(out.shares) out.gain = out.shares * (t - e);
+    }else out.tErr = '目標の値段は、買う値段より上にしてください。';
+  }
+  return out;
+}
+/* 入力欄に入れる数(桁区切りなし) */
+function rkNum(v){
+  if(!isNum(v)) return '';
+  const a = Math.abs(v);
+  return String(+v.toFixed(a >= 1000 ? 1 : a >= 10 ? 2 : 4));
+}
+/* アプリの計算から出す候補。{last, atr, stops:[{k,t,v}], targets:[{k,t,v}]} */
+function riskCands(){
+  const out = {last: null, atr: null, stops: [], targets: []};
+  const d = state.ind;
+  if(!state.raw || !d || !d.c.length) return out;
+  const n = d.c.length - 1, c = d.c[n];
+  if(!isNum(c)) return out;
+  out.last = c;
+  out.atr = d.atr && isNum(d.atr[n]) ? d.atr[n] : null;
+  const S = (k, t, v) => { if(isNum(v) && v > 0 && v < c) out.stops.push({k, t, v}); };
+  const G = (k, t, v) => { if(isNum(v) && v > c) out.targets.push({k, t, v}); };
+  const B = d.darvas && d.darvas.boxes, last = B && B[B.length - 1];
+  if(last && !last.out){ S('box', '箱の下限', last.bot); G('box', '箱の上限', last.top); }
+  else if(last && last.out > 0) S('box', '抜けた箱の上限', last.top);
+  if(isNum(out.atr)) S('atr', 'ATRの2倍下', c - 2 * out.atr);
+  let lo = Infinity, hi = -Infinity;
+  for(let i = Math.max(0, n - 19); i <= n; i++) if(isNum(d.l[i]) && d.l[i] < lo) lo = d.l[i];
+  for(let i = 0; i <= n; i++) if(isNum(d.h[i]) && d.h[i] > hi) hi = d.h[i];
+  if(isFinite(lo)) S('low', '直近20本の安値', lo);
+  if(d.ma && d.ma[1]) S('ma', `MA${P.ma[1]}`, d.ma[1][n]);
+  let x = null;
+  try { x = patSelected(); } catch(e){ x = null; }
+  if(x && x.tone === 'bull'){
+    S('pat', `「${x.name}」が崩れる値段`, x.inval);
+    G('pat', `「${x.name}」の目標`, x.target);
+  }
+  if(isFinite(hi)) G('hi', '読み込んだ範囲の高値', hi);
+  return out;
+}
+const Risk = {
+  key: '',                                               /* どの銘柄・通貨の入力か */
+  saved(){ const v = Store.get('risk', null); return v && typeof v === 'object' ? v : {}; },
+  unitKind(){ const c = String((state.raw && state.raw.code) || ''); return isJpCode(c) || /\.T$/i.test(c) ? 'jp' : 'other'; },
+  unitDefault(){ const s = this.saved(), k = this.unitKind(); return isNum(s[k]) && s[k] >= 1 ? s[k] : k === 'jp' ? 100 : 1; },
+  read(){
+    const v = id => { const el = $(id); return el ? toNum(el.value) : NaN; };
+    return {entry: v('#rkEntry'), stop: v('#rkStop'), target: v('#rkTarget'), risk: v('#rkRisk'), unit: v('#rkUnit')};
+  }
+};
+function renderRisk(){
+  const out = $('#rkOut'), cand = $('#rkCand');
+  if(!out || !cand) return;
+  const ids = ['#rkEntry', '#rkStop', '#rkTarget', '#rkRisk', '#rkUnit'].map(s => $(s));
+  if(!state.raw || !state.ind){
+    ids.forEach(el => { if(el) el.disabled = true; });
+    cand.innerHTML = '';
+    out.innerHTML = '<p class="patnone">銘柄を読み込むと、計算できます。</p>';
+    return;
+  }
+  ids.forEach(el => { if(el) el.disabled = false; });
+  const cur = shownCurrency(), K = riskCands(), f = v => fmtNum(v, cur);
+  /* 銘柄(か表示通貨)が変わったら、値段の欄を入れ直します。同じ銘柄の更新では、入れた値を残します */
+  /* CSV は、どのファイルもコードが同じ 'CSV' なので、名前も見ます(別のCSVに替えても、前の値段が残っていました) */
+  const key = `${state.raw.code}|${state.raw.name || ''}|${cur || ''}`;
+  if(Risk.key !== key){
+    Risk.key = key;
+    $('#rkEntry').value = rkNum(K.last);
+    $('#rkStop').value = '';
+    $('#rkTarget').value = '';
+    $('#rkUnit').value = String(Risk.unitDefault());
+    const s = Risk.saved();
+    if($('#rkRisk').value === '' && isNum(s.amt) && s.amt > 0) $('#rkRisk').value = String(s.amt);
+  }
+  const lab = $('#rkRiskLab');
+  if(lab) lab.textContent = `失ってよい金額(1回の取引${cur === 'JPY' ? '・円' : cur ? '・' + cur : ''})`;
+  const q = Risk.read();
+  const chip = (to, x) => `<button class="chip rkc" data-rk="${to}" data-v="${rkNum(x.v)}">${esc(x.t, 30)} ${esc(f(x.v), 16)}</button>`;
+  const rr2 = isNum(q.entry) && isNum(q.stop) && q.stop < q.entry ? [{k: 'rr2', t: '損益比 1:2 の値段', v: q.entry + 2 * (q.entry - q.stop)}] : [];
+  cand.innerHTML = (K.stops.length ? `<div class="rkrow"><span class="rkl">損切りの候補</span>${K.stops.map(x => chip('stop', x)).join('')}</div>` : '')
+    + (K.targets.length || rr2.length ? `<div class="rkrow"><span class="rkl">目標の候補</span>${K.targets.concat(rr2).map(x => chip('target', x)).join('')}</div>` : '');
+  const r = riskCalc(q);
+  if(r.err){ out.innerHTML = `<p class="patnone">${esc(r.err, 80)}</p>`; return; }
+  const L = [];
+  let atrNote = '';
+  if(isNum(K.atr) && K.atr > 0){
+    const m = r.per / K.atr;
+    atrNote = `。ふだんの1本の値幅(ATR ${f(K.atr)})の${m.toFixed(1)}倍`
+      + (m < 1 ? '。<b class="wwarn">ふだんの値動きより狭いので、普通の揺れで損切りにかかりやすい幅です</b>' : '');
+  }
+  L.push(`<li>1株あたりの損失: <b>${esc(f(r.per), 16)}</b>(買う値段の ${r.pct.toFixed(1)}%)${atrNote}</li>`);
+  if(isNum(r.shares)){
+    if(r.shares > 0){
+      L.push(`<li>買える株数: <b class="rkbig">${r.shares.toLocaleString('ja-JP')}株</b>${r.unit > 1 ? `(${r.unit}株単位)` : ''}</li>`);
+      L.push(`<li>必要なお金: <b>${esc(f(r.cost), 20)}</b>・損切りになったときの損失: <b>${esc(f(r.loss), 20)}</b>(決めた額 ${esc(f(q.risk), 20)} 以内)</li>`);
+    }else{
+      L.push(`<li><b class="wwarn">決めた額では、${r.unit > 1 ? `1単位(${r.unit}株)` : '1株'}も買えません。</b>`
+        + `${r.unit > 1 ? r.unit + '株' : '1株'}買うと、損切りで ${esc(f(r.unitLoss), 20)} 失います(必要なお金 ${esc(f(r.unit * q.entry), 20)})。`
+        + '損切りを近づけるか、見送るかです。</li>');
+    }
+  }else L.push('<li>「失ってよい金額」を入れると、買える株数が出ます。</li>');
+  if(r.tErr) L.push(`<li>${esc(r.tErr, 60)}</li>`);
+  else if(isNum(r.rr)){
+    L.push(`<li>目標まで: <b>+${esc(f(r.gainPer), 16)}</b>(+${r.gainPct.toFixed(1)}%)。損益比 <b>1 : ${r.rr.toFixed(1)}</b>`
+      + `(損1に対して益${r.rr.toFixed(1)})${isNum(r.gain) ? `・届いたときの利益 <b>${esc(f(r.gain), 20)}</b>` : ''}</li>`);
+    L.push(`<li>この損益比で続けたとき、損をしないために必要な勝率: <b>${r.need.toFixed(0)}%</b> より上`
+      + (r.rr < 1 ? '。<b class="wwarn">益より損のほうが大きい取引です</b>' : '') + '</li>');
+  }
+  out.innerHTML = `<ul class="rklist">${L.join('')}</ul>`
+    + '<p class="qsrc" style="margin:8px 0 0">手数料・税金は入っていません。値段が損切りの値段を飛び越えて始まると(窓開け)、損失はこれより大きくなります。売買の推奨ではありません。</p>';
+}
+/* ============================================================
    17. Watchlist, alerts, and the relay setting
    Three things that share one piece of machinery: fetching a lot
    of symbols without hammering anything. Everything here runs off
@@ -20072,6 +20702,7 @@ async function quoteFor(code, fallbackName){
     gap25: isNum(ind.ma[1][n]) && ind.ma[1][n] ? (bars[n].c / ind.ma[1][n] - 1) * 100 : null,
     cross: crossState(ind.ma[0], ind.ma[1], n),
     dv: dvBreakNow(ind.darvas, n),
+    sig: scanSignals(bars),
     at: Date.now(), bars, last: bars[n]
   };
 }
@@ -20189,6 +20820,8 @@ const Alerts = {
     renderAlerts();
     /* alerts are an account-level intention, not a device setting */
     if(typeof scheduleSync === 'function') scheduleSync();
+    /* 閉じていても鳴るアラート(v79): サーバーに預けた条件も同じにします */
+    if(typeof pushSyncSoon === 'function') pushSyncSoon();
   },
   add(code, kind, v){
     if(this.list.length >= 60) throw new Error('アラートは60件までです');
@@ -20271,7 +20904,10 @@ function announceAlerts(fired){
     box.classList.remove('hide');
     box.innerHTML = lines.map(l => `<div class="afire">${esc(l, 90)}</div>`).join('');
   }
-  notify(lines.slice(0, 4));
+  /* v79: 印(tag)は、中継サーバーが送るプッシュ通知と同じ 'a'+id にします。
+     ページを開いているあいだに両方が鳴っても、同じ印の通知は1つに
+     まとまります(sw.js の側で、直前に同じ印が出ていれば鳴らし直しません)。 */
+  notify(lines.slice(0, 4), fired.slice(0, 4).map(f => (f.a && f.a.id != null) ? 'a' + f.a.id : ''));
 }
 
 /* Notifications go through the service worker registration when there is one.
@@ -20283,7 +20919,12 @@ function announceAlerts(fired){
    the home screen), and it is also the only form that survives the page being
    backgrounded on Android. The constructor stays as the fallback for
    file:// and anywhere the worker did not register. */
-async function notify(lines){
+/* data.at は、sw.js が「同じ印の通知が直前に出たか」を見るのに使います。 */
+function notifyOpts(line, tag){
+  return {body: line, tag: tag || line, icon: './icon-192.png', badge: './icon-192.png',
+          lang: 'ja', renotify: false, data: {at: Date.now()}};
+}
+async function notify(lines, tags){
   if(!lines.length) return;
   if(typeof Notification !== 'function' || Notification.permission !== 'granted') return;
   let reg = null;
@@ -20302,9 +20943,9 @@ async function notify(lines){
       if(reg && !reg.active) reg = null;
     }
   }catch(e){}
-  for(const l of lines){
-    const opts = {body: l, tag: l, icon: './icon-192.png', badge: './icon-192.png',
-                  lang: 'ja', renotify: false, data: {at: Date.now()}};
+  for(let i = 0; i < lines.length; i++){
+    const l = lines[i];
+    const opts = notifyOpts(l, tags && tags[i]);
     try{
       if(reg && typeof reg.showNotification === 'function'){ await reg.showNotification('株価アラート', opts); continue; }
     }catch(e){}
@@ -20358,6 +20999,212 @@ function notifyAbility(){
   if(iOS && !installed)
     return {ok: false, why: 'iPhone/iPad では「ホーム画面に追加」したアイコンから開いたときだけ通知が出せます。Safari のタブのままだと、画面を開いている間の表示だけになります。'};
   return {ok: Notification.permission === 'granted', why: ''};
+}
+/* ============================================================
+   v79: 閉じていても鳴るアラート
+   アラートの条件を自分の中継サーバー(worker.js)に預け、サーバーが15分おきに株価を見て、
+   条件を満たしたらプッシュ通知を送ります。このページを閉じていても届きます。
+   ・自分の中継サーバーが要ります(Cloudflare の KV と Cron Triggers の設定も)
+   ・通知の送り先(この端末のあて先)とアラートの条件は、自分の Cloudflare の KV に入ります
+   ・端末ごとに入れます(Googleドライブ同期では、入/切は運びません)
+   ============================================================ */
+const Push = {
+  st: '',                                                /* '' まだ見ていない / 'ready' / 'on' / 'old' / 'nokv' */
+  msg: '', busy: false, info: null, timer: null, sent: '',
+  saved(){ const v = Store.get('push', null); return v && typeof v === 'object' && v.on ? v : null; }
+};
+function pushSupported(){
+  return typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+    && typeof PushManager === 'function' && typeof Notification === 'function' && !!window.isSecureContext;
+}
+/* 使えない理由(この端末の言葉で) */
+function pushWhyNot(){
+  if(!window.isSecureContext || location.protocol === 'file:') return '公開URL(https)で開いているときだけ使えます(保存したファイルを直接開いた画面では使えません)。';
+  const a = notifyAbility();
+  return !a.ok && a.why ? a.why : 'このブラウザは、閉じているあいだの通知(プッシュ通知)に対応していません。';
+}
+function b64uBytes(s){
+  const t = String(s || '').replace(/-/g, '+').replace(/_/g, '/'), bin = atob(t + '==='.slice((t.length + 3) % 4));
+  const out = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+const pushErr = (code, m) => Object.assign(new Error(m || code), {code});
+/* 中継サーバーの /push/... を呼びます。body があれば POST。
+   Content-Type は text/plain にして、事前の問い合わせ(プリフライト)を省きます */
+async function pushCall(path, body, base){
+  base = base || ownRelay();
+  if(!base) throw pushErr('norelay', '自分の中継サーバーが設定されていません');
+  let res;
+  try{
+    res = await fetch(base + '/push/' + path, body
+      ? {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(body), referrerPolicy: 'no-referrer'}
+      : {referrerPolicy: 'no-referrer'});
+  }catch(e){ throw pushErr('net', '中継サーバーにつながりません'); }
+  let j = null;
+  try { j = JSON.parse(await res.text()); } catch(e){ j = null; }
+  /* 古い worker.js は /push/ を知らないので、JSON ではない返事をします */
+  if(!j || typeof j !== 'object' || typeof j.ok !== 'boolean') throw pushErr('old', 'worker.js が古い版です');
+  if(!j.ok) throw pushErr(j.error === 'no-kv' ? 'nokv' : String(j.error || 'err'), String(j.error || 'HTTP ' + res.status));
+  return j;
+}
+/* サーバーに預けるアラート(動かしているものだけ)。y は Yahoo の銘柄コード */
+function pushAlerts(){
+  return Alerts.list.filter(a => a.on && a.code && owns(ALERT_KINDS, a.kind)).map(a => {
+    let y = '';
+    try { const s = normalizeSymbol(a.code); y = s ? s.y : ''; } catch(e){ y = ''; }
+    const name = (Book.favs.find(f => f.code === a.code) || {}).name || a.code;
+    return {id: a.id, code: a.code, y, name: cleanText(name, 40), kind: a.kind, v: isNum(a.v) ? a.v : null};
+  }).filter(a => a.y);
+}
+async function pushReg(){
+  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]);
+  if(!reg || !reg.pushManager) throw pushErr('nosw', '通知の受け取り口(サービスワーカー)が動いていません。ページを開き直してください');
+  return reg;
+}
+const PUSH_FAIL = {
+  denied: '通知が許可されていません。ブラウザのサイト設定で通知を許可してから、もう一度押してください。',
+  net: '中継サーバーにつながりません。回線を確かめて、もう一度押してください。',
+  norelay: '自分の中継サーバーが設定されていません。',
+  'origin-not-allowed': 'worker.js の ALLOW_ORIGIN が、このページのURLと合っていません。',
+  'bad-endpoint': 'このブラウザの通知の送り先には、worker.js が対応していません。',
+  'not-registered': '中継サーバーに、この端末の登録がありません。いちど切ってから、入れ直してください。',
+  server: '中継サーバーの中でエラーが起きました。少し待って、もう一度押してください。'
+};
+function pushFail(e){
+  const code = e && e.code;
+  if(code === 'old' || code === 'nokv'){ Push.st = code; Push.msg = ''; return; }
+  Push.msg = owns(PUSH_FAIL, code) ? PUSH_FAIL[code]
+    : /^push \d+$/.test(String(code)) ? `通知の送り先が受け取りを断りました(${String(code).slice(5)})。いちど切ってから、入れ直してください。`
+    : 'できませんでした(' + (cleanText(e && e.message, 80) || 'エラー') + ')。';
+}
+async function pushEnable(){
+  if(Push.busy) return;
+  Push.busy = true; Push.msg = '準備しています…';
+  renderPush();
+  try{
+    if(!pushSupported()) throw pushErr('unsupported', pushWhyNot());
+    if(await askNotify() !== 'granted') throw pushErr('denied');
+    const k = await pushCall('key');
+    const reg = await pushReg(), want = b64uBytes(k.key);
+    let sub = await reg.pushManager.getSubscription();
+    /* 中継サーバーを置き直すと鍵が変わります。古い鍵の登録は使えないので、作り直します */
+    const had = sub && sub.options && sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+    if(sub && had && (had.length !== want.length || had.some((v, i) => v !== want[i]))){ try { await sub.unsubscribe(); } catch(e){} sub = null; }
+    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: want});
+    const alerts = pushAlerts();
+    const r = await pushCall('sub', {sub: sub.toJSON(), alerts, app: location.origin + location.pathname});
+    Store.set('push', {on: 1, relay: ownRelay(), ep: sub.endpoint});
+    Push.sent = JSON.stringify(alerts);
+    Push.st = 'on';
+    Push.msg = `入れました(アラート ${r.n}件を預けました)。「テスト通知を送る」で、届くか確かめられます。`;
+    pushStatus().catch(() => {});
+  }catch(e){ pushFail(e); }
+  finally{ Push.busy = false; renderPush(); }
+}
+/* 切る。サーバーに届かなくても、端末の側は必ず切ります(サーバーの登録は、次に送れなかったときに消えます) */
+async function pushDisable(quiet){
+  if(Push.busy) return;
+  Push.busy = true;
+  const s = Push.saved();
+  try{
+    let ep = s && s.ep, sub = null;
+    try { sub = pushSupported() ? await (await pushReg()).pushManager.getSubscription() : null; } catch(e){ sub = null; }
+    if(sub) ep = sub.endpoint;
+    if(ep) await pushCall('unsub', {endpoint: ep}, (s && s.relay) || ownRelay()).catch(() => {});
+    if(sub){ try { await sub.unsubscribe(); } catch(e){} }
+  }finally{
+    Store.del('push');
+    Push.st = 'ready'; Push.info = null; Push.sent = '';
+    Push.msg = quiet ? '' : '切りました。';
+    Push.busy = false;
+    renderPush();
+  }
+}
+/* アラートを足した・消した・止めたとき、サーバーに預けた条件も同じにします */
+async function pushSync(force){
+  const s = Push.saved();
+  if(!s || Push.busy || !pushSupported() || !ownRelay()) return false;
+  const alerts = pushAlerts(), sig = JSON.stringify(alerts);
+  if(!force && sig === Push.sent) return false;
+  try{
+    const sub = await (await pushReg()).pushManager.getSubscription();
+    if(!sub){
+      /* ブラウザの側で登録が消えていました(サイトのデータを消した、など) */
+      Store.del('push'); Push.st = 'ready'; Push.info = null;
+      Push.msg = 'この端末の通知の登録が消えていました。もう一度「入にする」を押してください。';
+      renderPush();
+      return false;
+    }
+    const r = await pushCall('sub', {sub: sub.toJSON(), alerts, app: location.origin + location.pathname});
+    Push.sent = sig;
+    if(Push.info) Push.info.n = r.n;
+    Push.st = 'on';
+    renderPush();
+    return true;
+  }catch(e){ pushFail(e); renderPush(); return false; }
+}
+function pushSyncSoon(){
+  if(!Push.saved()) return;
+  clearTimeout(Push.timer);
+  Push.timer = setTimeout(() => { pushSync(false).catch(() => {}); }, 2500);
+}
+/* サーバーの様子(登録があるか・預けている件数・最後の見回り) */
+async function pushStatus(){
+  const s = Push.saved();
+  if(!s || !s.ep || !ownRelay()) return null;
+  try{
+    const j = await pushCall('status', {endpoint: s.ep});
+    Push.info = {registered: !!j.registered, n: +j.n || 0, cron: j.cron && typeof j.cron === 'object' ? j.cron : null};
+    Push.st = 'on';
+    renderPush();
+    /* サーバーの側に登録が無ければ(KV を作り直した、など)、預け直します */
+    if(!j.registered) await pushSync(true);
+    return Push.info;
+  }catch(e){ pushFail(e); renderPush(); return null; }
+}
+async function pushTest(){
+  const s = Push.saved();
+  if(!s || Push.busy) return;
+  Push.busy = true; Push.msg = 'テスト通知を送っています…';
+  renderPush();
+  try{
+    await pushCall('test', {endpoint: s.ep});
+    Push.msg = 'テスト通知を送りました。数秒で届きます(届かないときは、端末の通知の設定と、省電力の設定を確かめてください)。';
+  }catch(e){ pushFail(e); }
+  finally{ Push.busy = false; renderPush(); }
+}
+function pushInit(){
+  const s = Push.saved();
+  Push.st = s ? 'on' : 'ready';
+  renderPush();
+  if(s && pushSupported() && ownRelay()) pushStatus().then(() => pushSync(false)).catch(() => {});
+}
+function renderPush(){
+  const msg = $('#pushMsg'), on = $('#pushOn'), off = $('#pushOff'), test = $('#pushTest');
+  if(!msg || !on || !off || !test) return;
+  const sup = pushSupported(), relay = !!ownRelay(), isOn = Push.st === 'on' && !!Push.saved();
+  const when = t => new Date(t).toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+  let t;
+  if(!sup) t = esc(pushWhyNot(), 200);
+  else if(!relay) t = '自分の中継サーバーが要ります。下の「通信(中継サーバー)」で置いてから、ここを入にしてください。';
+  else if(Push.st === 'old') t = '<b>中継サーバーの worker.js が古い版です。</b>下の「通信(中継サーバー)」の「worker.js を保存」で新しい版を保存して、Cloudflare に貼り替えてください。';
+  else if(Push.st === 'nokv') t = '<b>中継サーバーに、保存場所(KV)がつながっていません。</b>下の「通信(中継サーバー)」の「閉じていても通知するには」の手順で、KV を <code>ALERTS</code> という名前でつないでください。';
+  else if(isOn){
+    const i = Push.info, c = i && i.cron;
+    t = '<b>入っています。</b>自分の中継サーバーが15分おきに株価を見て、条件を満たしたらこの端末に通知します'
+      + (i ? `(預けているアラート ${i.n}件)。` : '。')
+      + (!i ? '' : c && isNum(c.at)
+        ? `最後の見回り: ${esc(when(c.at), 20)}(${+c.syms || 0}銘柄・通知 ${+c.sent || 0}件${+c.errs ? `・失敗 ${+c.errs}件` : ''})。`
+          + (Date.now() - c.at > 3600e3 ? '<b>1時間以上、見回りが動いていません。</b>Cloudflare の Cron Triggers を確かめてください。' : '')
+        : '<b>まだ見回りの記録がありません。</b>Cloudflare の Cron Triggers(<code>*/15 * * * *</code>)を設定したか確かめてください(設定してから最初の見回りまで、15分ほどかかります)。');
+  }else t = '切れています。入にすると、アラートの条件を自分の中継サーバーに預けて、このページを閉じていても通知が届くようにします。';
+  msg.innerHTML = t + (Push.msg ? `<br>${esc(Push.msg, 200)}` : '');
+  on.classList.toggle('hide', isOn);
+  on.disabled = Push.busy || !sup || !relay;
+  off.classList.toggle('hide', !isOn);
+  test.classList.toggle('hide', !isOn);
+  off.disabled = test.disabled = Push.busy;
 }
 /* ============================================================
    18. What these signals actually did, on this stock
@@ -20432,7 +21279,10 @@ const RULES = [
   /* ダーバス・ボックス(v78)。終値で箱の上限を抜けた足・下限を割った足。箱はその足より前の値だけで決まっています */
   {k: 'dvUp', t: 'ダーバスの箱を上に抜けた', dir: 1, fn: d => dvBreaks(d.darvas, 1)},
   {k: 'dvDn', t: 'ダーバスの箱を下に割れた', dir: -1, fn: d => dvBreaks(d.darvas, -1)}
-];
+].concat(
+  /* ローソク足の形(v79)。形が完成した足で数えます(十字線は向きが無いので入れません) */
+  Object.keys(CANDLE_KINDS).filter(k => CANDLE_KINDS[k].dir).map(k =>
+    ({k: 'cd_' + k, t: 'ローソク足: ' + CANDLE_KINDS[k].t.replace(/\(.*/, ''), dir: CANDLE_KINDS[k].dir, fn: d => cdAt(d.candle, k)})));
 function dvBreaks(D, dir){
   return D && D.boxes ? D.boxes.filter(b => b.out === dir && b.end >= 0).map(b => b.end) : [];
 }
@@ -20564,6 +21414,237 @@ function renderSignalHistory(res){
     + `いずれも手数料・スリッページを含まず、いま画面に出ている期間だけを後から当てはめた結果です。`
     + `将来こうなるという意味ではありません。</p>`;
 }
+/* ============================================================
+   v79: 売買ルールの通し成績
+   上の表(シグナルの何本後)とは別に、「買いの合図で買い、売りの合図で売る」を
+   くり返した場合の、通しの成績を出します。
+   ・買いだけ・1度に1つ。持っていないときの買いの合図で買い、持っているときの売りの合図で売る
+   ・売買は、合図の次の足の始値(合図の足の終値は、見てからでは買えないので)
+   ・最後まで売りの合図が出なければ、最後の終値で評価します(「保有中」)
+   ・手数料・税金・配当は入れません。いま読み込んでいる期間に後から当てはめた結果です
+   ============================================================ */
+const BT_MIN = 5;                                        /* これより少ない回数は、薄く出します */
+function btRun(d, buyIdx, sellIdx){
+  const n = d.c.length, B = new Set(buyIdx), S = new Set(sellIdx), trades = [];
+  let pos = null;
+  for(let i = 0; i + 1 < n; i++){
+    if(!pos){
+      if(B.has(i) && !S.has(i) && isNum(d.o[i + 1]) && d.o[i + 1] > 0) pos = {ei: i + 1, ep: d.o[i + 1]};
+    }else if(S.has(i) && isNum(d.o[i + 1])){
+      trades.push({ei: pos.ei, ep: pos.ep, xi: i + 1, xp: d.o[i + 1], ret: (d.o[i + 1] / pos.ep - 1) * 100, bars: i + 1 - pos.ei, open: false});
+      pos = null;
+    }
+  }
+  if(pos && isNum(d.c[n - 1]))
+    trades.push({ei: pos.ei, ep: pos.ep, xi: n - 1, xp: d.c[n - 1], ret: (d.c[n - 1] / pos.ep - 1) * 100, bars: n - 1 - pos.ei, open: true});
+  /* 資産の推移(持っているあいだは終値で評価)。最大の下落は、それまでの山からの落ち込みの最大 */
+  let eq = 1, peak = 1, dd = 0, held = 0;
+  const see = v => { if(v > peak) peak = v; else if(peak > 0 && (peak - v) / peak > dd) dd = (peak - v) / peak; };
+  for(const t of trades){
+    const last = t.open ? t.xi : t.xi - 1;
+    for(let i = t.ei; i <= last; i++) if(isNum(d.c[i])) see(eq * d.c[i] / t.ep);
+    eq *= t.xp / t.ep;
+    see(eq);
+    held += t.open ? t.xi - t.ei + 1 : t.xi - t.ei;
+  }
+  const wins = trades.filter(t => t.ret > 0).length;
+  return {trades, n: trades.length, wins, win: trades.length ? wins / trades.length * 100 : null,
+          total: (eq - 1) * 100, avg: trades.length ? trades.reduce((a, t) => a + t.ret, 0) / trades.length : null,
+          dd: dd * 100, expo: n > 1 ? held / (n - 1) * 100 : 0, open: trades.some(t => t.open)};
+}
+/* 比べる相手: 最初の足の始値で買って、最後まで持ち続けた場合 */
+function btHold(d){
+  const n = d.c.length, p0 = d.o[0];
+  if(n < 2 || !isNum(p0) || !(p0 > 0) || !isNum(d.c[n - 1])) return null;
+  let peak = 1, dd = 0;
+  for(let i = 0; i < n; i++){
+    if(!isNum(d.c[i])) continue;
+    const v = d.c[i] / p0;
+    if(v > peak) peak = v; else if((peak - v) / peak > dd) dd = (peak - v) / peak;
+  }
+  return {total: (d.c[n - 1] / p0 - 1) * 100, dd: dd * 100};
+}
+/* ダーバス流の損切りの線: 箱を上に抜けたら買い。線は、抜けた箱の上限から始め、
+   新しい箱ができるたびにその下限まで、また上に抜けるたびにその箱の上限まで引き上げます(下げません)。
+   終値がその線を割ったら売り。どの足でも、その足までに決まった箱だけを使います */
+function dvTrail(d){
+  const D = d.darvas, buy = [], sell = [];
+  if(!D || !D.boxes || !D.boxes.length) return {buy, sell};
+  const upAt = new Map(), setAt = new Map();
+  for(const b of D.boxes){
+    if(b.out > 0 && b.end >= 0) upAt.set(b.end, b);
+    if(isNum(b.setI)) setAt.set(b.setI, (setAt.get(b.setI) || []).concat(b));
+  }
+  let stop = null;
+  for(let i = 0; i < d.c.length; i++){
+    const u = upAt.get(i);
+    if(stop === null){
+      if(u){ buy.push(i); stop = u.top; }
+      continue;
+    }
+    for(const b of setAt.get(i) || []) stop = Math.max(stop, b.bot);
+    if(isNum(d.c[i]) && d.c[i] < stop){ sell.push(i); stop = null; continue; }
+    if(u) stop = Math.max(stop, u.top);
+  }
+  return {buy, sell};
+}
+const btRule = k => { const r = RULES.find(x => x.k === k); return d => { try { return (r && r.fn(d)) || []; } catch(e){ return []; } }; };
+const BT_RULES = [
+  {k: 'gc',    t: () => 'ゴールデンクロス / デッドクロス', fn: d => ({buy: btRule('gc')(d), sell: btRule('dc')(d)})},
+  {k: 'ma',    t: () => `終値がMA${P.ma[1]}を上抜け / 下抜け`, fn: d => ({
+    buy:  edges(d, i => cmpOk(d.c[i], d.ma[1][i]) && d.c[i] > d.ma[1][i], i => cmpOk(d.c[i], d.ma[1][i])),
+    sell: edges(d, i => cmpOk(d.c[i], d.ma[1][i]) && d.c[i] < d.ma[1][i], i => cmpOk(d.c[i], d.ma[1][i]))})},
+  {k: 'macd',  t: () => 'MACDがシグナルを上抜け / 下抜け', fn: d => ({buy: btRule('macdUp')(d), sell: btRule('macdDn')(d)})},
+  {k: 'st',    t: () => 'スーパートレンドが上向き / 下向き', fn: d => ({buy: btRule('stUp')(d), sell: btRule('stDn')(d)})},
+  {k: 'cloud', t: () => '雲を上抜け / 雲を下抜け', fn: d => ({buy: btRule('cloudUp')(d), sell: btRule('cloudDn')(d)})},
+  {k: 'rsi',   t: () => 'RSIが30を割る / 70を超える', fn: d => ({buy: btRule('rsiLo')(d), sell: btRule('rsiHi')(d)})},
+  {k: 'dv',    t: () => 'ダーバスの箱を上抜け / 損切りの線を割る', fn: dvTrail}
+];
+const Bt = {res: null, key: '', sel: ''};
+/* 結果がどのデータのものか。銘柄・足・本数・最後の足に加えて、指標の設定(MAの期間など)も入れます
+   — 設定を変えると合図の出る足が変わるので、前の結果は出したままにしません。 */
+const btKey = () => state.raw ? `${state.raw.code}|${state.raw.name || ''}|${state.interval}|${state.raw.bars.length}|${state.raw.bars.length ? state.raw.bars[state.raw.bars.length - 1].t : 0}|${JSON.stringify(P)}` : '';
+function runBacktest(){
+  if(!state.raw) throw new Error('先に銘柄を読み込んでください');
+  const d = state.ind, b = state.raw.bars, n = b.length - 1, hold = btHold(d);
+  if(!hold) throw new Error('足が少なすぎて計算できません');
+  const rows = BT_RULES.map(R => {
+    let sig = {buy: [], sell: []};
+    try { sig = R.fn(d) || sig; } catch(e){}
+    const r = btRun(d, sig.buy, sig.sell);
+    return Object.assign(r, {key: R.k, title: R.t(), weak: r.n < BT_MIN, edge: r.n ? r.total - hold.total : null});
+  });
+  rows.sort((x, y) => (x.n ? 0 : 1) - (y.n ? 0 : 1) || (x.weak ? 1 : 0) - (y.weak ? 1 : 0) || y.total - x.total);
+  return {rows, hold, bars: b.length, name: `${state.raw.name}(${state.raw.code})`,
+          iv: IV_LABEL[state.interval] || state.interval, from: fmtStamp(b[0], true), to: fmtStamp(b[n], true)};
+}
+function renderBacktest(){
+  const box = $('#btBody'), res = Bt.res;
+  if(!box) return;
+  if(!res){ box.innerHTML = ''; return; }
+  if(Bt.key !== btKey()){
+    box.innerHTML = '<p class="qsrc">銘柄・期間・指標の設定のどれかが変わりました。「計算する」を押すと、いまのチャートで計算し直します。</p>';
+    return;
+  }
+  const pct = v => (isNum(v) ? (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%' : '—');
+  const tone = v => !isNum(v) ? '' : v > 0 ? 'wup' : v < 0 ? 'wdn' : '';
+  const cur = shownCurrency(), b = state.raw.bars, f = v => fmtNum(v, cur), day = i => fmtStamp(b[clamp(i, 0, b.length - 1)], true);
+  const head = `<p class="qsrc" style="margin:0 0 10px;line-height:1.7">${esc(res.name, 60)}・${esc(res.iv, 8)} ${res.bars}本`
+    + `(${esc(res.from, 16)}〜${esc(res.to, 16)})に当てはめた結果です。同じ期間を<b>最初から持ち続けた場合</b>は `
+    + `<b class="${tone(res.hold.total)}">${pct(res.hold.total)}</b>(途中の最大の下落 −${res.hold.dd.toFixed(1)}%)でした。</p>`;
+  const rows = res.rows.map(r => `<tr class="${r.weak ? 'hweak' : ''}${Bt.sel === r.key ? ' btsel' : ''}" data-bt="${r.key}" tabindex="0">
+      <td class="wl">${esc(r.title, 60)}${r.open ? '<span class="hdir">保有中</span>' : ''}</td>
+      <td class="wnum">${r.n}回</td>
+      <td class="wnum">${isNum(r.win) ? r.win.toFixed(0) + '%' : '—'}</td>
+      <td class="wnum ${tone(r.n ? r.total : null)}"><b>${r.n ? pct(r.total) : '—'}</b></td>
+      <td class="wnum ${tone(r.edge)}"><b>${pct(r.edge)}</b></td>
+      <td class="wnum">${r.n ? '−' + r.dd.toFixed(1) + '%' : '—'}</td>
+      <td class="wnum hsm">${r.n ? r.expo.toFixed(0) + '%' : '—'}</td>
+    </tr>`).join('');
+  let detail = '';
+  const sel = res.rows.find(r => r.key === Bt.sel);
+  if(sel){
+    detail = `<div class="btd"><p class="pattxt"><b>${esc(sel.title, 60)}</b> の取引(${sel.n}回・1回あたり平均 ${pct(sel.avg)})</p>`
+      + (sel.n ? `<ol class="btlist">${sel.trades.map(t => `<li>${esc(day(t.ei), 16)} ${esc(f(t.ep), 16)} で買い → `
+          + (t.open ? `まだ持っています(最後の終値 ${esc(f(t.xp), 16)} で評価)` : `${esc(day(t.xi), 16)} ${esc(f(t.xp), 16)} で売り`)
+          + `: <b class="${tone(t.ret)}">${pct(t.ret)}</b><span class="hdir">${t.bars}本</span></li>`).join('')}</ol>`
+        : '<p class="pattxt">この期間には、買いの合図が出ていません。</p>') + '</div>';
+  }
+  box.innerHTML = head
+    + '<div class="tscroll"><table class="wtab bttab"><thead><tr>'
+    + '<th class="wl">ルール(買い / 売り)</th><th>回数</th><th>勝率</th><th>合計の損益</th>'
+    + '<th>持ち続けとの差</th><th>最大の下落</th><th>持っていた割合</th></tr></thead><tbody>'
+    + rows + '</tbody></table></div>' + detail
+    + `<p class="qsrc" style="margin:10px 0 0;line-height:1.7">「/」の左が買いの合図、右が売りの合図です(ダーバスの損切りの線は、抜けた箱の上限から始めて、新しい箱ができるたびに引き上げます)。行を押すと、1回ずつの取引が出ます。`
+    + `「合計の損益」は、毎回、手持ちの全額で売買したときの通算です。`
+    + `<b>「持ち続けとの差」がプラスでなければ、そのルールは何もせず持っていた場合に負けています。</b>`
+    + `「最大の下落」は、途中でいちばん大きく減ったときの割合(小さいほど安心して続けられます)。`
+    + `薄い行は<b>${BT_MIN}回未満</b>で、たまたまの可能性が高い結果です(期間を2年・5年にすると回数が増えます)。`
+    + `買いだけ・1度に1つ・合図の次の足の始値で売買・手数料や税金や配当は含まず、後から当てはめた結果です。将来こうなるという意味ではありません。</p>`;
+}
+/* ---- お気に入りの一括スキャン(v79) -------------------------------------
+   「値を更新」で取った日足(6か月)から、直近3本でシグナルが出た銘柄を並べます。
+   取りに行くのは値の更新と同じ1回だけ(追加の通信はしません)。
+   指標の設定は、画面のチャートとは関係なく、日足の決まった値で計算します
+   (MA 5/25/75・MACD 12/26/9・RSI 14・一目 9/26/52・ダーバス 3本・ローソク足の形)。
+   --------------------------------------------------------------------- */
+const SCAN_BARS = 3;
+const SCAN_RULES = ['gc', 'dc', 'macdUp', 'macdDn', 'cloudUp', 'cloudDn', 'dvUp', 'dvDn'];
+function scanInd(bars){
+  const o = bars.map(b => b.o), h = bars.map(b => b.h), l = bars.map(b => b.l),
+        c = bars.map(b => b.c), v = bars.map(b => b.v || 0);
+  return {o, h, l, c, v,
+    ma: [5, 25, 75].map(n => TA.sma(c, n)), rsi: TA.rsi(c, 14), macd: TA.macd(c, 12, 26, 9),
+    ich: TA.ichimoku(h, l, c, 9, 26, 52, 26), darvas: TA.darvas(h, l, c, 3),
+    candle: TA.candles(o, h, l, c), volMa: TA.sma(v, 25)};
+}
+/* 返り値 [{k, t(言い方), dir(1 買い / -1 売り / 0 注目), ago(何本前。0 = いちばん新しい足)}](新しい順) */
+function scanSignals(bars){
+  if(!Array.isArray(bars) || bars.length < 30) return [];
+  const d = scanInd(bars), n = bars.length - 1, from = n - SCAN_BARS + 1, got = new Map();
+  /* 同じ種類が続けて出たら、いちばん新しいものだけ */
+  const put = (k, t, dir, i) => {
+    if(i < from || i > n) return;
+    const had = got.get(k);
+    if(!had || n - i < had.ago) got.set(k, {k, t, dir, ago: n - i});
+  };
+  for(const r of RULES){
+    const cd = r.k.indexOf('cd_') === 0;
+    if(!cd && SCAN_RULES.indexOf(r.k) < 0) continue;
+    let idx = [];
+    try { idx = r.fn(d) || []; } catch(e){ idx = []; }
+    for(const i of idx) put(r.k, cd ? r.t.replace(/^ローソク足: /, '') : r.t, r.dir, i);
+  }
+  /* 逆張りの目安は「買い・売り」と言い切らず、注目として出します */
+  for(const i of edges(d, j => isNum(d.rsi[j]) && d.rsi[j] <= 30, j => isNum(d.rsi[j]))) put('rsiLo', 'RSIが30を割った(売られすぎ)', 0, i);
+  for(const i of edges(d, j => isNum(d.rsi[j]) && d.rsi[j] >= 70, j => isNum(d.rsi[j]))) put('rsiHi', 'RSIが70を超えた(買われすぎ)', 0, i);
+  for(let i = Math.max(1, from); i <= n; i++){
+    /* 出来高は、その足を入れない前の25本の平均と比べます */
+    const m = d.volMa[i - 1];
+    if(isNum(m) && m > 0 && d.v[i] >= 2 * m) put('vol2', `出来高が25日平均の${(d.v[i] / m).toFixed(1)}倍`, 0, i);
+    let hi = -Infinity, lo = Infinity;
+    for(let j = 0; j < i; j++){ if(isNum(d.c[j])){ if(d.c[j] > hi) hi = d.c[j]; if(d.c[j] < lo) lo = d.c[j]; } }
+    if(i >= 60 && isNum(d.c[i])){
+      if(d.c[i] > hi) put('hi', '終値がこの6か月の高値を更新', 1, i);
+      if(d.c[i] < lo) put('lo', '終値がこの6か月の安値を更新', -1, i);
+    }
+  }
+  return [...got.values()].sort((a, b) => a.ago - b.ago || Math.abs(b.dir) - Math.abs(a.dir));
+}
+let favScanDir = 0;                                      /* 0 すべて / 1 買いだけ / -1 売りだけ */
+function favScanRows(){
+  const fav = new Set(Book.favs.map(f => f.code));
+  return watchRows.filter(r => !r.error && !r.alertOnly && fav.has(r.code) && Array.isArray(r.sig))
+    .map(r => ({r, ev: favScanDir ? r.sig.filter(e => e.dir === favScanDir) : r.sig}))
+    .filter(x => x.ev.length)
+    .sort((a, b) => a.ev[0].ago - b.ev[0].ago || b.ev.length - a.ev.length);
+}
+function renderFavScan(){
+  const box = $('#favScan');
+  if(!box) return;
+  const done = watchRows.filter(r => !r.error && !r.alertOnly && Array.isArray(r.sig)).length;
+  box.classList.toggle('hide', !Book.favs.length || favTidy);
+  if(!Book.favs.length || favTidy){ box.innerHTML = ''; return; }
+  const head = n => `<div class="fsh"><span>最近シグナルが出た銘柄</span>${n === null ? '' : `<span class="fn">${n}</span>`}`
+    + (done ? '<span class="fsf" role="group" aria-label="絞り込み">'
+      + [[0, 'すべて'], [1, '買い'], [-1, '売り']].map(([v, t]) =>
+        `<button data-scan="${v}" aria-pressed="${favScanDir === v}">${t}</button>`).join('') + '</span>' : '')
+    + '</div>';
+  if(!done){
+    box.innerHTML = head(null) + '<p class="fsnote">「値を更新」を押すと、お気に入りの中から、直近3本(日足)でシグナルが出た銘柄をここに並べます。</p>';
+    return;
+  }
+  const rows = favScanRows(), ago = a => a ? `${a}本前` : '最新の足';
+  const item = x => `<button class="fsitem" data-code="${esc(x.r.code, 24)}">`
+    + `<span class="fs-nm"><b>${esc(x.r.name || x.r.code, 40)}</b><span class="fi-cd">${esc(x.r.code, 16)}</span></span>`
+    + `<span class="fs-ev">${x.ev.slice(0, 4).map(e =>
+        `<span class="fsc ${e.dir > 0 ? 'wup' : e.dir < 0 ? 'wdn' : ''}">${e.dir > 0 ? '買 ' : e.dir < 0 ? '売 ' : ''}${esc(e.t, 40)}・${ago(e.ago)}</span>`).join('')
+      + (x.ev.length > 4 ? `<span class="fsc">ほか${x.ev.length - 4}件</span>` : '')}</span></button>`;
+  box.innerHTML = head(rows.length)
+    + (rows.length ? rows.map(item).join('')
+      : `<p class="fsnote">直近3本で${favScanDir > 0 ? '買いの' : favScanDir < 0 ? '売りの' : ''}シグナルが出た銘柄はありません(${done}銘柄を調べました)。</p>`)
+    + '<p class="fsnote">日足で数えています(場中は、今日の足がまだ途中です)。「買・売」は教科書どおりの向きで、売買の推奨ではありません。押すとその銘柄を開きます。</p>';
+}
 /* The relay source, kept here so the tool can hand it over without
    needing the zip. Byte-identical to worker.js in the package. */
 const WORKER_SRC = `/* ============================================================
@@ -20574,6 +21655,11 @@ const WORKER_SRC = `/* =========================================================
    (CORS)。無料の公開中継サーバーでも動きますが、混雑して時間切れに
    なりますし、「どの銘柄を見たか」がその運営者に渡ります。
    これを自分のアカウントに置くと、その両方が解決します。
+
+   もうひとつ、「アプリを閉じていても届くアラート」の見張り役にもなります。
+   こちらは使いたい人だけの追加の設定で、手順はこの枠のすぐ下に分けて
+   書いてあります。何も設定しなければ、中継だけがこれまでとまったく同じに
+   動きます。
 
    ------------------------------------------------------------
    置きかた(5分・無料枠で十分です)
@@ -20595,7 +21681,55 @@ const WORKER_SRC = `/* =========================================================
    ・ALLOW_ORIGIN を自分の公開URLに書き換えると、そのページからしか
      使えなくなります。空のままでも上の制限は効きますが、書いたほうが安全です
    ・Cookie と認証ヘッダは転送しません
+   ・(アラートの通知を使うときだけ)通知のあて先とアラートの条件を、
+     自分の KV に置きます。15分ごとに、条件に出てくる銘柄の日足を
+     Yahoo Finance から取り、ツールと同じ計算で確かめて、当たったもの
+     だけを通知します。通知の中身は、その端末でしか読めない形に
+     暗号化して送ります
+   ・通知を送る先は、ブラウザ各社の通知サービス(Google・Mozilla・
+     Apple・Microsoft)だけに限定しています。こちらも「好きな相手に
+     送らせる」ことには使えません
+   ・通知サービスには、差出人の連絡先として、ツールを開いているページの
+     URLを添えます(通知の仕組みの決まりで、何か1つ名乗る必要があります)。
+     銘柄や条件は暗号化されているので、通知サービスには読めません
    ============================================================ */
+
+// ------------------------------------------------------------
+// アラートの通知を使うとき(使いたい人だけ・無料枠で足ります)
+// ------------------------------------------------------------
+// 通知を使わないなら、ここは読み飛ばしてください。下の A〜C をして
+// いなくても、中継はこれまでとまったく同じに動きます(通知の窓口が
+// 「まだ使えません」と答えるだけで、ほかには何もしません)。
+//
+// すでに古い worker.js を置いてある場合は、先に「Edit code」で中身を
+// このファイルに貼り替えて「Deploy」してください。そのうえで:
+//
+// A. 記録の置き場所(KV)を作る
+//    Cloudflare の画面の「Storage & Databases」→「KV」で、新しい入れ物
+//    (namespace)を1つ作ります。名前は何でも構いません(例: ta-alerts)
+// B. その入れ物を、この Worker につなぐ
+//    この Worker の「Settings」→「Bindings」で「KV namespace」を追加し、
+//    変数名(Variable name)を ALERTS にして、A で作った入れ物を選びます。
+//    名前は半角の大文字で ALERTS です。ここが違うと通知は動きません
+// C. 15分おきに見回らせる
+//    同じ「Settings」の「Trigger Events」(画面によっては「Triggers」)で
+//    「Cron Triggers」を追加し、式(Cron expression)に次の1行を入れます。
+//    15分ごと、という意味です。動きだすまで、最大で15分ほどかかります
+//
+//        */15 * * * *
+//
+// D. ツールのアラート欄で、通知をオンにします
+//
+// ※ Cloudflare の画面の言葉や並びは、ときどき変わります。上の名前どおりで
+//    なくても、「KV」「Bindings(バインディング)」「Cron Triggers」に近い
+//    ものを探してください。
+// ※ この Worker の URL をブラウザで開くと、通知が使える状態かどうかが
+//    1行出ます(A と B ができていれば「使えます」)。
+// ※ 見回りは15分おきです。条件に当たってから通知が届くまで、最大で
+//    15分ほど遅れます。銘柄が20を超えるときは、20銘柄ずつ順番に
+//    見回るので、そのぶん遅れます。
+// ※ 通知を受けられる端末は5台までです。6台目を登録すると、いちばん
+//    古い登録が外れます。
 
 /* ここを自分の公開URLにすると、そのページ専用になります。
    例: const ALLOW_ORIGIN = 'https://xxxx.github.io';
@@ -20648,7 +21782,7 @@ function allowed(host) {
 function cors(origin) {
   return {
     'Access-Control-Allow-Origin': OWN_ORIGIN || origin || '*',
-    'Access-Control-Allow-Methods': 'GET,OPTIONS',
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
@@ -20659,17 +21793,781 @@ function deny(msg, status, origin) {
   return new Response(msg, {status: status, headers: cors(origin)});
 }
 
+/* ============================================================
+   ここから「アプリを閉じていても届くアラート」のための部分です。
+   KV(変数名 ALERTS)をつないでいなければ、ここは何もせず、
+   中継だけがこれまでどおりに動きます。
+   ============================================================ */
+
+/* 無料枠に収めるための上限です。1回の実行でできる通信は50回まで、
+   計算に使える時間もごく短いので、どれも小さめにしてあります。 */
+const MAX_BODY = 64 * 1024;       /* 受け取る本文の大きさ */
+const MAX_SUBS = 5;               /* 通知を受ける端末の数 */
+const MAX_ALERTS = 60;            /* 1台あたりのアラートの数(ツール側の上限と同じ) */
+const MAX_SYMS = 20;              /* 1回の見回りで株価を取りにいく銘柄の数 */
+const MAX_PUSH = 20;              /* 1回の見回りで送る通知の数 */
+const SUBREQ_BUDGET = 48;         /* 通信と KV の読み書きを合わせた回数(50回の手前で止めます) */
+const SLOT_MS = 15 * 60 * 1000;   /* 見回りの間隔(Cron の15分おきと同じ) */
+const RUN_MS = 18000;             /* 見回り1回のうち、新しい通信を始めてよい時間(ミリ秒) */
+const PUSH_TTL = 43200;           /* 届けられなかった通知を預かってもらう時間(12時間) */
+const VAPID_SUB = 'mailto:alerts@example.com';
+
+/* アラートの種類と、通知に出す呼び名(ツールの表示から、かっこの中を除いたもの) */
+const KINDS = {
+  gc:    'ゴールデンクロス',
+  dc:    'デッドクロス',
+  rsiHi: 'RSIが上に抜けたら',
+  rsiLo: 'RSIが下に抜けたら',
+  above: '価格が上に抜けたら',
+  below: '価格が下に抜けたら',
+  dvUp:  'ダーバスの箱を上に抜けたら',
+  dvDn:  'ダーバスの箱を下に割れたら'
+};
+
+/* Yahoo の銘柄コードとして受け付ける形。URL に入れるので、きびしめです。 */
+const SYM_RE = /^[A-Za-z0-9.^=\\-]{1,20}$/;
+
+/* 通知を送ってよい相手。ブラウザ各社の通知サービスだけです。
+   ここを絞らないと、「あて先」に好きなURLを登録するだけで、この Worker から
+   任意のサイトへ POST させることができてしまいます。 */
+const PUSH_HOST = 'fcm.googleapis.com';
+const PUSH_SUFFIX = ['.push.services.mozilla.com', '.push.apple.com', '.notify.windows.com'];
+
+const YAHOO_CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/';
+const YAHOO_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (compatible; ta-relay/1.0)',
+  'Accept': 'application/json,*/*',
+  'Accept-Language': 'ja,en;q=0.8'
+};
+
+const isNum = v => typeof v === 'number' && isFinite(v);
+const owns = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+
+function json(obj, status, origin) {
+  return new Response(JSON.stringify(obj), {
+    status: status,
+    headers: Object.assign(
+      {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'},
+      cors(origin))
+  });
+}
+
+/* KV がつながっているか。同じ名前の「文字の変数」を作ってしまった場合も
+   「つながっていない」として扱います(そのまま使うと途中で落ちるため)。 */
+function kvOf(env) {
+  const kv = env && env.ALERTS;
+  return kv && typeof kv.get === 'function' && typeof kv.put === 'function' &&
+         typeof kv.list === 'function' && typeof kv.delete === 'function' ? kv : null;
+}
+
+/* ---- 文字とバイト列の変換 ---- */
+function utf8(s) { return new TextEncoder().encode(String(s)); }
+
+function cat() {
+  let n = 0;
+  for (let i = 0; i < arguments.length; i++) n += arguments[i].length;
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (let i = 0; i < arguments.length; i++) { out.set(arguments[i], at); at += arguments[i].length; }
+  return out;
+}
+
+function b64u(buf) {
+  const a = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+  return btoa(s).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+}
+
+function unb64u(str) {
+  if (typeof str !== 'string' || !str || str.length > 4096) throw new Error('bad base64');
+  const s = str.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+  const bin = atob(s + '='.repeat((4 - s.length % 4) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/* 通知に出す文字から、改行などの制御文字を除きます */
+function cleanText(v, max) {
+  const s = (typeof v === 'string' ? v : '').replace(/[\\u0000-\\u001f\\u007f]/g, ' ').replace(/\\s+/g, ' ').trim();
+  return Array.from(s).slice(0, max).join('');
+}
+
+function timeoutSignal(ms) {
+  try { return AbortSignal.timeout(ms); } catch (e) { return undefined; }
+}
+
+/* ---- 登録の中身を確かめる ---- */
+
+/* 通知のあて先として受け付けるURLか。https で、PUSH_HOST / PUSH_SUFFIX の
+   どれかに当たるものだけ。合えば URL を、合わなければ null を返します。 */
+function pushEndpoint(v) {
+  if (typeof v !== 'string' || !v || v.length > 2048) return null;
+  let u;
+  try { u = new URL(v); } catch (e) { return null; }
+  if (u.protocol !== 'https:' || u.port || u.username || u.password) return null;
+  const h = u.hostname.toLowerCase();
+  const ok = h === PUSH_HOST || PUSH_SUFFIX.some(s => h.length > s.length && h.endsWith(s));
+  return ok ? u : null;
+}
+
+/* ブラウザが作った「通知のあて先」(endpoint と、暗号化に使う2つの鍵) */
+function cleanSub(s) {
+  if (!s || typeof s !== 'object' || !pushEndpoint(s.endpoint)) return {err: 'bad-endpoint'};
+  let p, a;
+  try { p = unb64u(s.keys && s.keys.p256dh); a = unb64u(s.keys && s.keys.auth); }
+  catch (e) { return {err: 'bad-keys'}; }
+  if (p.length !== 65 || p[0] !== 4 || a.length !== 16) return {err: 'bad-keys'};
+  return {sub: {endpoint: s.endpoint, keys: {p256dh: b64u(p), auth: b64u(a)}}};
+}
+
+function cleanAlerts(list) {
+  const out = [], seen = new Set();
+  if (!Array.isArray(list)) return out;
+  for (const a of list) {
+    if (out.length >= MAX_ALERTS) break;
+    if (!a || typeof a !== 'object') continue;
+    if (!isNum(a.id) || seen.has(a.id)) continue;
+    if (!owns(KINDS, a.kind)) continue;
+    if (typeof a.y !== 'string' || !SYM_RE.test(a.y)) continue;
+    if (a.on === false) continue;              /* 止めてあるアラートは見張りません */
+    seen.add(a.id);
+    out.push({
+      id: a.id,
+      code: cleanText(a.code, 24) || a.y,
+      y: a.y,
+      name: cleanText(a.name, 40),
+      kind: a.kind,
+      v: isNum(a.v) ? a.v : null
+    });
+  }
+  return out;
+}
+
+function cleanApp(v) {
+  if (typeof v !== 'string' || v.length > 300) return '';
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+  } catch (e) { return ''; }
+}
+
+/* KV に置くときの名前。あて先のURLそのものは長く、名前に使えない文字も
+   入るので、SHA-256 の先頭32文字(16進)にします。 */
+async function subKey(endpoint) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(endpoint)));
+  let hex = '';
+  for (let i = 0; i < 16; i++) hex += (d[i] < 16 ? '0' : '') + d[i].toString(16);
+  return 'sub:' + hex;
+}
+
+async function listSubs(kv) {
+  const r = await kv.list({prefix: 'sub:'});
+  return ((r && r.keys) || []).map(k => k.name);
+}
+
+/* 「もう通知したか」の記録(state)のうち、引き継いでよいものだけを返します。
+   同じ id で、銘柄・種類・しきい値も変わっていないアラートの分だけです。
+   消されたアラートの記録は残しません。条件が書き換えられたアラートは、
+   新しいアラートとして最初から見張り直します。 */
+function keepState(old, alerts) {
+  const out = {};
+  const st = old && old.state;
+  if (!st || typeof st !== 'object' || !Array.isArray(old.alerts)) return out;
+  const was = new Map();
+  for (const b of old.alerts) if (b && isNum(b.id)) was.set(b.id, b);
+  for (const a of alerts) {
+    const b = was.get(a.id), s = st[a.id];
+    if (b && s && typeof s === 'object' && b.y === a.y && b.kind === a.kind && b.v === a.v) {
+      out[a.id] = {hit: !!s.hit, day: typeof s.day === 'string' ? s.day : ''};
+    }
+  }
+  return out;
+}
+
+/* 本文(JSON)を、上限つきで読みます。長さが書かれていない送り方でも
+   止められるように、流しながら数えます。 */
+async function readJson(request) {
+  if (Number(request.headers.get('content-length') || 0) > MAX_BODY) return {err: 413};
+  const chunks = [];
+  let seen = 0;
+  if (request.body) {
+    const reader = request.body.getReader();
+    for (;;) {
+      const step = await reader.read();
+      if (step.done) break;
+      seen += step.value.byteLength;
+      if (seen > MAX_BODY) {
+        try { await reader.cancel(); } catch (e) {}
+        return {err: 413};
+      }
+      chunks.push(step.value);
+    }
+  }
+  try {
+    const v = JSON.parse(new TextDecoder().decode(cat.apply(null, chunks)));
+    return v && typeof v === 'object' ? {v: v} : {err: 400};
+  } catch (e) { return {err: 400}; }
+}
+
+/* ---- Web Push(通知を送るための署名と暗号化) ----
+   どれもブラウザ標準の WebCrypto だけで書いてあります。 */
+
+/* この Worker の「差出人の鍵」(VAPID)。最初に使うときに1度だけ作り、
+   KV に置いて、以後は同じものを使います。作り直すと、それまでに登録した
+   端末には届かなくなるので、KV の vapid は消さないでください。 */
+async function vapidKeys(kv) {
+  const had = await kv.get('vapid', 'json');
+  if (had && typeof had.pub === 'string' && had.jwk && typeof had.jwk.d === 'string') return had;
+  const pair = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+  const pub = b64u(await crypto.subtle.exportKey('raw', pair.publicKey));
+  const j = await crypto.subtle.exportKey('jwk', pair.privateKey);
+  const made = {pub: pub, jwk: {kty: j.kty, crv: j.crv, x: j.x, y: j.y, d: j.d}, at: Date.now()};
+  await kv.put('vapid', JSON.stringify(made));
+  return made;
+}
+
+function vapidSign(jwk) {
+  return crypto.subtle.importKey('jwk', jwk, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
+}
+
+/* 差出人の証明(JWT・ES256)。aud は通知サービスの生成元、期限は12時間後、
+   sub は連絡先(ツールの公開URLが https ならそれ、なければ仮のメールアドレス)。 */
+async function vapidJwt(key, endpoint, app, now) {
+  const claims = {
+    aud: new URL(endpoint).origin,
+    exp: Math.floor((isNum(now) ? now : Date.now()) / 1000) + 12 * 3600,
+    sub: /^https:\\/\\//i.test(String(app || '')) ? String(app) : VAPID_SUB
+  };
+  const head = b64u(utf8(JSON.stringify({typ: 'JWT', alg: 'ES256'})));
+  const body = b64u(utf8(JSON.stringify(claims)));
+  const sig = await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, key, utf8(head + '.' + body));
+  return head + '.' + body + '.' + b64u(sig);
+}
+
+async function hkdf(salt, ikm, info, len) {
+  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits(
+    {name: 'HKDF', hash: 'SHA-256', salt: salt, info: info}, key, len * 8));
+}
+
+/* 通知の中身を、その端末だけが読める形にします(RFC 8291 / RFC 8188 の aes128gcm)。
+   返り値: 先頭86バイトのヘッダ(salt 16 + レコード長 4 + 鍵の長さ 1 + 公開鍵 65)
+   に、暗号文を1レコードだけ続けたもの。
+   opt.salt と opt.keyPair は、決まった値で確かめるテスト用です。 */
+async function encryptPayload(sub, plain, opt) {
+  const uaPub = unb64u(sub.keys.p256dh), auth = unb64u(sub.keys.auth);
+  const data = typeof plain === 'string' ? utf8(plain) : plain;
+  /* 通知サービスが受け取る本文は4096バイトまで。ヘッダ86・区切り1・認証タグ16を引いた残り */
+  if (data.length > 3993) throw new Error('payload too large');
+  const salt = (opt && opt.salt) || crypto.getRandomValues(new Uint8Array(16));
+  const pair = (opt && opt.keyPair) ||
+    await crypto.subtle.generateKey({name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, {name: 'ECDH', namedCurve: 'P-256'}, false, []);
+  const secret = new Uint8Array(await crypto.subtle.deriveBits({name: 'ECDH', public: uaKey}, pair.privateKey, 256));
+  const ikm = await hkdf(auth, secret, cat(utf8('WebPush: info\\0'), uaPub, asPub), 32);
+  const cek = await hkdf(salt, ikm, utf8('Content-Encoding: aes128gcm\\0'), 16);
+  const nonce = await hkdf(salt, ikm, utf8('Content-Encoding: nonce\\0'), 12);
+  const aes = await crypto.subtle.importKey('raw', cek, {name: 'AES-GCM'}, false, ['encrypt']);
+  /* 末尾の 0x02 は「これが最後のレコード」の印 */
+  const sealed = new Uint8Array(await crypto.subtle.encrypt(
+    {name: 'AES-GCM', iv: nonce, tagLength: 128}, aes, cat(data, new Uint8Array([2]))));
+  const head = new Uint8Array(21);
+  head.set(salt, 0);
+  new DataView(head.buffer).setUint32(16, 4096);
+  head[20] = asPub.length;
+  return cat(head, asPub, sealed);
+}
+
+/* 通知を1通送ります。返り値は通知サービスの HTTP ステータス(送れなければ 0)。
+   run は1回の実行のあいだ使い回すもの(鍵と、あて先ごとの JWT)。 */
+async function sendPush(run, rec, payload) {
+  try {
+    const ep = pushEndpoint(rec && rec.sub && rec.sub.endpoint);
+    if (!ep) return 0;
+    if (!run.key) {
+      run.vapid = await vapidKeys(run.kv);
+      run.key = await vapidSign(run.vapid.jwk);
+    }
+    const app = typeof rec.app === 'string' ? rec.app : '';
+    const who = ep.origin + ' ' + app;
+    let jwt = run.jwts.get(who);
+    if (!jwt) {
+      jwt = await vapidJwt(run.key, ep.href, app, Date.now());
+      run.jwts.set(who, jwt);
+    }
+    const body = await encryptPayload(rec.sub, JSON.stringify(payload));
+    /* 転送には付いていきません(あて先の確認は、上の1回きりなので) */
+    const res = await fetch(ep.href, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        'Authorization': 'vapid t=' + jwt + ', k=' + run.vapid.pub,
+        'Content-Encoding': 'aes128gcm',
+        'Content-Type': 'application/octet-stream',
+        'TTL': String(PUSH_TTL),
+        'Urgency': 'high'
+      },
+      body: body,
+      signal: timeoutSignal(6000)
+    });
+    try { if (res.body) await res.body.cancel(); } catch (e) {}
+    return res.status;
+  } catch (e) { return 0; }
+}
+
+const pushOk = status => status >= 200 && status < 300;
+const pushGone = status => status === 404 || status === 410;   /* その登録はもう無い、という返事 */
+
+/* ---- 指標の計算(ツールの TA.sma / TA.rsi / TA.darvas と同じ式) ---- */
+function sma(src, n) {
+  const out = new Array(src.length).fill(null);
+  let sum = 0, cnt = 0;
+  for (let i = 0; i < src.length; i++) {
+    const v = src[i];
+    if (isNum(v)) { sum += v; cnt++; }
+    if (i >= n) { const o = src[i - n]; if (isNum(o)) { sum -= o; cnt--; } }
+    if (i >= n - 1 && cnt === n) out[i] = sum / n;
+  }
+  return out;
+}
+
+function wilder(src, n) {
+  const out = new Array(src.length).fill(null);
+  let prev = null, seed = 0, cnt = 0;
+  for (let i = 0; i < src.length; i++) {
+    const v = src[i];
+    if (!isNum(v)) continue;
+    if (prev === null) {
+      seed += v; cnt++;
+      if (cnt === n) { prev = seed / n; out[i] = prev; }
+    } else {
+      prev = prev + (v - prev) / n;
+      out[i] = prev;
+    }
+  }
+  return out;
+}
+
+function rsi(close, n) {
+  const gain = new Array(close.length).fill(null);
+  const loss = new Array(close.length).fill(null);
+  for (let i = 1; i < close.length; i++) {
+    const d = close[i] - close[i - 1];
+    gain[i] = d > 0 ? d : 0;
+    loss[i] = d < 0 ? -d : 0;
+  }
+  const ag = wilder(gain, n), al = wilder(loss, n);
+  return close.map((_, i) => {
+    if (!isNum(ag[i]) || !isNum(al[i])) return null;
+    if (al[i] === 0 && ag[i] === 0) return 50;
+    if (al[i] === 0) return 100;
+    const rs = ag[i] / al[i];
+    return 100 - 100 / (1 + rs);
+  });
+}
+
+function darvas(h, l, c, conf) {
+  conf = conf > 0 ? conf : 3;
+  const boxes = [];
+  let ph = '', top = null, topI = -1, tn = 0, bot = null, botI = -1, bn = 0, box = null;
+  const seek = t => { ph = 'top'; top = h[t]; topI = t; tn = 0; bot = null; botI = -1; bn = 0; };
+  for (let t = 0; t < c.length; t++) {
+    if (!isNum(h[t]) || !isNum(l[t]) || !isNum(c[t])) continue;
+    if (ph === 'box') {
+      if (c[t] > box.top || c[t] < box.bot) {
+        box.end = t; box.out = c[t] > box.top ? 1 : -1; box = null; seek(t);
+      }
+      continue;
+    }
+    if (!ph || h[t] > top) { seek(t); continue; }
+    tn++;
+    if (bot === null || l[t] < bot) { bot = l[t]; botI = t; bn = 0; } else bn++;
+    if (ph === 'top' && tn >= conf) ph = 'bot';
+    if (ph === 'bot' && bn >= conf) {
+      box = {top: top, topI: topI, bot: bot, botI: botI, setI: t, end: -1, out: 0};
+      boxes.push(box);
+      ph = 'box';
+    }
+  }
+  const cur = ph === 'top' || ph === 'bot'
+    ? {ph: ph, top: top, topI: topI, bot: bot, botI: botI, need: ph === 'top' ? conf - tn : conf - bn} : null;
+  return {boxes: boxes, cur: cur, conf: conf};
+}
+
+/* 直近の数本で MA5 が MA25 を抜けたか(ツールの crossState と同じ) */
+function crossState(fast, slow, n) {
+  for (let i = n; i > Math.max(0, n - 5); i--) {
+    if (!isNum(fast[i]) || !isNum(slow[i]) || !isNum(fast[i - 1]) || !isNum(slow[i - 1])) continue;
+    if (fast[i - 1] <= slow[i - 1] && fast[i] > slow[i]) return {dir: 1, ago: n - i};
+    if (fast[i - 1] >= slow[i - 1] && fast[i] < slow[i]) return {dir: -1, ago: n - i};
+  }
+  return null;
+}
+
+/* いちばん新しい足で、終値がダーバスの箱を抜けたか(ツールの dvBreakNow と同じ) */
+function dvBreakNow(D, n) {
+  const B = D && D.boxes, z = B && B[B.length - 1];
+  return z && z.end === n && z.out ? {dir: z.out, top: z.top, bot: z.bot} : null;
+}
+
+/* ---- Yahoo の応答から日足を作る(ツールの fetchYahoo と同じ作り) ---- */
+
+/* その足が、取引所の暦で何日のものか('YYYYMMDD')。Yahoo が返す時差
+   (gmtoffset・秒)を足してから日付を読みます。足の時刻そのままでは
+   比べません。取引中の足の時刻は、取りにいくたびに変わるからです。 */
+function dayKey(sec, off) {
+  const d = new Date((sec + off) * 1000);
+  const m = d.getUTCMonth() + 1, dd = d.getUTCDate();
+  return String(d.getUTCFullYear()) + (m < 10 ? '0' : '') + m + (dd < 10 ? '0' : '') + dd;
+}
+
+/* Yahoo の日足は「最後に終わった日」で止まっていて、今日の値は meta の側に
+   だけ入っていることがよくあります。ツールと同じく、その値を最後の足に
+   足します(ツールの topUpLastBar の、日足の場合と同じ)。 */
+function topUp(bars, m, off) {
+  const at = isNum(m.regularMarketTime) ? m.regularMarketTime : null;
+  const px = isNum(m.regularMarketPrice) ? m.regularMarketPrice : null;
+  if (!at || !px || px <= 0) return;
+  const last = bars[bars.length - 1];
+  if (last.c > 0 && (px / last.c > 1.5 || px / last.c < 0.5)) return;   /* 別物か、壊れた値 */
+  const key = dayKey(at, off);
+  if (key < last.k) return;                                             /* meta のほうが古い */
+  const hi = isNum(m.regularMarketDayHigh) ? m.regularMarketDayHigh : null;
+  const lo = isNum(m.regularMarketDayLow) ? m.regularMarketDayLow : null;
+  if (key === last.k) {
+    if (Math.abs(last.c - px) < 1e-9) return;
+    last.c = px;
+    last.h = Math.max(last.h, hi !== null ? hi : px);
+    last.l = Math.min(last.l, lo !== null ? lo : px);
+    return;
+  }
+  const open = isNum(m.regularMarketOpen) ? m.regularMarketOpen : px;
+  bars.push({
+    t: at, o: open,
+    h: hi !== null ? hi : Math.max(open, px),
+    l: lo !== null ? lo : Math.min(open, px),
+    c: px, k: key
+  });
+}
+
+/* 返り値 {bars, day, currency}。使えない応答なら null(=その銘柄は今回は判定しない) */
+function parseYahoo(j, sym) {
+  const r = j && j.chart && j.chart.result && j.chart.result[0];
+  if (!r) return null;
+  const ts = r.timestamp || [];
+  const q = (r.indicators && r.indicators.quote && r.indicators.quote[0]) || {};
+  const m = r.meta || {};
+  const off = isNum(m.gmtoffset) ? m.gmtoffset : 0;
+  const bars = [];
+  for (let i = 0; i < ts.length; i++) {
+    const o = q.open && q.open[i], h = q.high && q.high[i], l = q.low && q.low[i], c = q.close && q.close[i];
+    if (!isNum(o) || !isNum(h) || !isNum(l) || !isNum(c)) continue;   /* 休場などの空の足は飛ばす */
+    if (!isNum(ts[i])) return null;
+    bars.push({t: ts[i], o: o, h: h, l: l, c: c, k: dayKey(ts[i], off)});
+  }
+  if (bars.length < 2) return null;
+  topUp(bars, m, off);
+  return {
+    bars: bars,
+    day: bars[bars.length - 1].k,
+    currency: /^[A-Z]{3}$/.test(m.currency || '') ? m.currency : (/\\.T$/.test(String(sym || '')) ? 'JPY' : 'USD')
+  };
+}
+
+/* 1銘柄ぶんの「いまの状態」。指標の計算は、銘柄ごとにここで1回だけ。 */
+function evalRow(P) {
+  const bars = P.bars, n = bars.length - 1;
+  const c = bars.map(b => b.c);
+  return {
+    price: bars[n].c,
+    currency: P.currency,
+    rsi: rsi(c, 14)[n],
+    cross: crossState(sma(c, 5), sma(c, 25), n),
+    dv: dvBreakNow(darvas(bars.map(b => b.h), bars.map(b => b.l), c, 3), n),
+    day: bars[n].k
+  };
+}
+
+function fmtPx(v, cur) {
+  if (!isNum(v)) return '—';
+  const a = Math.abs(v);
+  const s = v.toFixed(a >= 1000 ? 1 : a >= 1 ? 2 : 4).replace(/\\.?0+$/, '').split('.');
+  s[0] = s[0].replace(/\\B(?=(\\d{3})+$)/g, ',');
+  return (cur === 'JPY' ? '¥' : cur === 'USD' ? '$' : '') + s.join('.');
+}
+
+/* 条件に当たっていれば理由の文を、当たっていなければ null を返します
+   (ツールの alertFires と同じ判定)。 */
+function judge(a, r) {
+  if (!a || !r) return null;
+  const px = () => fmtPx(r.price, r.currency);
+  switch (a.kind) {
+    case 'gc': return r.cross && r.cross.dir > 0 && r.cross.ago === 0 ? 'ゴールデンクロスが出ました' : null;
+    case 'dc': return r.cross && r.cross.dir < 0 && r.cross.ago === 0 ? 'デッドクロスが出ました' : null;
+    case 'rsiHi': return isNum(r.rsi) && isNum(a.v) && r.rsi >= a.v ? 'RSI ' + r.rsi.toFixed(0) + '(' + a.v + '以上)' : null;
+    case 'rsiLo': return isNum(r.rsi) && isNum(a.v) && r.rsi <= a.v ? 'RSI ' + r.rsi.toFixed(0) + '(' + a.v + '以下)' : null;
+    case 'above': return isNum(r.price) && isNum(a.v) && r.price >= a.v ? px() + '(' + a.v + '以上)' : null;
+    case 'below': return isNum(r.price) && isNum(a.v) && r.price <= a.v ? px() + '(' + a.v + '以下)' : null;
+    case 'dvUp': return r.dv && r.dv.dir > 0
+      ? px() + '(箱の上限 ' + fmtPx(r.dv.top, r.currency) + ' を終値で超えました)' : null;
+    case 'dvDn': return r.dv && r.dv.dir < 0
+      ? px() + '(箱の下限 ' + fmtPx(r.dv.bot, r.currency) + ' を終値で割りました)' : null;
+  }
+  return null;
+}
+
+/* 通知の中身(端末側の Service Worker が、この形を読んで表示します) */
+function payloadFor(a, why, app) {
+  return {
+    t: '株価アラート',
+    b: (a.name || a.code || a.y) + ': ' + KINDS[a.kind] + ' — ' + why,
+    tag: 'a' + a.id,
+    url: typeof app === 'string' ? app : ''
+  };
+}
+
+/* ---- 15分ごとの見回り ---- */
+
+/* 銘柄が MAX_SYMS を超えるときは、決まった順に MAX_SYMS ずつ回します。
+   何番目の組かは時刻から決めるので、KV に書く必要がありません。 */
+function pickSymbols(all, when) {
+  if (all.length <= MAX_SYMS) return all;
+  const groups = Math.ceil(all.length / MAX_SYMS);
+  const i = Math.floor((isNum(when) ? when : Date.now()) / SLOT_MS) % groups;
+  return all.slice(i * MAX_SYMS, (i + 1) * MAX_SYMS);
+}
+
+async function mapLimited(items, limit, fn) {
+  let i = 0;
+  const worker = async () => { while (i < items.length) await fn(items[i++]); };
+  await Promise.all(Array.from({length: Math.min(limit, items.length)}, worker));
+}
+
+/* URL と付けるものは、ツールが日足を取るときと同じです。取れなければ null。 */
+async function fetchBars(sym) {
+  try {
+    const res = await fetch(
+      YAHOO_CHART + encodeURIComponent(sym) +
+      '?range=6mo&interval=1d&includePrePost=false&events=div%2Csplit&_=' + Date.now(),
+      {method: 'GET', headers: YAHOO_HEADERS, redirect: 'manual', signal: timeoutSignal(5000)});
+    if (res.status !== 200) {
+      try { if (res.body) await res.body.cancel(); } catch (e) {}
+      return null;
+    }
+    return parseYahoo(await res.json(), sym);
+  } catch (e) { return null; }
+}
+
+const alertOk = a => !!a && isNum(a.id) && owns(KINDS, a.kind) && typeof a.y === 'string' && SYM_RE.test(a.y);
+
+/* 見回りの結果を KV に書き戻します。見回りのあいだに、ツールの側から
+   登録が消された・書き換えられたときは、そちらを優先します
+   (消された登録を復活させない。書き換えられた内容を古いもので上書きしない)。 */
+async function writeBack(kv, name, rec, state) {
+  const now = await kv.get(name, 'json');
+  if (!now) return;
+  if (now.at === rec.at) {
+    rec.state = state;
+    await kv.put(name, JSON.stringify(rec));
+    return;
+  }
+  now.state = keepState({alerts: rec.alerts, state: state}, Array.isArray(now.alerts) ? now.alerts : []);
+  await kv.put(name, JSON.stringify(now));
+}
+
+/* 見回り1回ぶん。返り値は KV の cron に書いた記録
+   {at: 終わった時刻, subs: 登録の数, syms: 株価が取れた銘柄の数,
+    sent: 送れた通知の数, errs: 失敗の数(株価の取得 + 通知の送信)}。 */
+async function runCron(env, when) {
+  const kv = kvOf(env);
+  if (!kv) return null;
+  const t0 = Date.now();
+  const stat = {at: t0, subs: 0, syms: 0, sent: 0, errs: 0};
+  /* used: この実行で使った「通信 + KV の読み書き」の回数。無料枠の上限(50回)を
+     超えると実行ごと止められ、「通知は送ったのに、送った記録が残らない」という
+     いちばん困る終わり方になるので、数えながら手前で止めます。 */
+  let used = 0, pushes = 0;
+  try {
+    used++;
+    const names = (await listSubs(kv)).slice(0, MAX_SUBS + 3);
+    const subs = [];
+    for (const name of names) {
+      used++;
+      const rec = await kv.get(name, 'json');
+      if (rec && rec.sub && Array.isArray(rec.alerts)) subs.push({name: name, rec: rec});
+    }
+    stat.subs = subs.length;
+
+    /* 株価は銘柄ごとに1回だけ取り、指標もそこで1回だけ計算します */
+    const want = new Set();
+    for (const s of subs) for (const a of s.rec.alerts) if (alertOk(a)) want.add(a.y);
+    const rows = new Map();
+    await mapLimited(pickSymbols(Array.from(want).sort(), isNum(when) ? when : t0), 3, async sym => {
+      if (Date.now() - t0 > RUN_MS) return;
+      used++;
+      const P = await fetchBars(sym);
+      if (P) { rows.set(sym, evalRow(P)); stat.syms++; } else stat.errs++;
+    });
+
+    const run = {kv: kv, vapid: null, key: null, jwts: new Map()};
+    let left = subs.length;
+    for (const s of subs) {
+      const rec = s.rec;
+      const state = rec.state && typeof rec.state === 'object' ? rec.state : {};
+      let changed = false, gone = false, stop = false;
+      try {
+        for (const a of rec.alerts) {
+          if (!alertOk(a)) continue;
+          const r = rows.get(a.y);
+          /* 株価が取れなかった銘柄については何も言えません。「条件が外れた」
+             扱いにすると、次に取れたときにもう一度通知してしまいます。 */
+          if (!r) continue;
+          const why = judge(a, r);
+          const st = state[a.id];
+          if (!why) {
+            /* 条件が外れた: 次に当たったらまた知らせる(day は残すので、同じ日の足では鳴りません) */
+            if (st && st.hit) { state[a.id] = {hit: false, day: typeof st.day === 'string' ? st.day : ''}; changed = true; }
+            continue;
+          }
+          if (st && (st.hit || st.day === r.day)) continue;      /* もう知らせた */
+          /* ここから先は「送る」。送れなかった分は記録を付けないので、次の見回りでもう一度試します。
+             残りの回数は、あとで必ず要る書き戻し(登録1件につき読み1+書き1、最後に cron の1)を
+             取っておいたうえで数えます。 */
+          if (stop || pushes >= MAX_PUSH || Date.now() - t0 > RUN_MS) continue;
+          const cost = run.key ? 1 : 3;      /* 最初の1通は、差出人の鍵を KV から読む(無ければ作る)ぶんも */
+          if (used + cost + 2 * left + 1 > SUBREQ_BUDGET) continue;
+          pushes++;
+          used += cost;
+          const status = await sendPush(run, rec, payloadFor(a, why, rec.app));
+          if (pushOk(status)) {
+            state[a.id] = {hit: true, day: r.day};
+            changed = true;
+            stat.sent++;
+          } else if (pushGone(status)) {
+            gone = true;                                          /* 端末側で通知が解除されている */
+            break;
+          } else {
+            stat.errs++;
+            stop = true;                                          /* この端末あては、次の見回りまで待つ */
+          }
+        }
+        if (gone) { used++; await kv.delete(s.name); }
+        else if (changed) { used += 2; await writeBack(kv, s.name, rec, state); }
+      } catch (e) { stat.errs++; }
+      left--;
+    }
+  } catch (e) { stat.errs++; }
+  stat.at = Date.now();
+  try { await kv.put('cron', JSON.stringify(stat)); } catch (e) {}
+  return stat;
+}
+
+/* ---- ツールからの窓口(/push/...) ---- */
+async function handlePush(request, env, here, origin) {
+  const out = (obj, status) => json(obj, status, origin);
+  /* 中継と同じく、自分のページ専用にしている場合はここで断ります */
+  if (OWN_ORIGIN && origin !== OWN_ORIGIN) return out({ok: false, error: 'origin-not-allowed'}, 403);
+  const kv = kvOf(env);
+  if (!kv) return out({ok: false, error: 'no-kv'}, 501);
+
+  const route = here.pathname.slice('/push/'.length).replace(/\\/+$/, '');
+  try {
+    if (route === 'key') {
+      if (request.method !== 'GET') return out({ok: false, error: 'method-not-allowed'}, 405);
+      const v = await vapidKeys(kv);
+      return out({ok: true, key: v.pub, ver: 1}, 200);
+    }
+    if (route !== 'sub' && route !== 'unsub' && route !== 'status' && route !== 'test') {
+      return out({ok: false, error: 'not-found'}, 404);
+    }
+    if (request.method !== 'POST') return out({ok: false, error: 'method-not-allowed'}, 405);
+    const got = await readJson(request);
+    if (got.err) return out({ok: false, error: got.err === 413 ? 'too-large' : 'bad-json'}, got.err);
+    const body = got.v;
+
+    if (route === 'sub') {
+      const c = cleanSub(body.sub);
+      if (c.err) return out({ok: false, error: c.err}, 400);
+      const alerts = cleanAlerts(body.alerts);
+      const key = await subKey(c.sub.endpoint);
+      const old = await kv.get(key, 'json');
+      if (!old) {
+        /* 新しい端末。5台を超えるぶんは、古い登録から外します */
+        const others = (await listSubs(kv)).filter(k => k !== key);
+        if (others.length >= MAX_SUBS) {
+          const aged = [];
+          for (const k of others) {
+            const r = await kv.get(k, 'json');
+            aged.push({k: k, at: r && isNum(r.at) ? r.at : 0});
+          }
+          aged.sort((a, b) => a.at - b.at);
+          for (const x of aged.slice(0, others.length - MAX_SUBS + 1)) await kv.delete(x.k);
+        }
+      }
+      await kv.put(key, JSON.stringify({
+        sub: c.sub, alerts: alerts, app: cleanApp(body.app), at: Date.now(), state: keepState(old, alerts)
+      }));
+      return out({ok: true, n: alerts.length}, 200);
+    }
+
+    /* ここから下は、登録ずみのあて先を1つ指して行うもの */
+    if (typeof body.endpoint !== 'string' || !body.endpoint || body.endpoint.length > 2048) {
+      return out({ok: false, error: 'bad-endpoint'}, 400);
+    }
+    const key = await subKey(body.endpoint);
+
+    if (route === 'unsub') {
+      await kv.delete(key);
+      return out({ok: true}, 200);
+    }
+
+    const rec = await kv.get(key, 'json');
+    const have = !!(rec && rec.sub);
+
+    if (route === 'status') {
+      const cron = await kv.get('cron', 'json');
+      return out({
+        ok: true, registered: have,
+        n: have && Array.isArray(rec.alerts) ? rec.alerts.length : 0,
+        cron: cron || null
+      }, 200);
+    }
+
+    /* test: いますぐ1通送って、届くかどうかを確かめます */
+    if (!have) return out({ok: false, error: 'not-registered'}, 404);
+    const status = await sendPush({kv: kv, vapid: null, key: null, jwts: new Map()}, rec, {
+      t: '株価アラート', b: 'テストの通知です。この端末に届いています。', tag: 'test',
+      url: typeof rec.app === 'string' ? rec.app : ''
+    });
+    if (pushOk(status)) return out({ok: true, status: status}, 200);
+    if (pushGone(status)) await kv.delete(key);
+    return out({ok: false, error: 'push ' + status}, 502);
+  } catch (e) {
+    return out({ok: false, error: 'server'}, 500);
+  }
+}
+
 export default {
-  async fetch(request) {
+  async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
 
     if (request.method === 'OPTIONS') {
       return new Response(null, {status: 204, headers: cors(origin)});
     }
+    const here = new URL(request.url);
+
+    /* アラートの通知の窓口。中継とは別の道なので、先に分けます
+       (ここだけは POST も受けます)。 */
+    if (here.pathname.startsWith('/push/')) {
+      return handlePush(request, env, here, origin);
+    }
+
     if (request.method !== 'GET') {
       return deny('GET only', 405, origin);
     }
-    const here = new URL(request.url);
 
     /* ブラウザで直接開いたときの動作確認用。
        何も中継しないので、ALLOW_ORIGIN の判定より前に置いています。
@@ -20679,7 +22577,10 @@ export default {
       return new Response(
         '中継サーバーは動いています。\\n\\n' +
         'このURLをツールの「通信」欄に貼り付けてください。\\n' +
-        '中継できる取得先: ' + ALLOW.join(', ') + '\\n',
+        '中継できる取得先: ' + ALLOW.join(', ') + '\\n' +
+        (kvOf(env)
+          ? 'アラートの通知: 使えます(KV「ALERTS」がつながっています)。\\n'
+          : 'アラートの通知: まだ使えません(KV を ALERTS という名前でつなぐと使えます。中継はこのままで動きます)。\\n'),
         {status: 200, headers: Object.assign({'Content-Type': 'text/plain; charset=utf-8'}, cors(origin))}
       );
     }
@@ -20766,6 +22667,19 @@ export default {
     }
 
     return new Response(body, {status: upstream.status, headers: headers});
+  },
+
+  /* Cron Triggers(15分おき)から呼ばれる見回り。KV をつないでいなければ何もしません。 */
+  async scheduled(event, env, ctx) {
+    await runCron(env, event && event.scheduledTime);
+  },
+
+  /* テスト(tests/worker.test.js)から中の関数を呼ぶための出口。動作には関係しません。 */
+  _test: {
+    b64u, unb64u, pushEndpoint, cleanAlerts, keepState, subKey,
+    vapidKeys, vapidSign, vapidJwt, encryptPayload,
+    sma, rsi, darvas, crossState, dvBreakNow,
+    dayKey, parseYahoo, evalRow, judge, fmtPx, payloadFor, pickSymbols, runCron
   }
 };
 `;
@@ -24442,6 +26356,721 @@ async function runSelfTestsInner(){
   }
   test('アラート: お気に入りの更新とチャートの自動更新で、箱を抜けた足に1回だけ知らせる', () => dvAlert);
 
+  tgroup('ローソク足の形(v79)');
+  /* [始値, 高値, 安値, 終値] の並びから形を探し、「足の番号:種類」で返します */
+  const cdRun = rows => TA.candles(rows.map(r => r[0]), rows.map(r => r[1]), rows.map(r => r[2]), rows.map(r => r[3]))
+    .map(x => `${x.i}:${x.k}`).join(' ');
+  /* 8本続けて下げる陰線(上げる陽線)。値幅は2・実体は1.5。最後の足(7本目)は 始値106・終値104.5(始値114・終値115.5) */
+  const CD_DN = Array.from({length: 8}, (_, i) => [120 - 2 * i, 120.25 - 2 * i, 118.25 - 2 * i, 118.5 - 2 * i]);
+  const CD_UP = Array.from({length: 8}, (_, i) => [100 + 2 * i, 101.75 + 2 * i, 99.75 + 2 * i, 101.5 + 2 * i]);
+  /* 6本の横ばい(値幅1) */
+  const CD_FLAT = Array.from({length: 6}, () => [100, 100.6, 99.6, 100.2]);
+  const v79Bars = rows => rows.map((r, i) => { const t = new Date(2024, 0, 1 + i);
+    return {t, y: t.getFullYear(), mo: t.getMonth() + 1, d: t.getDate(), o: r[0], h: r[1], l: r[2], c: r[3], v: r[4] == null ? 1000 : r[4]}; });
+  test('ローソク足: 下げのあとの陽の包み足・陽のはらみ足・たくり線・明けの明星(買いの形)', () => {
+    eq(cdRun(CD_DN), '', '下げ続けているだけで形を出した');
+    eq(cdRun(CD_DN.concat([[104.4, 106.6, 104.3, 106.5]])), '8:engU', '陽の包み足');
+    eq(cdRun(CD_DN.concat([[104.6, 106.6, 104.3, 106.5]])), '', '前の陰線の終値より上で始まった(包んでいない)');
+    eq(cdRun(CD_DN.concat([[104.8, 105.5, 104.7, 105.4]])), '8:harU', '陽のはらみ足');
+    eq(cdRun(CD_DN.concat([[104.8, 106.1, 104.7, 106.05]])), '', '前の陰線からはみ出した(はらんでいない)');
+    eq(cdRun(CD_DN.concat([[104.3, 104.55, 102.3, 104.5]])), '8:hammer', 'たくり線');
+    eq(cdRun(CD_DN.concat([[104.2, 104.3, 103.9, 104.0], [104.3, 105.7, 104.2, 105.6]])), '9:mornS', '明けの明星');
+    eq(cdRun(CD_DN.concat([[104.2, 104.3, 103.9, 104.0], [104.3, 105.3, 104.2, 105.2]])), '', '3本目が1本目の実体の半分まで戻していない');
+    /* 同じ形の足でも、上げのあとなら買いの形にしません */
+    eq(cdRun(CD_UP.concat([[115.3, 115.55, 113.3, 115.5]])), '', '上げのあとの長い下ヒゲ');
+    return true;
+  });
+  test('ローソク足: 上げのあとの陰の包み足・陰のはらみ足・流れ星・宵の明星(売りの形)', () => {
+    eq(cdRun(CD_UP), '', '上げ続けているだけで形を出した');
+    eq(cdRun(CD_UP.concat([[115.6, 115.7, 113.4, 113.5]])), '8:engD', '陰の包み足');
+    eq(cdRun(CD_UP.concat([[115.2, 115.3, 114.5, 114.6]])), '8:harD', '陰のはらみ足');
+    eq(cdRun(CD_UP.concat([[115.6, 118.0, 115.55, 115.8]])), '8:star', '流れ星');
+    eq(cdRun(CD_UP.concat([[115.8, 116.1, 115.7, 116.0], [115.7, 115.8, 114.4, 114.5]])), '9:eveS', '宵の明星');
+    eq(cdRun(CD_DN.concat([[104.4, 106.8, 104.35, 104.6]])), '', '下げのあとの長い上ヒゲ');
+    return true;
+  });
+  test('ローソク足: 赤三兵・黒三兵は、すでに上げ(下げ)が続いたあとでは数えない', () => {
+    const sol = [[100.3, 101.4, 100.2, 101.3], [100.9, 102.1, 100.8, 102.0], [101.6, 102.9, 101.5, 102.8]];
+    const crow = [[100.1, 100.2, 99.0, 99.1], [99.5, 99.6, 98.3, 98.4], [98.8, 98.9, 97.5, 97.6]];
+    eq(cdRun(CD_FLAT.concat(sol)), '8:sol3', '横ばいのあとの赤三兵');
+    eq(cdRun(CD_FLAT.concat(crow)), '8:crow3', '横ばいのあとの黒三兵');
+    /* ヒゲが長い(高値の近くで引けていない)ものは数えません */
+    eq(cdRun(CD_FLAT.concat([[100.3, 102.4, 100.2, 101.3], sol[1], sol[2]])), '', '上ヒゲの長い陽線が混じった');
+    eq(cdRun(Array.from({length: 11}, (_, i) => [100 + 2 * i, 101.75 + 2 * i, 99.75 + 2 * i, 101.5 + 2 * i])), '', '上げ続けたあとの陽線3本');
+    return true;
+  });
+  test('ローソク足: 窓(ふだんの値幅の3割以上あいたとき)と、上げ下げのあとの十字線', () => {
+    eq(cdRun(CD_UP.concat([[117, 117.6, 116.9, 117.5]])), '8:gapU', '上に窓');
+    eq(cdRun(CD_UP.concat([[116.2, 116.9, 116.1, 116.8]])), '', '小さなすき間を窓にした');
+    eq(cdRun(CD_DN.concat([[103, 103.1, 102.4, 102.5]])), '8:gapD', '下に窓');
+    eq(cdRun(CD_UP.concat([[116, 117, 115, 116.02]])), '8:doji', '十字線');
+    eq(cdRun(CD_FLAT.concat([[100.2, 100.7, 99.7, 100.21], [100.2, 100.7, 99.7, 100.21], [100.2, 100.7, 99.7, 100.21]])), '', '横ばいの中の十字線');
+    const all = TA.candles([1], [1], [1], [1]);
+    eq(all.length, 0, '1本');
+    eq(Object.keys(CANDLE_KINDS).every(k => CANDLE_KINDS[k].t && CANDLE_KINDS[k].d && CANDLE_KINDS[k].s.length === 1 && [1, 0, -1].includes(CANDLE_KINDS[k].dir)), true, '種類の表');
+    return true;
+  });
+  test('ローソク足: その足までの値だけで決まる(後出しなし)・値段の桁が違っても同じ・こわれた値で止まらない', () => {
+    const b = state.raw.bars, A = (k, m) => TA.candles(b.slice(0, k).map(x => x.o * m), b.slice(0, k).map(x => x.h * m), b.slice(0, k).map(x => x.l * m), b.slice(0, k).map(x => x.c * m));
+    const full = A(b.length, 1);
+    eq(full.length > 5, true, 'サンプルで形が出ない: ' + full.length);
+    for(const k of [40, 121, 233, b.length - 1])
+      eq(JSON.stringify(A(k, 1)), JSON.stringify(full.filter(x => x.i < k)), `${k}本目までで切ると変わる`);
+    eq(JSON.stringify(A(b.length, 2)), JSON.stringify(full), '値段を2倍にすると変わる');
+    eq(JSON.stringify(A(b.length, 1 / 64)), JSON.stringify(full), '値段を64分の1にすると変わる');
+    eq(full.every(x => owns(CANDLE_KINDS, x.k) && CANDLE_KINDS[x.k].dir === x.dir && CANDLE_KINDS[x.k].len === x.len && x.i >= 5), true, '返り値の形');
+    eq(full.every((x, i) => !i || full[i - 1].i <= x.i), true, '古い順');
+    const bad = TA.candles([1, null, 3, NaN, 5, 6, 7, 8], [2, 3, null, 5, 6, 7, 8, 9], [0, 1, 2, 3, undefined, 5, 6, 7], [1, 2, 3, 4, 5, '6', 7, 8]);
+    eq(Array.isArray(bad), true, '欠けた値');
+    eq(TA.candles(new Array(30).fill(5), new Array(30).fill(5), new Array(30).fill(5), new Array(30).fill(5)).length, 0, '値動きのない銘柄');
+    eq(state.ind.candle.length, full.length, 'チャートの計算に入っていない');
+    return true;
+  });
+  test('ローソク足: 判定の欄・依頼文に同じ文を出し、「このシグナルは効いているのか」でも数える', () => {
+    const rows = CD_DN.concat([[104.4, 106.6, 104.3, 106.5], [106.4, 106.9, 106.0, 106.6]]);
+    const ind = {o: rows.map(r => r[0]), h: rows.map(r => r[1]), l: rows.map(r => r[2]), c: rows.map(r => r[3])};
+    ind.candle = TA.candles(ind.o, ind.h, ind.l, ind.c);
+    const v = bandAs(bandBars(rows.length), ind, () => cdInfo());
+    eq(v.now.length, 0, '最新の足には出ていない');
+    eq(v.recent.map(x => x.k).join(','), 'engU', '最近の形');
+    eq(/はっきりした形は出ていません/.test(v.lines[0]), true, '最新の足の文: ' + v.lines[0]);
+    eq(/最近の形\(直近10本・新しい順\): 2026\/01\/09 陽の包み足\(買いの形\)・1本前/.test(v.lines[1]), true, '最近の形の文: ' + v.lines[1]);
+    eq(/買いの形 1回・売りの形 0回・十字線 0回/.test(v.lines[2]), true, '数の文: ' + v.lines[2]);
+    const now = bandAs(bandBars(9), Object.assign({}, ind, {candle: ind.candle.slice(0, 1), c: ind.c.slice(0, 9)}), () => cdInfo());
+    eq(/いちばん新しい足\(2026\/01\/09\)に出た形: 陽の包み足\(買いの形\) — 下げのあと/.test(now.lines[0]), true, '最新の足に出たとき: ' + now.lines[0]);
+    eq(bandAs(bandBars(3), {c: [1, 2, 3]}, () => cdInfo()).lines.length, 0, '計算が無いのに行を出した');
+    /* 本物の画面で */
+    const t = aiPrompt({}).text, w = cdInfo();
+    eq(t.includes('ローソク足の形(アプリの判定)') && t.includes(w.lines[1]), true, '依頼文に無い');
+    const want = state.ind.candle.filter(x => x.k === 'engU').map(x => x.i);
+    const r = RULES.find(x => x.k === 'cd_engU');
+    eq(!!r && r.dir === 1 && r.t === 'ローソク足: 陽の包み足' && JSON.stringify(r.fn(state.ind)) === JSON.stringify(want), true, '効き目の表のルール');
+    eq(RULES.filter(x => x.k.indexOf('cd_') === 0).length, 12, '向きのある12種類');
+    eq(RULES.some(x => x.k === 'cd_doji'), false, '十字線は向きが無いので入れない');
+    eq(new Set(RULES.map(x => x.k)).size, RULES.length, 'ルールの名前が重なった');
+    return true;
+  });
+  {
+    let cdUi;
+    const keepT = state.toggles.candle, keepGo = patGoChart, keepV = [state.i0, state.i1], keepDraw = drawCandles;
+    try{
+      let went = 0;
+      patGoChart = () => { went++; };
+      setToggle('candle', false);
+      /* 形が出ている足が見える範囲にします */
+      const L = state.ind.candle, last = L[L.length - 1];
+      state.i0 = Math.max(0, last.i - 40); state.i1 = Math.min(state.raw.bars.length - 1, last.i + 5);
+      renderSignals(); redraw();
+      const v = cdInfo(), box = $('#cdList'), chip = $('.chip[data-t="candle"]');
+      const rec = () => {
+        const cv2 = document.createElement('canvas'), g = cv2.getContext('2d'), log = {fill: 0, stroke: 0};
+        const f = g.fill.bind(g), s = g.stroke.bind(g);
+        g.fill = (...a) => { log.fill++; return f(...a); };
+        g.stroke = (...a) => { log.stroke++; return s(...a); };
+        drawCandles(g);
+        return log;
+      };
+      const vis = L.filter(x => x.i >= state.i0 - 1 && x.i <= state.i1 + 1);
+      if(!chip) cdUi = 'チップがない';
+      else if(!box.textContent.includes(v.lines[2])) cdUi = '欄の中身: ' + box.textContent.slice(0, 60);
+      else if($$('#cdList .cdrec li').length !== v.recent.length) cdUi = '最近の形の一覧';
+      else if(!/印を付ける/.test($('#cdShow').textContent)) cdUi = 'ボタンの文言: ' + $('#cdShow').textContent;
+      else if(rec().fill + rec().stroke !== 0) cdUi = '切っているのに描いた';
+      else{
+        let painted = 0;
+        drawCandles = g => { painted++; return keepDraw(g); };
+        $('#cdShow').click();
+        drawCandles = keepDraw;
+        const L2 = rec();
+        if(!state.toggles.candle || chip.getAttribute('aria-pressed') !== 'true') cdUi = '押してもチップが入らない';
+        else if(went !== 1) cdUi = 'チャートの画面へ移らない';
+        else if(!painted) cdUi = 'チャートを描くときに印を描いていない';
+        else if(!/印を消す/.test($('#cdShow').textContent)) cdUi = 'ボタンの文言(消す)';
+        else if(!vis.length || L2.fill !== vis.filter(x => x.dir).length || L2.stroke !== vis.filter(x => !x.dir).length) cdUi = `印の数 ${L2.fill}+${L2.stroke} / ${vis.length}`;
+        else if(!/足の形/.test($('#legend') ? $('#legend').textContent : '足の形')) cdUi = '凡例にない';
+        else if(!reportLegend(reportPanelList()).main.some(s2 => s2.startsWith('ローソク足の形: 足の下の赤い▲'))) cdUi = 'PDFの図の見方にない';
+        else if(!CHIP_GROUPS[0].keys.includes('candle') || TOGGLE_DEFAULTS.candle !== false) cdUi = 'チップの束・既定';
+        else{
+          chip.click();
+          cdUi = !state.toggles.candle && /印を付ける/.test($('#cdShow').textContent) && rec().fill === 0 ? true : 'チップで切っても残る';
+        }
+      }
+    }catch(e){ cdUi = (e && e.message) || String(e); }
+    finally{ patGoChart = keepGo; drawCandles = keepDraw; setToggle('candle', keepT); [state.i0, state.i1] = keepV; renderSignals(); redraw(); }
+    test('ローソク足: 判定の欄に出し、ボタンとチップでチャートに印を付ける(凡例・PDFの図の見方にも)', () => cdUi);
+  }
+
+  tgroup('お気に入りの一括スキャン(v79)');
+  /* 終値の並びから足を作ります(始値・高値・安値も同じ値。出来高は vol) */
+  const scanBars = (closes, vol) => v79Bars(closes.map((c, i) => [c, c, c, c, vol ? vol[i] : 1000]));
+  test('スキャン: 直近3本に出たシグナルだけを、新しい順に(同じ種類は新しいほうだけ)', () => {
+    /* 37本横ばいのあと、3本続けて上げる → 38本目(2本前)でゴールデンクロスとMACDの上抜け */
+    const flat = new Array(37).fill(100);
+    const a = scanSignals(scanBars(flat.concat([101, 102, 103])));
+    const key = k => a.find(x => x.k === k);
+    eq(!!key('gc') && key('gc').ago === 2 && key('gc').dir === 1 && key('gc').t === 'ゴールデンクロス', true, 'ゴールデンクロス: ' + JSON.stringify(a));
+    eq(!!key('macdUp') && key('macdUp').ago === 2, true, 'MACDの上抜け');
+    eq(a.some(x => x.k === 'dc' || x.k === 'macdDn'), false, '出ていない売りを出した');
+    eq(a.every((x, i) => !i || a[i - 1].ago <= x.ago), true, '新しい順');
+    eq(a.some(x => x.k === 'vol2'), false, '出来高がふだん並みなのに、急増と言った');
+    /* 並びは、新しい足が先。同じ足なら、買い・売りが「注目」より先 */
+    const lastVol = m => flat.concat([101, 102, 103]).map((_, i) => i === 39 ? 1000 * m : 1000);
+    const c = scanSignals(scanBars(flat.concat([101, 102, 103]), lastVol(3)));
+    eq(c.map(x => x.k + ':' + x.ago).join(' '), 'vol2:0 gc:2 macdUp:2 dvUp:2 rsiHi:2', '並び');   /* 横ばいは箱になるので、箱の上抜けも出ます */
+    /* 出来高は、前の25本の平均の2倍から */
+    eq(scanSignals(scanBars(flat.concat([101, 102, 103]), lastVol(1.99))).some(x => x.k === 'vol2'), false, '1.99倍で急増と言った');
+    eq(scanSignals(scanBars(flat.concat([101, 102, 103]), lastVol(2))).find(x => x.k === 'vol2').t, '出来高が25日平均の2.0倍', '2倍');
+    /* さらに2本たつと、4本前のことなので出しません */
+    const b = scanSignals(scanBars(flat.concat([101, 102, 103, 104, 105])));
+    eq(b.some(x => x.k === 'gc' || x.k === 'macdUp'), false, '4本前のシグナルを出した: ' + JSON.stringify(b));
+    eq(scanSignals(scanBars(new Array(29).fill(100))).length, 0, '足が30本ないとき');
+    eq(scanSignals(null).length + scanSignals([]).length, 0, '足が無いとき');
+    return true;
+  });
+  test('スキャン: 6か月の高値更新・出来高の急増・ローソク足の形も拾い、逆張りの目安は「注目」にする', () => {
+    /* 61本横ばいのあと、3本続けて高値を更新。最後の足だけ出来高3倍 */
+    const cl = new Array(61).fill(100).concat([101, 102, 103]), vol = cl.map((_, i) => i === cl.length - 1 ? 3000 : 1000);
+    const a = scanSignals(scanBars(cl, vol)), key = k => a.find(x => x.k === k);
+    eq(a.filter(x => x.k === 'hi').length, 1, '高値更新は1つにまとめる');
+    eq(key('hi').ago === 0 && key('hi').dir === 1, true, '高値更新は最新の足');
+    eq(!!key('vol2') && key('vol2').dir === 0 && key('vol2').ago === 0 && key('vol2').t === '出来高が25日平均の3.0倍', true, '出来高: ' + JSON.stringify(key('vol2')));
+    eq(!!key('rsiHi') && key('rsiHi').dir === 0, true, 'RSIは注目として: ' + JSON.stringify(a.map(x => x.k)));
+    /* 安値更新は売り */
+    const dn = scanSignals(scanBars(new Array(61).fill(100).concat([99, 98, 97])));
+    eq(!!dn.find(x => x.k === 'lo' && x.dir === -1 && x.ago === 0) && !dn.some(x => x.k === 'hi'), true, '安値更新');
+    /* ローソク足の形(下げのあとの陽の包み足が最新の足) */
+    const rows = Array.from({length: 30}, () => [130, 131, 129, 130]).concat(CD_DN, [[104.4, 106.6, 104.3, 106.5]]);
+    const cd = scanSignals(v79Bars(rows)).find(x => x.k === 'cd_engU');
+    eq(!!cd && cd.t === '陽の包み足' && cd.dir === 1 && cd.ago === 0, true, 'ローソク足の形: ' + JSON.stringify(cd));
+    return true;
+  });
+  let scanQ = '(未完了)';
+  {
+    const keepY = fetchYahoo;
+    try{
+      fetchYahoo = async () => ({name: 'テスト銘柄', currency: 'JPY', bars: scanBars(new Array(37).fill(100).concat([101, 102, 103]))});
+      const q = await quoteFor('7203.T', 'テスト銘柄');
+      scanQ = Array.isArray(q.sig) && q.sig.some(x => x.k === 'gc' && x.ago === 2) ? true : '値の更新にシグナルが付かない: ' + JSON.stringify(q.sig);
+    }catch(e){ scanQ = (e && e.message) || String(e); }
+    finally{ fetchYahoo = keepY; }
+  }
+  test('スキャン: 「値を更新」で取った足から計算する(追加の通信なし)', () => scanQ);
+  test('スキャン: お気に入りの欄に、シグナルが出た銘柄だけを並べ、買い・売りで絞れる', () => {
+    const keep = {favs: Book.favs.slice(), rows: watchRows, tidy: favTidy, dir: favScanDir};
+    try{
+      const box = $('#favScan');
+      Book.favs = [{code: '1111', name: 'A社'}, {code: '2222', name: XSS}, {code: '3333', name: 'C社'}, {code: '4444', name: 'D社'}];
+      watchRows = []; favTidy = false; favScanDir = 0;
+      renderBook();
+      eq(!box.classList.contains('hide') && /「値を更新」を押すと/.test(box.textContent) && !box.querySelector('.fsitem'), true, '取る前の案内: ' + box.textContent.slice(0, 40));
+      const ev = (k, t, dir, ago) => ({k, t, dir, ago});
+      watchRows = [
+        {code: '1111', name: 'A社', sig: [ev('dc', 'デッドクロス', -1, 1)]},
+        {code: '2222', name: XSS, sig: [ev('gc', 'ゴールデンクロス', 1, 0), ev('vol2', '出来高が25日平均の2.4倍', 0, 0), ev('a', 'あ', 1, 1), ev('b', 'い', 1, 1), ev('c', 'う', 1, 2)]},
+        {code: '3333', name: 'C社', sig: []},
+        {code: '4444', name: 'D社', error: '取得できません'},
+        {code: '9999', name: '★なし', alertOnly: true, sig: [ev('gc', 'ゴールデンクロス', 1, 0)]}];
+      renderBook();
+      const codes = () => Array.from(box.querySelectorAll('.fsitem')).map(x => x.dataset.code).join(',');
+      eq(codes(), '2222,1111', 'シグナルの出た銘柄を新しい順に(★でない銘柄・取れなかった銘柄は出さない)');
+      eq(box.querySelector('.fsh .fn').textContent, '2', '件数');
+      const chips = Array.from(box.querySelector('.fsitem').querySelectorAll('.fsc')).map(x => x.textContent);
+      eq(chips.join('|'), '買 ゴールデンクロス・最新の足|出来高が25日平均の2.4倍・最新の足|買 あ・1本前|買 い・1本前|ほか1件', '札の文');
+      eq(!!box.querySelector('.fsc.wup') && !!box.querySelector('.fsitem[data-code="1111"] .fsc.wdn'), true, '買い・売りの色');
+      box.querySelector('[data-scan="-1"]').click();
+      eq(codes() + '/' + box.querySelector('[data-scan="-1"]').getAttribute('aria-pressed'), '1111/true', '売りで絞る');
+      box.querySelector('[data-scan="1"]').click();
+      eq(codes(), '2222', '買いで絞る');
+      eq(Array.from(box.querySelector('.fsitem').querySelectorAll('.fsc')).length, 4, '買いで絞ると、注目の札は出さない');
+      watchRows = [{code: '3333', name: 'C社', sig: []}];
+      renderBook();
+      eq(/買いのシグナルが出た銘柄はありません\(1銘柄を調べました\)/.test(box.textContent), true, '出ていないとき: ' + box.textContent.slice(0, 60));
+      favTidy = true; renderBook();
+      eq(box.classList.contains('hide'), true, '整理中は出さない');
+      favTidy = false; Book.favs = []; renderBook();
+      eq(box.classList.contains('hide'), true, 'お気に入りが無いとき');
+      Book.favs = [{code: '2222', name: XSS}];
+      watchRows = [{code: '2222', name: XSS, sig: [ev('gc', XSS, 1, 0)]}]; favScanDir = 0;
+      renderBook();
+      return noInjection('#favScan', 'スキャンの行');
+    } finally {
+      Book.favs = keep.favs; watchRows = keep.rows; favTidy = keep.tidy; favScanDir = keep.dir;
+      renderBook();
+    }
+  });
+
+  tgroup('損切りと株数の計算(v79)');
+  test('損切り: 失う金額が決めた額に収まる株数(単位に切り下げ)・損益比・必要な勝率', () => {
+    const r = riskCalc({entry: 1000, stop: 950, target: 1150, risk: 30000, unit: 100});
+    eq([r.per, r.pct, r.shares, r.cost, r.loss, r.unitLoss, r.gainPer, r.gainPct, r.rr, r.need, r.gain].join(','), '50,5,600,600000,30000,5000,150,15,3,25,90000', '基本');
+    eq(riskCalc({entry: 1000, stop: 930, risk: 30000, unit: 100}).shares, 400, '428株は400株に切り下げ');
+    eq(riskCalc({entry: 1000, stop: 930, risk: 30000, unit: 1}).shares, 428, '1株単位');
+    eq(riskCalc({entry: 1000, stop: 930, risk: 30000}).shares, 428, '単位が無ければ1株');
+    /* 1000 ÷ (1.1 − 1) は 9999.99… になります。1株減らしません */
+    eq(riskCalc({entry: 1.1, stop: 1, risk: 1000, unit: 1}).shares, 10000, '小数の誤差');
+    const z = riskCalc({entry: 5000, stop: 4500, risk: 30000, unit: 100});
+    eq(z.shares + ',' + z.unitLoss + ',' + z.loss, '0,50000,0', '1単位も買えないとき');
+    const nr = riskCalc({entry: 1000, stop: 950});
+    eq(nr.shares === undefined && nr.per === 50 && nr.rr === undefined, true, '金額が無ければ株数は出さない');
+    eq(/買う値段を入れて/.test(riskCalc({stop: 950}).err) && /損切りの値段を入れて/.test(riskCalc({entry: 1000}).err), true, '欄が空');
+    eq(/より下にして/.test(riskCalc({entry: 1000, stop: 1000, risk: 1}).err) && /より下にして/.test(riskCalc({entry: 1000, stop: 1100}).err), true, '損切りが買う値段以上');
+    eq(/0より大きく/.test(riskCalc({entry: 1000, stop: -5}).err), true, '損切りが0以下');
+    const t = riskCalc({entry: 1000, stop: 950, target: 990, risk: 30000, unit: 100});
+    eq(/より上にして/.test(t.tErr) && t.rr === undefined && t.shares === 600, true, '目標が買う値段より下');
+    eq(riskCalc({entry: 1000, stop: 950, target: 1025}).rr, 0.5, '益より損が大きい取引');
+    eq(rkNum(2610.5256) + '|' + rkNum(123.456) + '|' + rkNum(1.23456) + '|' + rkNum(NaN), '2610.5|123.46|1.2346|', '欄に入れる数');
+    return true;
+  });
+  test('損切り: 候補(箱の下限・ATRの2倍下・直近の安値・移動平均・パターン)は、終値より下(目標は上)だけ', () => {
+    const n = 30, c = Array.from({length: n}, (_, i) => 100 + i), h = c.map(v => v + 1), l = c.map(v => v - 1);
+    const ind = {c, h, l, atr: new Array(n).fill(4), ma: [c, c.map(v => v - 5), c.map(v => v - 9)],
+      darvas: {boxes: [{top: 135, bot: 120, out: 0, end: -1}], cur: null}};
+    const keepP = patSelected;
+    try{
+      patSelected = () => ({name: '逆三尊', tone: 'bull', inval: 110, target: 150});
+      const K = bandAs(bandBars(n), ind, () => riskCands());
+      eq(K.last + ',' + K.atr, '129,4', '終値とATR');
+      eq(K.stops.map(x => `${x.k}=${x.v}`).join(' '), 'box=120 atr=121 low=109 ma=124 pat=110', '損切りの候補');
+      eq(K.targets.map(x => `${x.k}=${x.v}`).join(' '), 'box=135 pat=150 hi=130', '目標の候補');
+      eq(K.stops.find(x => x.k === 'ma').t, `MA${P.ma[1]}`, '移動平均の名前');
+      /* 上に抜けた直後は、抜けた箱の上限が損切りの線。売りのパターンは使いません */
+      patSelected = () => ({name: '三尊', tone: 'bear', inval: 200, target: 90});
+      const K2 = bandAs(bandBars(n), Object.assign({}, ind, {darvas: {boxes: [{top: 125, bot: 120, out: 1, end: 28}], cur: null}}), () => riskCands());
+      eq(K2.stops.map(x => `${x.t}=${x.v}`).join(' '), `抜けた箱の上限=125 ATRの2倍下=121 直近20本の安値=109 MA${P.ma[1]}=124`, '上に抜けたあと');
+      eq(K2.targets.map(x => x.k).join(','), 'hi', '売りのパターンの目標は出さない');
+      /* 終値より上の「損切り」は候補にしません */
+      const K3 = bandAs(bandBars(n), Object.assign({}, ind, {ma: [c, c.map(v => v + 5), c], darvas: {boxes: [{top: 150, bot: 140, out: 0, end: -1}], cur: null}}), () => riskCands());
+      eq(K3.stops.some(x => x.k === 'ma' || x.k === 'box'), false, '終値より上を損切りの候補にした');
+      return true;
+    } finally { patSelected = keepP; }
+  });
+  test('損切り: 欄に終値を入れ、候補を押すと入り、株数が出る(金額と単位は覚える・銘柄が変わると値段は入れ直す)', () => {
+    const keepS = Store.get('risk', null), keepK = Risk.key;
+    const ids = ['#rkEntry', '#rkStop', '#rkTarget', '#rkRisk', '#rkUnit'], keepV = ids.map(s => $(s).value);
+    const type = (sel, v) => { const el = $(sel); el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); };
+    try{
+      Store.del('risk'); Risk.key = ''; ids.forEach(s => { $(s).value = ''; });
+      renderRisk();
+      const K = riskCands();
+      eq($('#rkEntry').value, rkNum(K.last), '買う値段に終値');
+      eq($('#rkUnit').value, isJpCode(state.raw.code) ? '100' : '1', '売買の単位');
+      eq(/損切りの値段を入れて/.test($('#rkOut').textContent), true, '案内: ' + $('#rkOut').textContent);
+      eq($$('#rkCand [data-rk="stop"]').length, K.stops.length, '損切りの候補の数');
+      eq(K.stops.length > 0 && K.stops.every(x => x.v < K.last) && K.targets.every(x => x.v > K.last), true, '候補の向き');
+      $('#rkCand [data-rk="stop"]').click();
+      eq($('#rkStop').value, rkNum(K.stops[0].v), '候補を押すと入る');
+      eq(/1株あたりの損失/.test($('#rkOut').textContent) && /「失ってよい金額」を入れると/.test($('#rkOut').textContent), true, '金額が無いとき');
+      eq(Array.from($$('#rkCand [data-rk="target"]')).some(b => /損益比 1:2 の値段/.test(b.textContent)), true, '損益比1:2の候補');
+      type('#rkRisk', '30,000');
+      const q = Risk.read(), r = riskCalc(q);
+      eq(q.risk, 30000, '桁区切りを読む');
+      eq($('#rkOut').textContent.includes(`買える株数: ${r.shares.toLocaleString('ja-JP')}株`), true, '株数: ' + $('#rkOut').textContent.slice(0, 120));
+      eq(Store.get('risk', {}).amt, 30000, '金額を覚える');
+      type('#rkUnit', '10');
+      eq(Store.get('risk', {})[Risk.unitKind()], 10, '単位を覚える');
+      type('#rkTarget', String(Math.round(K.last * 1.2)));
+      eq(/損益比 1 : \d/.test($('#rkOut').textContent) && /必要な勝率/.test($('#rkOut').textContent), true, '目標を入れると損益比');
+      type('#rkStop', String(Math.round(K.last * 2)));
+      eq(/より下にして/.test($('#rkOut').textContent), true, '損切りが上のとき');
+      /* 同じ銘柄の描き直しでは、入れた値を残します */
+      type('#rkStop', '1');
+      renderSignals();
+      eq($('#rkStop').value, '1', '描き直しで値が消えた');
+      /* 銘柄が変わると、値段は入れ直し、金額と単位は覚えたまま */
+      bandAs(state.raw.bars, state.ind, () => { state.raw.code = '7203'; renderRisk(); });
+      eq($('#rkStop').value + '|' + $('#rkRisk').value + '|' + $('#rkUnit').value, '|30,000|100', '銘柄が変わったとき');
+      eq(/失ってよい金額\(1回の取引・円\)/.test($('#rkRiskLab').textContent), true, '金額の欄の名前: ' + $('#rkRiskLab').textContent);
+      /* CSV は、どれもコードが 'CSV'。名前が違えば別の銘柄として、値段を入れ直します */
+      const asCsv = (name, fn) => bandAs(state.raw.bars, state.ind, () => { state.raw.code = 'CSV'; state.raw.name = name; renderRisk(); return fn ? fn() : null; });
+      asCsv('a.csv', () => type('#rkStop', '5'));
+      asCsv('a.csv');
+      eq($('#rkStop').value, '5', '同じCSVの描き直しで値が消えた');
+      asCsv('b.csv');
+      eq($('#rkStop').value, '', '別のCSVに替えても、前の損切りの値段が残った');
+      return true;
+    } finally {
+      if(keepS === null) Store.del('risk'); else Store.set('risk', keepS);
+      ids.forEach((s, i) => { $(s).value = keepV[i]; });
+      Risk.key = keepK;
+      renderRisk();
+    }
+  });
+  tgroup('足ごとの向き(v79)');
+  /* 終値の並びから、高値=終値+1・安値=終値−1 で5項目を見ます */
+  const tfOf = (c, pr) => tfRead(c, c.map(v => v + 1), c.map(v => v - 1), pr || TF_PRESET.day);
+  const TF_UP = Array.from({length: 120}, (_, i) => 100 * Math.pow(1.01, i));        /* だんだん勢いを増して上げる */
+  const TF_DN = Array.from({length: 110}, (_, i) => 300 - 100 * Math.pow(1.01, i));  /* だんだん勢いを増して下げる */
+  test('足ごとの向き: 5項目(並び・中期線・MACD・RSI・雲)を足し合わせる。足りない項目は数えない', () => {
+    const vs = r => TF_ITEMS.map(([k]) => r.items[k].v).join(',');
+    const U = tfOf(TF_UP), D = tfOf(TF_DN);
+    eq(vs(U) + '|' + U.score + '/' + U.of + '|' + U.v + '|' + U.word, '1,1,1,1,1|5/5|1|上向き', '上げ続ける値');
+    eq(vs(D) + '|' + D.score + '/' + D.of + '|' + D.v + '|' + D.word, '-1,-1,-1,-1,-1|-5/5|-1|下向き', '下げ続ける値');
+    eq(/短期>中期>長期/.test(U.items.ma.t) && /雲の上/.test(U.items.ich.t) && /RSI 100\(買われすぎ\)/.test(U.items.rsi.t), true, '言い方');
+    /* 30本: 長期線・MACD・雲は計算できない → 3項目だけで */
+    const S = tfOf(TF_UP.slice(0, 30));
+    eq(vs(S) + '|' + S.of + '|' + S.word, '1,1,,1,|3|上向き', '30本(短期線と中期線だけで並びを見る)');
+    eq(/長期線は足が足りません/.test(S.items.ma.t), true, '並びの注記');
+    /* 10本: 2項目未満 → 向きは言わない */
+    const T = tfOf(TF_UP.slice(0, 10));
+    eq(T.v === null && T.word === '足が足りません' && T.of < 3, true, '10本: ' + T.word + '/' + T.of);
+    /* どちらでもない: 横ばい */
+    const F = tfOf(new Array(120).fill(100));
+    eq(F.v + '|' + F.word, '0|中立', '横ばい: ' + vs(F));
+    /* 混ざったとき: 3つ上・2つ下 → やや上向き(1/5 = 0.2) */
+    eq(tfOf([]).v, null, '空');
+    return true;
+  });
+  test('足ごとの向き: 日足なら週足・月足、週足なら月足を、読み込んだ足をまとめて並べる(一言も付ける)', () => {
+    const keep = {raw: state.raw, ind: state.ind, iv: state.interval, cache: Tf.cache, P};
+    const mk = closes => v79Bars(closes.map(c => [c, c + 1, c - 1, c]));
+    try{
+      setPreset('1d');
+      const up = mk(Array.from({length: 800}, (_, i) => 100 * Math.pow(1.002, i)));
+      state.raw = {bars: up, name: 'x', code: '8267.T', currency: 'JPY', source: 'Yahoo Finance'};
+      state.interval = '1d'; Tf.cache = null;
+      state.ind = computeAll(up, {}, '1d');
+      let rows = tfRows();
+      eq(rows.map(r => r.label).join(','), '日足,週足,月足', '行');
+      eq(rows[0].n === 800 && rows[1].n > 100 && rows[1].n < 120 && rows[2].n >= 26 && rows[2].n <= 28, true, '足の数: ' + rows.map(r => r.n).join(','));
+      eq(rows.map(r => r.v).join(','), '1,1,1', '向き');
+      eq(tfSummary(rows), '日足・週足・月足がそろって上向きです。', '一言');
+      eq(rows[2].items.ich.v === null && rows[2].items.macd.v === null && rows[2].of === 3, true, '月足は足が足りない項目がある');
+      /* 別に取った10年分があれば、それで計算します(銘柄が同じときだけ) */
+      const dn = mk(TF_DN);
+      Tf.cache = {code: '8267.T', week: dn, month: dn};
+      rows = tfRows();
+      eq(rows.map(r => r.ext + ':' + r.v).join(','), 'false:1,true:-1,true:-1', '別に取った足');
+      eq(tfSummary(rows), '日足は上向きですが、週足・月足は下向きです(大きな下げの流れの中の、戻りの形)。', '戻りの形');
+      Tf.cache = {code: 'ほかの銘柄', week: dn, month: dn};
+      eq(tfRows().map(r => r.ext).join(','), 'false,false,false', 'ほかの銘柄の足を使った');
+      Tf.cache = null;
+      /* 依頼文に入れる行 */
+      const L = tfLines();
+      eq(L.length === 5 && /^日足\(800本\): 上向き — 並び: /.test(L[0]) && /^月足\(\d+本\): 上向き/.test(L[2]) && L[3] === tfSummary(tfRows()), true, '依頼文の行: ' + L[0]);
+      /* 押し目の形 */
+      const dip = mk(Array.from({length: 800}, (_, i) => 100 * Math.pow(1.002, i) * (i > 770 ? 1 - (i - 770) * 0.004 : 1)));
+      state.raw = {bars: dip, name: 'x', code: '8267.T', currency: 'JPY', source: 'Yahoo Finance'};
+      state.ind = computeAll(dip, {}, '1d');
+      rows = tfRows();
+      eq(rows[0].v + '|' + tfSummary(rows), '-1|日足は下向きですが、週足・月足は上向きです(大きな上げの流れの中の、押し目の形)。', '押し目: ' + rows.map(r => r.v));
+      /* 週足のチャートなら、週足と月足 */
+      state.interval = '1wk';
+      eq(tfRows().map(r => r.label).join(','), '週足,月足', '週足のチャート');
+      state.interval = '1mo';
+      eq(tfRows().map(r => r.label).join(','), '月足', '月足のチャート');
+      eq(tfLines().length, 0, '1行だけなら依頼文に入れない');
+      state.interval = '15m';
+      eq(tfRows().map(r => r.label).join(','), '15分足,日足', '分足のチャート');
+      eq(tfSummary([{label: 'A', v: 1, word: '上向き'}, {label: 'B', v: 0, word: '中立'}]), '足によって向きが分かれています(A=上向き、B=中立)。', '分かれたとき');
+      eq(tfSummary([{label: 'A', v: 1}, {label: 'B', v: null}]), '', '比べる相手が無いとき');
+      return true;
+    } finally {
+      state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; Tf.cache = keep.cache; P = keep.P;
+    }
+  });
+  let tfUi = '(未完了)';
+  {
+    const keep = {raw: state.raw, ind: state.ind, iv: state.interval, cache: Tf.cache, msg: Tf.msg, P, fy: fetchYahoo};
+    const mk = closes => v79Bars(closes.map(c => [c, c + 1, c - 1, c]));
+    try{
+      setPreset('1d');
+      const up = mk(TF_UP.concat(TF_UP.map(v => v * 3.3)));   /* 240本: 週足・月足は足りない項目が出る */
+      state.raw = {bars: up, name: 'x', code: '8267.T', currency: 'JPY', source: 'Yahoo Finance'};
+      state.interval = '1d'; Tf.cache = null; Tf.msg = '';
+      state.ind = computeAll(up, {}, '1d');
+      renderTf();
+      const box = $('#tfBox'), calls = [];
+      const rowsN = () => box.querySelectorAll('tbody tr').length;
+      if(box.classList.contains('hide') || rowsN() !== 3) tfUi = '表の行: ' + rowsN();
+      else if(!box.querySelector('#tfFetch')) tfUi = '足りないのに、取りに行くボタンが無い';
+      else if(!/足が足りない項目/.test(box.textContent)) tfUi = '足りない項目の注記が無い';
+      else{
+        const dn = mk(TF_DN);
+        fetchYahoo = async (sym, range, iv) => { calls.push([sym, range, iv].join('/')); return {bars: dn}; };
+        await tfFetch();
+        const rows = tfRows();
+        if(calls.join(' ') !== '8267.T/10y/1wk 8267.T/10y/1mo') tfUi = '取りに行く先: ' + calls.join(' ');
+        else if(!Tf.cache || Tf.cache.code !== '8267.T' || rows[1].v !== -1 || !rows[1].ext) tfUi = '取った足で計算していない';
+        else if(box.querySelector('#tfFetch') || !/別に取った10年分/.test(box.textContent)) tfUi = '取ったあとの表示';
+        else{
+          /* 取れなかったら、前の結果を残して、そのことを言います */
+          Tf.cache = null;
+          fetchYahoo = async () => { throw new Error('時間切れ'); };
+          await tfFetch();
+          if(Tf.cache !== null || !/取得できませんでした\(時間切れ\)/.test(box.textContent)) tfUi = '取れなかったとき: ' + box.textContent.slice(-60);
+          else{
+            /* CSV には取りに行く先がありません */
+            state.raw.source = 'CSV: x.csv'; Tf.msg = '';
+            renderTf();
+            if(tfCanFetch() || box.querySelector('#tfFetch') || !/期間を「5年」などにすると増えます/.test(box.textContent)) tfUi = 'CSVなのに取りに行くボタン';
+            else{
+              state.interval = '1mo';
+              renderTf();
+              tfUi = box.classList.contains('hide') ? true : '1行しか無いのに出した';
+            }
+          }
+        }
+      }
+    }catch(e){ tfUi = (e && e.message) || String(e); }
+    finally{
+      fetchYahoo = keep.fy;
+      state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; Tf.cache = keep.cache; Tf.msg = keep.msg; P = keep.P;
+      renderTf();
+    }
+  }
+  test('足ごとの向き: 表に出し、足りないときだけボタンで10年分の週足・月足を取りに行く', () => tfUi);
+  test('足ごとの向き: 本物の画面で、シグナル判定の欄と依頼文に出る', () => {
+    const rows = tfRows(), box = $('#tfBox');
+    eq(rows.length, 3, 'サンプル(日足)は3行');
+    eq(box.querySelectorAll('tbody tr').length, 3, '表の行');
+    eq(box.parentElement.id, 'sigCard', 'シグナル判定の欄の中');
+    eq(box.querySelector('tbody th').textContent + '|' + box.querySelector('tbody td.tfv').textContent, '日足|' + rows[0].word, '1行目');
+    const t = aiPrompt({}).text;
+    eq(t.includes('足ごとの向き(同じ5項目で並べたもの)') && t.includes(tfLines()[0]), true, '依頼文に無い');
+    return true;
+  });
+
+  tgroup('売買ルールの通し成績(v79)');
+  test('通し成績: 合図の次の足の始値で売買し、最後まで持っていれば最後の終値で評価する', () => {
+    const d = {o: [10, 10, 11, 12, 13, 12, 11, 10, 12, 14], c: [10, 11, 12, 13, 12, 11, 10, 12, 14, 15]};
+    /* 買いの合図1本目 → 2本目の始値11で買い。売りの合図4本目 → 5本目の始値12で売り。
+       買いの合図7本目 → 8本目の始値12で買い。売りの合図なし → 最後の終値15で評価(保有中) */
+    const r = btRun(d, [1, 7], [4]);
+    const s = t => `${t.ei}@${t.ep}→${t.xi}@${t.xp}:${t.ret.toFixed(2)}/${t.bars}${t.open ? '*' : ''}`;
+    eq(r.trades.map(s).join(' '), '2@11→5@12:9.09/3 8@12→9@15:25.00/1*', '取引');
+    eq([r.n, r.wins, r.win, r.total.toFixed(3), r.avg.toFixed(3), r.dd.toFixed(3), r.expo.toFixed(2), r.open].join(','), '2,2,100,36.364,17.045,7.692,55.56,true', '成績');
+    /* 持っているあいだの買いの合図・持っていないあいだの売りの合図は無視 */
+    eq(btRun(d, [1, 2, 3], [0, 4, 5]).trades.map(s).join(' '), '2@11→5@12:9.09/3', '重なった合図');
+    /* 同じ足に買いと売りの合図が出たら、買いません */
+    eq(btRun(d, [1], [1]).n, 0, '同じ足の買いと売り');
+    /* 最後の足の合図では売買できません(次の足が無い) */
+    eq(btRun(d, [9], []).n, 0, '最後の足の買い');
+    eq(btRun(d, [1], [9]).trades.map(s).join(' '), '2@11→9@15:36.36/7*', '最後の足の売り');
+    /* 負けた取引 */
+    const lose = btRun(d, [3], [5]);
+    eq(lose.trades.map(s).join(' ') + '|' + lose.wins + '|' + lose.total.toFixed(2), '4@13→6@11:-15.38/2|0|-15.38', '負け');
+    const none = btRun(d, [], [4]);
+    eq([none.n, none.win, none.total, none.avg, none.dd, none.expo].join(','), '0,,0,,0,0', '合図が無いとき');
+    const h = btHold(d);
+    eq(h.total.toFixed(2) + '|' + h.dd.toFixed(3), '50.00|23.077', '持ち続けた場合');
+    eq(btHold({o: [1], c: [1]}), null, '1本だけ');
+    return true;
+  });
+  test('通し成績: ダーバスは、抜けた箱の上限から始めて、箱ができるたびに引き上げる線で売る', () => {
+    const run = extra => { const a = dvArr(DV_UP.concat(extra)); return dvTrail({c: a.c, darvas: TA.darvas(a.h, a.l, a.c, 3)}); };
+    /* 7本目に箱1(上限100)を上抜け → 買い。線は100。12本目の終値99が線を割る → 売り */
+    eq(JSON.stringify(run([[101, 98, 99]])), '{"buy":[7],"sell":[12]}', '抜けた箱の上限を割った');
+    /* 12本目に箱2(上限104)も上抜け → 線を104に引き上げ。14本目の終値103が線を割る → 売り */
+    eq(JSON.stringify(run([[106, 103, 105], [105, 104, 104.5], [104.5, 102, 103]])), '{"buy":[7],"sell":[14]}', '上に抜けるたびに引き上げる');
+    eq(JSON.stringify(run([[106, 103, 105], [105, 104, 104.5]])), '{"buy":[7],"sell":[]}', '線の上にいるあいだは持つ');
+    eq(JSON.stringify(dvTrail({c: [1, 2], darvas: {boxes: []}})) + JSON.stringify(dvTrail({c: [1, 2]})), '{"buy":[],"sell":[]}{"buy":[],"sell":[]}', '箱が無いとき');
+    /* 買いは、箱を上に抜けた足だけ。線は下げない(売りは必ず買いのあと) */
+    const d = state.ind, t = dvTrail(d);
+    eq(t.buy.every(i => d.darvas.boxes.some(b => b.out > 0 && b.end === i)), true, '買いの足');
+    eq(t.sell.every((s2, k) => s2 > t.buy[k] && (k + 1 >= t.buy.length || t.buy[k + 1] > s2)), true, '買いと売りの順');
+    return true;
+  });
+  test('通し成績: 7つのルールを同じ期間で比べ、行を押すと取引が出る(銘柄が変わると計算し直しを促す)', () => {
+    const keep = {res: Bt.res, key: Bt.key, sel: Bt.sel, html: $('#btBody').innerHTML};
+    try{
+      $('#btBtn').click();
+      const res = Bt.res, d = state.ind, box = $('#btBody');
+      eq(res.rows.length, BT_RULES.length, 'ルールの数');
+      eq(new Set(res.rows.map(r => r.key)).size, 7, 'ルールが重なった');
+      const gc = res.rows.find(r => r.key === 'gc'), want = btRun(d, RULES.find(x => x.k === 'gc').fn(d), RULES.find(x => x.k === 'dc').fn(d));
+      eq(gc.n + '|' + gc.total, want.n + '|' + want.total, 'ゴールデンクロスの行');
+      eq(gc.n > 0, true, 'サンプルで取引が無い');
+      eq(Math.abs(gc.edge - (gc.total - btHold(d).total)) < 1e-9, true, '持ち続けとの差');
+      eq(res.rows.every(r => r.weak === (r.n < BT_MIN)), true, '回数の少ない行の印');
+      eq(res.rows.every((r, i) => !i || !(res.rows[i - 1].weak && !r.weak)), true, '回数の少ない行は下');
+      eq(res.rows.find(r => r.key === 'ma').title, `終値がMA${P.ma[1]}を上抜け / 下抜け`, '移動平均の名前');
+      eq(box.querySelectorAll('tbody tr').length, 7, '表の行');
+      eq(box.textContent.includes('最初から持ち続けた場合') && box.textContent.includes(`${state.raw.bars.length}本`), true, '見出し');
+      eq(!!box.querySelector('.btd'), false, '押す前から取引を出した');
+      box.querySelector('tr[data-bt="gc"]').click();
+      eq(box.querySelectorAll('.btlist li').length, gc.n, '取引の数');
+      eq(/で買い → .* で売り: /.test(box.querySelector('.btlist li').textContent), true, '取引の文: ' + box.querySelector('.btlist li').textContent);
+      eq(box.querySelector('tr[data-bt="gc"]').classList.contains('btsel'), true, '選んだ行の印');
+      box.querySelector('tr[data-bt="gc"]').click();
+      eq(!!box.querySelector('.btd'), false, 'もう一度押すと閉じる');
+      /* 銘柄か期間が変わったら、前の結果を出したままにしません */
+      Bt.key = 'ほかの銘柄';
+      renderSignals();
+      eq(/のどれかが変わりました/.test(box.textContent) && !box.querySelector('table'), true, '古い結果を出したまま');
+      /* 指標の設定(MAの期間)を変えたときも */
+      $('#btBtn').click();
+      eq(!!box.querySelector('table'), true, '計算し直しても表が出ない');
+      const keepP = P;
+      try{
+        P = Object.assign({}, P, {ma: [P.ma[0], P.ma[1] + 1, P.ma[2]]});
+        renderBacktest();
+        eq(!box.querySelector('table'), true, '設定を変えても、前の結果を出したまま');
+      } finally { P = keepP; }
+      return noInjection('#btBody', '通し成績');
+    } finally { Bt.res = keep.res; Bt.key = keep.key; Bt.sel = keep.sel; $('#btBody').innerHTML = keep.html; }
+  });
+
+  tgroup('閉じていても鳴るアラート(v79)');
+  test('プッシュ: 鍵の読み替えと、サーバーに預けるアラート(動かしているもの・Yahooのコードが分かるものだけ)', () => {
+    eq(Array.from(b64uBytes('AQID')).join(','), '1,2,3', '基本');
+    eq(Array.from(b64uBytes('-_8')).join(','), '251,255', 'URL用の文字(- と _)');
+    eq(b64uBytes('BAUG').length + b64uBytes('BAU').length + b64uBytes('BA').length, 6, '詰め文字なし');
+    const keep = {list: Alerts.list, favs: Book.favs.slice()};
+    try{
+      Book.favs = [{code: '7203', name: 'トヨタ自動車'}];
+      Alerts.list = [{id: 11, code: '7203', kind: 'gc', v: null, on: true, hit: 5, at: 1},
+                     {id: 12, code: 'AAPL', kind: 'above', v: 200, on: true, hit: 0, at: 1},
+                     {id: 13, code: 'MSFT', kind: 'rsiLo', v: 30, on: false, hit: 0, at: 1},
+                     {id: 14, code: '7203', kind: '', v: null, on: true, hit: 0, at: 1}];
+      const a = pushAlerts();
+      eq(JSON.stringify(a), JSON.stringify([{id: 11, code: '7203', y: '7203.T', name: 'トヨタ自動車', kind: 'gc', v: null},
+                                            {id: 12, code: 'AAPL', y: 'AAPL', name: 'AAPL', kind: 'above', v: 200}]), '預ける中身');
+      return true;
+    } finally { Alerts.list = keep.list; Book.favs = keep.favs; }
+  });
+  let pushNet = '(未完了)';
+  {
+    const keepF = window.fetch, keepR = Store.get('relay', '');
+    try{
+      const seen = [];
+      let reply = () => ({status: 200, text: '{"ok":true,"key":"AQID","ver":1}'});
+      window.fetch = async (url, o) => { seen.push({url, o: o || {}}); const r = reply(); if(r.throw) throw new Error('x'); return {status: r.status, ok: r.status < 400, text: async () => r.text}; };
+      const code = async fn => { try { await fn(); return ''; } catch(e){ return e.code; } };
+      Store.set('relay', '');
+      const noRelay = await code(() => pushCall('key'));
+      Store.set('relay', 'https://ta-relay.example.workers.dev/');
+      const k = await pushCall('key');
+      const get = seen[seen.length - 1];
+      await pushCall('sub', {sub: {endpoint: 'e'}, alerts: []});
+      const post = seen[seen.length - 1];
+      reply = () => ({status: 400, text: '使い方: ?url=https://...'});
+      const old = await code(() => pushCall('key'));
+      reply = () => ({status: 501, text: '{"ok":false,"error":"no-kv"}'});
+      const nokv = await code(() => pushCall('key'));
+      reply = () => ({status: 403, text: '{"ok":false,"error":"origin-not-allowed"}'});
+      const origin = await code(() => pushCall('key'));
+      reply = () => ({throw: true});
+      const net = await code(() => pushCall('key'));
+      if(noRelay !== 'norelay') pushNet = '中継サーバーが無いとき: ' + noRelay;
+      else if(k.key !== 'AQID' || get.url !== 'https://ta-relay.example.workers.dev/push/key' || get.o.method) pushNet = '鍵の取り方: ' + get.url;
+      else if(post.url !== 'https://ta-relay.example.workers.dev/push/sub' || post.o.method !== 'POST'
+              || !/^text\/plain/.test(post.o.headers['Content-Type']) || JSON.parse(post.o.body).sub.endpoint !== 'e') pushNet = '預け方: ' + JSON.stringify(post.o);
+      else if(post.o.referrerPolicy !== 'no-referrer') pushNet = '参照元を送っている';
+      else if(old !== 'old') pushNet = '古い worker.js: ' + old;
+      else if(nokv !== 'nokv') pushNet = 'KV が無いとき: ' + nokv;
+      else if(origin !== 'origin-not-allowed') pushNet = '断られたとき: ' + origin;
+      else if(net !== 'net') pushNet = 'つながらないとき: ' + net;
+      else pushNet = true;
+    }catch(e){ pushNet = (e && e.message) || String(e); }
+    finally{ window.fetch = keepF; Store.set('relay', keepR); }
+  }
+  test('プッシュ: 自分の中継サーバーの /push/ を呼ぶ(古い worker.js・KV が無い・つながらない、を見分ける)', () => pushNet);
+  let pushFlow = '(未完了)';
+  {
+    const keep = {sup: pushSupported, ask: askNotify, call: pushCall, reg: pushReg, relay: Store.get('relay', ''), push: Store.get('push', null),
+      list: Alerts.list, st: Push.st, msg: Push.msg, info: Push.info, sent: Push.sent};
+    try{
+      const calls = [];
+      let subd = null, unsub = 0, perm = 'granted', fail = null;
+      const mkSub = () => ({endpoint: 'https://fcm.googleapis.com/fcm/send/abc', options: {applicationServerKey: new Uint8Array([1, 2, 3]).buffer},
+        toJSON(){ return {endpoint: this.endpoint, keys: {p256dh: 'p', auth: 'a'}}; }, unsubscribe: async () => { unsub++; subd = null; return true; }});
+      pushSupported = () => true;
+      askNotify = async () => perm;
+      pushReg = async () => ({pushManager: {getSubscription: async () => subd,
+        subscribe: async o => { calls.push('subscribe:' + Array.from(o.applicationServerKey).join('.') + ':' + o.userVisibleOnly); subd = mkSub(); return subd; }}});
+      pushCall = async (path, body, base) => {
+        calls.push(path + (body && body.alerts ? ':' + body.alerts.length : '') + (base ? '@' + base : ''));
+        if(fail === path) throw pushErr(fail === 'key' ? 'nokv' : 'server', 'x');
+        return path === 'key' ? {ok: true, key: 'AQID'} : path === 'sub' ? {ok: true, n: body.alerts.length}
+          : path === 'status' ? {ok: true, registered: true, n: 1, cron: {at: Date.now(), subs: 1, syms: 3, sent: 2, errs: 0}} : {ok: true};
+      };
+      Store.set('relay', 'https://ta-relay.example.workers.dev');
+      Store.del('push'); Push.st = 'ready'; Push.msg = ''; Push.info = null; Push.sent = '';
+      Alerts.list = [{id: 21, code: '7203', kind: 'gc', v: null, on: true, hit: 0, at: 1}];
+      const msg = () => $('#pushMsg').textContent, shown = id => !$(id).classList.contains('hide');
+      renderPush();
+      const ready = /切れています/.test(msg()) && shown('#pushOn') && !$('#pushOn').disabled && !shown('#pushOff') && !shown('#pushTest');
+      /* 許可されなかったら、何も預けません */
+      perm = 'denied';
+      await pushEnable();
+      const denied = !Push.saved() && /通知が許可されていません/.test(msg()) && !calls.includes('key');
+      perm = 'granted';
+      /* KV がつながっていない */
+      fail = 'key';
+      await pushEnable();
+      const nokv = Push.st === 'nokv' && /保存場所\(KV\)がつながっていません/.test(msg()) && !Push.saved();
+      fail = null; calls.length = 0;
+      await pushEnable();
+      await new Promise(r => setTimeout(r, 0));
+      const s = Push.saved();
+      const on = Push.st === 'on' && s && s.ep === 'https://fcm.googleapis.com/fcm/send/abc' && s.relay === 'https://ta-relay.example.workers.dev';
+      const order = calls.slice(0, 3).join(' ');
+      renderPush();
+      const onUi = /入っています/.test(msg()) && /預けているアラート 1件/.test(msg()) && /3銘柄・通知 2件/.test(msg()) && shown('#pushOff') && shown('#pushTest') && !shown('#pushOn');
+      /* アラートが変わらなければ預け直さず、変われば預け直します */
+      calls.length = 0;
+      const same = await pushSync(false);
+      Alerts.list = Alerts.list.concat([{id: 22, code: 'AAPL', kind: 'above', v: 200, on: true, hit: 0, at: 1}]);
+      const changed = await pushSync(false), syncCalls = calls.join(' ');
+      /* 見回りの記録が無い・止まっている */
+      Push.info = {registered: true, n: 2, cron: null}; Push.msg = ''; renderPush();
+      const noCron = /まだ見回りの記録がありません/.test(msg());
+      Push.info = {registered: true, n: 2, cron: {at: Date.now() - 2 * 3600e3, syms: 1, sent: 0, errs: 0}}; renderPush();
+      const stale = /1時間以上、見回りが動いていません/.test(msg());
+      /* 古い worker.js */
+      Push.st = 'old'; renderPush();
+      const oldUi = /worker\.js が古い版です/.test(msg()) && shown('#pushOn');
+      Push.st = 'on';
+      /* 切る: サーバーから外し、端末の登録も消す */
+      calls.length = 0;
+      await pushDisable();
+      const off = !Push.saved() && unsub === 1 && calls.join(' ') === 'unsub@https://ta-relay.example.workers.dev' && /切りました/.test(msg()) && shown('#pushOn');
+      /* 対応していない端末・中継サーバーが無いとき */
+      pushSupported = () => false; Push.msg = ''; renderPush();
+      const unsup = $('#pushOn').disabled && msg().length > 10;
+      pushSupported = () => true; Store.set('relay', ''); renderPush();
+      const norelay = $('#pushOn').disabled && /自分の中継サーバーが要ります/.test(msg());
+      pushFlow = !ready ? '切れているときの表示: ' + msg()
+        : !denied ? '許可されないとき'
+        : !nokv ? 'KV が無いとき: ' + Push.st
+        : !on ? '入れたあとの記録: ' + JSON.stringify(s)
+        : order !== 'key subscribe:1.2.3:true sub:1' ? '入れる順: ' + order
+        : !onUi ? '入っているときの表示: ' + msg()
+        : same !== false || changed !== true || syncCalls !== 'sub:2' ? '預け直し: ' + same + '/' + changed + '/' + syncCalls
+        : !noCron ? '見回りの記録が無いとき' : !stale ? '見回りが止まっているとき' : !oldUi ? '古い worker.js のとき'
+        : !off ? '切る: ' + calls.join(' ') + ' / ' + unsub
+        : !unsup ? '対応していない端末' : !norelay ? '中継サーバーが無いとき' : true;
+    }catch(e){ pushFlow = (e && e.message) || String(e); }
+    finally{
+      pushSupported = keep.sup; askNotify = keep.ask; pushCall = keep.call; pushReg = keep.reg;
+      Store.set('relay', keep.relay);
+      if(keep.push === null) Store.del('push'); else Store.set('push', keep.push);
+      Alerts.list = keep.list; Push.st = keep.st; Push.msg = keep.msg; Push.info = keep.info; Push.sent = keep.sent;
+      renderPush();
+    }
+  }
+  test('プッシュ: 入にする(許可→鍵→登録→預ける)・預け直し・切る・使えないときの案内', () => pushFlow);
+  test('プッシュ: ページが出す通知も、サーバーの通知と同じ印(a+番号)・同じ文にする(2回鳴らさないため)', () => {
+    const keep = notify, bar = $('#alertBar'), fired = $('#alertFired');
+    const was = {bar: bar.className, txt: $('#alertBarTxt').innerHTML, fired: fired.className, html: fired.innerHTML};
+    let got = null;
+    try{
+      notify = (lines, tags) => { got = {lines, tags}; };
+      announceAlerts([{a: {id: 7, code: '7203', kind: 'gc'}, r: {name: 'トヨタ自動車'}, why: 'ゴールデンクロスが出ました'},
+                      {a: {code: 'AAPL', kind: 'above', v: 200}, r: {name: 'Apple'}, why: '$201(200以上)'}]);
+    } finally {
+      notify = keep;
+      bar.className = was.bar; $('#alertBarTxt').innerHTML = was.txt; fired.className = was.fired; fired.innerHTML = was.html;
+    }
+    /* 文は worker.js の payloadFor と同じ形(名前: 種類 — 理由) */
+    eq(got.lines[0], 'トヨタ自動車: ゴールデンクロス — ゴールデンクロスが出ました', '文');
+    eq(JSON.stringify(got.tags), '["a7",""]', '印');
+    const o = notifyOpts('文', 'a7'), p = notifyOpts('文', '');
+    eq(o.tag + '|' + p.tag + '|' + o.body + '|' + o.renotify + '|' + (typeof o.data.at), 'a7|文|文|false|number', '通知の中身');
+    /* worker.js の側の作り(写しの中)とそろっていること */
+    eq(WORKER_SRC.includes("tag: 'a' + a.id") && WORKER_SRC.includes("(a.name || a.code || a.y) + ': ' + KINDS[a.kind] + ' — ' + why"), true, 'worker.js の通知の形が変わった');
+    return true;
+  });
   tgroup('チャートパターン(v71)');
   /* 判定の範囲は「自動」で試します(使っている人が選んだ範囲は、v72 の試験のあとで戻します) */
   var patSpanKeep = patSpan, patRangeKeep = patRange;
@@ -29481,6 +32110,16 @@ $('#favList').addEventListener('click', e => {
   navPicked();
   run();
 });
+/* 最近シグナルが出た銘柄(v79): 絞り込みと、押した銘柄を開く */
+$('#favScan').addEventListener('click', e => {
+  const f = e.target.closest('[data-scan]');
+  if(f){ favScanDir = +f.dataset.scan || 0; renderFavScan(); return; }
+  const b = e.target.closest('[data-code]');
+  if(!b) return;
+  $('#sym').value = b.dataset.code;
+  navPicked();
+  run();
+});
 /* フォルダの選び直し。「新しいフォルダ…」だけ名前を聞きます。 */
 $('#favList').addEventListener('change', e => {
   const sel = e.target.closest('[data-move]');
@@ -30139,6 +32778,25 @@ $('#histBtn').addEventListener('click', () => {
   finally { $('#histBtn').disabled = false; }
 });
 
+/* 売買ルールの通し成績(v79) */
+$('#btBtn').addEventListener('click', () => {
+  try { Bt.res = runBacktest(); Bt.key = btKey(); Bt.sel = ''; renderBacktest(); }
+  catch(e){ Bt.res = null; $('#btBody').innerHTML = `<p class="qsrc">${esc(e.message, 90)}</p>`; }
+});
+const btPick = e => {
+  const tr = e.target.closest('[data-bt]');
+  if(!tr) return;
+  Bt.sel = Bt.sel === tr.dataset.bt ? '' : tr.dataset.bt;
+  renderBacktest();
+};
+$('#btBody').addEventListener('click', btPick);
+$('#btBody').addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); btPick(e); } });
+
+/* 閉じていても鳴るアラート(v79) */
+$('#pushOn').addEventListener('click', () => { pushEnable().catch(() => {}); });
+$('#pushOff').addEventListener('click', () => { pushDisable().catch(() => {}); });
+$('#pushTest').addEventListener('click', () => { pushTest().catch(() => {}); });
+
 /* ---- own relay -------------------------------------------------------- */
 $('#relaySave').addEventListener('click', async () => {
   const v = $('#relayUrl').value.trim().replace(/\/+$/, '');
@@ -30155,6 +32813,9 @@ $('#relaySave').addEventListener('click', async () => {
   relayStatus('つながるか確かめています…');
   try{
     await testRelay(v);
+    /* 中継サーバーを替えたら、前のサーバーに預けたアラートは外します(前のサーバーが鳴らし続けないように) */
+    const ps = Push.saved();
+    if(ps && ps.relay && ps.relay !== v) await pushDisable(true).catch(() => {});
     Store.set('relay', v);
     markPref('relay');
     relayStatus('つながりました。これ以降、株価・ニュース・空売り・信用の取得はここを通ります。'
@@ -30164,11 +32825,15 @@ $('#relaySave').addEventListener('click', async () => {
       + 'デプロイ直後は数十秒かかることがあります。保存はしていません。', 'err');
   }
 });
-$('#relayClear').addEventListener('click', () => {
+$('#relayClear').addEventListener('click', async () => {
+  /* 閉じていても鳴るアラートは、自分の中継サーバーが送っています。使わないなら、預けた条件も外します */
+  const had = !!Push.saved();
+  if(had) await pushDisable(true).catch(() => {});
   Store.set('relay', '');
   markPref('relay');
   $('#relayUrl').value = '';
-  relayStatus('公開の中継サーバーに戻しました。');
+  relayStatus('公開の中継サーバーに戻しました。' + (had ? '「閉じていても通知する」も切りました。' : ''));
+  renderPush();
 });
 $('#relayDl').addEventListener('click', () => {
   const blob = new Blob([WORKER_SRC], {type: 'text/javascript;charset=utf-8'});
@@ -30286,6 +32951,33 @@ $('#dvShow').addEventListener('click', () => {
   const on = !state.toggles.darvas;
   setToggle('darvas', on);
   renderDarvas();
+  redraw();
+  if(on) patGoChart();
+});
+/* 足ごとの向き(v79): 足りないときだけ、10年分の週足・月足を取りに行きます */
+$('#tfBox').addEventListener('click', e => { if(e.target.closest('#tfFetch')) tfFetch().catch(() => {}); });
+/* 損切りと株数の計算(v79) */
+$('#riskCard').addEventListener('input', e => {
+  if(!e.target.closest('input')) return;
+  const q = Risk.read(), s = Risk.saved();
+  /* 失ってよい金額と売買の単位は、次に開いたときも同じにします */
+  if(e.target.id === 'rkRisk') Store.set('risk', Object.assign(s, {amt: isNum(q.risk) && q.risk > 0 ? q.risk : null}));
+  if(e.target.id === 'rkUnit' && isNum(q.unit) && q.unit >= 1) Store.set('risk', Object.assign(s, {[Risk.unitKind()]: Math.floor(q.unit)}));
+  renderRisk();
+});
+$('#rkCand').addEventListener('click', e => {
+  const b = e.target.closest('[data-rk]');
+  if(!b) return;
+  const el = $(b.dataset.rk === 'stop' ? '#rkStop' : '#rkTarget');
+  if(el) el.value = b.dataset.v;
+  renderRisk();
+});
+/* ローソク足の形(v79): チップと同じ切り替え */
+$('#cdShow').addEventListener('click', () => {
+  if(!state.raw) return;
+  const on = !state.toggles.candle;
+  setToggle('candle', on);
+  renderCandles();
   redraw();
   if(on) patGoChart();
 });
@@ -30506,6 +33198,8 @@ $('#updBarX').addEventListener('click', () => Upd.dismiss());
     });
   }
   Upd.init();
+  /* 閉じていても鳴るアラート(v79): 入っていれば、サーバーの様子を見て、預けた条件を合わせます */
+  try { pushInit(); } catch(e){}
 })();
 
 </script>

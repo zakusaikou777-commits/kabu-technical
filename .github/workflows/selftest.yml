@@ -1,6 +1,7 @@
 # index.html に組み込まれた自己テスト(#selftest)を、PR と main への push のたびに
 # 画面なしの Chromium で実行します。パソコン幅とスマホ幅の2回。
 # 外部への通信は止めて走らせるので、株価サイトや JPX の都合では落ちません。
+# その前に、worker.js(中継サーバー)と sw.js のテストを Node だけで実行します。
 name: 自己テスト
 
 on:
@@ -28,6 +29,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # ブラウザの要らないテストを先に(速く落ちるように)。
+      # worker.js(中継サーバーと、閉じていても届くアラートの見張り役)と、
+      # sw.js(通知の受け取り)。--embed は、index.html の中の worker.js の写しが
+      # 本物と同じかどうかも合否に入れます。
+      - name: 中継サーバー(worker.js)と sw.js のテスト
+        run: |
+          node tests/worker.test.js --embed
+          node tests/sw.test.js
       - name: Playwright と Chromium を入れる
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
