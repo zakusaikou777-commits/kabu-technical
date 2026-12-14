@@ -902,6 +902,9 @@ body.botnav #setMore{order:-1}
 .dvsec h3{font-size:14px;margin:0 0 6px}
 .dvlist .pattxt{margin:0 0 4px}
 .dvrec{margin:0 0 6px;padding-left:1.3em;font-size:12px;color:var(--ink-2);line-height:1.6}
+.cdrec li{margin:0 0 5px}
+.cdrec b{color:var(--ink-1)}
+.cdside{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700}
 .dvtag{display:inline-block;font-size:12px;font-weight:700;color:var(--ink-1);border:1px solid var(--hairline);
   border-radius:999px;padding:2px 10px;margin:0 0 6px}
 </style>
@@ -1087,6 +1090,7 @@ body.botnav #setMore{order:-1}
     <button class="chip" data-t="fib" aria-pressed="false"><i class="sw" style="background:var(--ink-3)"></i>フィボナッチ</button>
     <button class="chip" data-t="pattern" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up),var(--down))"></i>パターン</button>
     <button class="chip" data-t="darvas" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up),var(--ink-3),var(--down))"></i>ダーバス・ボックス</button>
+    <button class="chip" data-t="candle" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up) 50%,var(--down) 50%)"></i>足の形</button>
     <button class="chip" data-t="st" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,var(--up),var(--down))"></i>スーパートレンド</button>
     <button class="chip" data-t="vwap" aria-pressed="false"><i class="sw" style="background:var(--smooth)"></i>VWAP</button>
     <button class="chip" data-t="don" aria-pressed="false"><i class="sw" style="background:var(--band)"></i>ドンチャン</button>
@@ -1234,6 +1238,17 @@ body.botnav #setMore{order:-1}
       <div class="dvlist" id="dvList"><p class="patnone">銘柄を読み込むと、ここに出ます。</p></div>
       <div class="filters" style="margin:10px 0 0">
         <button class="chip" id="dvShow" aria-pressed="false">チャートに箱を描く</button>
+      </div>
+    </div>
+    <!-- v79: ローソク足の形(酒田五法など)。1〜3本の足の並びから、昔からある形を探します -->
+    <div class="dvsec" id="cdSec">
+      <h3>ローソク足の形</h3>
+      <p class="qsrc" style="margin:0 0 8px">包み足・はらみ足・明けの明星・赤三兵・長いヒゲ・窓など、1〜3本の足の並びで決まる形を探します。
+        <b>形だけで売買は決まりません。</b>この銘柄で実際に効いたかは、「このシグナルは効いているのか」で数えられます。
+        場中は、いちばん新しい足がまだ途中です(終値が動くと、形が消えることがあります)。</p>
+      <div class="dvlist" id="cdList"><p class="patnone">銘柄を読み込むと、ここに出ます。</p></div>
+      <div class="filters" style="margin:10px 0 0">
+        <button class="chip" id="cdShow" aria-pressed="false">チャートに印を付ける</button>
       </div>
     </div>
   </div>
@@ -2618,6 +2633,7 @@ function computeAll(bars, T, interval){
   /* 安いので常に作ります(シグナルの成績はトグルに関係なく数えるため) */
   out.div = TA.divergence(out.rsi, h, l);
   out.darvas = TA.darvas(h, l, c, 3);                    /* v77。判定の欄と依頼文で使うので常に */
+  out.candle = TA.candles(o, h, l, c);                   /* v79。ローソク足の形 */
   if(T.sizeflow) out.sizeflow = TA.sizeFlow(bars, {window: P.flowWin});
   if(T.osgfc)   out.osgfc   = TA.osgfc(bars, OSG);
   /* cheap: it folds bars we already have, so it is not gated like the two
@@ -2855,6 +2871,100 @@ TA.darvas = function(h, l, c, conf){
     ? {ph, top, topI, bot, botI, need: ph === 'top' ? conf - tn : conf - bn} : null;
   return {boxes, cur, conf};
 };
+
+/* ---- ローソク足の形(v79) --------------------------------------------
+   酒田五法などで昔から使われている、1〜3本の足の「形」を探します。
+   どの形も、その足までの値(始値・高値・安値・終値)だけで決まります(後出しなし)。
+
+   大きさの基準(ref)は、その前の14本の値幅(高値−安値)の平均。値段の水準が違う銘柄でも
+   同じ決め方になります(割合ではなく、ふだんの値幅の何倍かで見ます)。
+   流れ(上げのあと・下げのあと)は、形が始まる足の終値を、その5本前の終値と比べます。
+
+   返り値 [{i(形が完成した足), k(種類), dir(1 買い / -1 売り / 0 迷い), len(何本の形か)}](古い順)
+   --------------------------------------------------------------------- */
+const CANDLE_KINDS = {
+  mornS:  {t: '明けの明星', s: '明', dir: 1,  len: 3, d: '下げのあと、大きな陰線・小さな足・大きな陽線の順に並んだ形。下げ止まりの形とされます'},
+  eveS:   {t: '宵の明星',   s: '宵', dir: -1, len: 3, d: '上げのあと、大きな陽線・小さな足・大きな陰線の順に並んだ形。上げ止まりの形とされます'},
+  sol3:   {t: '赤三兵',     s: '三', dir: 1,  len: 3, d: '陽線が3本続けて切り上がった形。上げ始めの形とされます'},
+  crow3:  {t: '黒三兵(三羽烏)', s: '三', dir: -1, len: 3, d: '陰線が3本続けて切り下がった形。下げ始めの形とされます'},
+  engU:   {t: '陽の包み足', s: '包', dir: 1,  len: 2, d: '下げのあと、前の陰線を丸ごと包む大きな陽線。買いが売りを押し返した形とされます'},
+  engD:   {t: '陰の包み足', s: '包', dir: -1, len: 2, d: '上げのあと、前の陽線を丸ごと包む大きな陰線。売りが買いを押し返した形とされます'},
+  harU:   {t: '陽のはらみ足', s: 'は', dir: 1,  len: 2, d: '下げのあと、大きな陰線の中に小さな陽線が収まった形。下げの勢いが弱まった形とされます'},
+  harD:   {t: '陰のはらみ足', s: 'は', dir: -1, len: 2, d: '上げのあと、大きな陽線の中に小さな陰線が収まった形。上げの勢いが弱まった形とされます'},
+  hammer: {t: 'たくり線(長い下ヒゲ)', s: 'た', dir: 1,  len: 1, d: '下げのあと、下ヒゲが実体の2倍以上ある足。安いところで買いが入った形とされます'},
+  star:   {t: '流れ星(長い上ヒゲ)',   s: '流', dir: -1, len: 1, d: '上げのあと、上ヒゲが実体の2倍以上ある足。高いところで売りが出た形とされます'},
+  gapU:   {t: '上に窓を開けた', s: '窓', dir: 1,  len: 2, d: '安値が前の足の高値より上(あいだに値がつかなかった)。買いの勢いが強い印とされます'},
+  gapD:   {t: '下に窓を開けた', s: '窓', dir: -1, len: 2, d: '高値が前の足の安値より下(あいだに値がつかなかった)。売りの勢いが強い印とされます'},
+  doji:   {t: '十字線', s: '十', dir: 0, len: 1, d: '上げ(下げ)が続いたあと、始値と終値がほぼ同じ足。買いと売りが釣り合って、勢いが止まった印とされます'}
+};
+TA.candles = function(o, h, l, c){
+  const n = c.length, out = [];
+  const ok = i => i >= 0 && isNum(o[i]) && isNum(h[i]) && isNum(l[i]) && isNum(c[i]);
+  /* その前の14本の値幅の平均(5本以上あるときだけ) */
+  const ref = new Array(n).fill(null);
+  for(let i = 1; i < n; i++){
+    let s = 0, k = 0;
+    for(let j = Math.max(0, i - 14); j < i; j++) if(ok(j)){ s += h[j] - l[j]; k++; }
+    if(k >= 5 && s > 0) ref[i] = s / k;
+  }
+  const body = i => Math.abs(c[i] - o[i]), up = i => c[i] > o[i], dn = i => c[i] < o[i];
+  const top = i => Math.max(o[i], c[i]), bot = i => Math.min(o[i], c[i]);
+  /* 流れ。s は形が始まる足(1本の形なら、その前の足) */
+  const fell = s => s >= 5 && ok(s) && ok(s - 5) && c[s] < c[s - 5];
+  const rose = s => s >= 5 && ok(s) && ok(s - 5) && c[s] > c[s - 5];
+  let sol = -9, crow = -9;
+  for(let i = 1; i < n; i++){
+    const R = ref[i];
+    if(!isNum(R) || !ok(i) || !ok(i - 1)) continue;
+    const found = [];
+    const add = k => found.push(k);
+    const b0 = body(i), b1 = body(i - 1), rng = h[i] - l[i];
+    /* --- 3本の形 --- */
+    if(ok(i - 2)){
+      const b2 = body(i - 2), mid2 = (o[i - 2] + c[i - 2]) / 2;
+      if(dn(i - 2) && b2 >= 0.6 * R && b1 <= 0.5 * b2 && top(i - 1) <= c[i - 2] + 0.25 * b2
+         && up(i) && c[i] >= mid2 && fell(i - 2)) add('mornS');
+      if(up(i - 2) && b2 >= 0.6 * R && b1 <= 0.5 * b2 && bot(i - 1) >= c[i - 2] - 0.25 * b2
+         && dn(i) && c[i] <= mid2 && rose(i - 2)) add('eveS');
+      /* 3本とも実体がしっかりあり、ヒゲが短く(高値・安値の近くで引け)、始値も終値も切り上がる(切り下がる)。
+         すでに上げ(下げ)が続いたあとのものは数えません(高値圏の赤三兵は「先詰まり」とされます) */
+      const three = (sgn) => [i - 2, i - 1, i].every(j =>
+        (sgn > 0 ? up(j) : dn(j)) && body(j) >= 0.4 * ref[i]
+        && (sgn > 0 ? h[j] - c[j] : c[j] - l[j]) <= 0.5 * body(j))
+        && (sgn > 0 ? c[i] > c[i - 1] && c[i - 1] > c[i - 2] && o[i] > o[i - 1] && o[i - 1] > o[i - 2]
+                    : c[i] < c[i - 1] && c[i - 1] < c[i - 2] && o[i] < o[i - 1] && o[i - 1] < o[i - 2]);
+      if(i >= 8 && ok(i - 3) && ok(i - 8)){
+        if(three(1) && !(c[i - 3] > c[i - 8])){ if(sol !== i - 1) add('sol3'); sol = i; }
+        if(three(-1) && !(c[i - 3] < c[i - 8])){ if(crow !== i - 1) add('crow3'); crow = i; }
+      }
+    }
+    /* --- 2本の形 --- */
+    if(dn(i - 1) && up(i) && o[i] <= c[i - 1] && c[i] >= o[i - 1] && b0 > b1 && b0 >= 0.5 * R && fell(i - 1)) add('engU');
+    if(up(i - 1) && dn(i) && o[i] >= c[i - 1] && c[i] <= o[i - 1] && b0 > b1 && b0 >= 0.5 * R && rose(i - 1)) add('engD');
+    if(dn(i - 1) && b1 >= 0.6 * R && up(i) && b0 <= 0.5 * b1 && top(i) <= o[i - 1] && bot(i) >= c[i - 1] && fell(i - 1)) add('harU');
+    if(up(i - 1) && b1 >= 0.6 * R && dn(i) && b0 <= 0.5 * b1 && top(i) <= c[i - 1] && bot(i) >= o[i - 1] && rose(i - 1)) add('harD');
+    if(l[i] - h[i - 1] >= 0.3 * R) add('gapU');
+    if(l[i - 1] - h[i] >= 0.3 * R) add('gapD');
+    /* --- 1本の形 --- */
+    if(rng >= 0.8 * R){
+      const lowS = bot(i) - l[i], upS = h[i] - top(i);
+      if(lowS >= 2 * b0 && lowS >= 0.6 * rng && upS <= 0.15 * rng && fell(i - 1)) add('hammer');
+      else if(upS >= 2 * b0 && upS >= 0.6 * rng && lowS <= 0.15 * rng && rose(i - 1)) add('star');
+      else if(b0 <= 0.05 * rng && (fell(i - 1) || rose(i - 1))) add('doji');
+    }else if(rng >= 0.5 * R && b0 <= 0.05 * rng && (fell(i - 1) || rose(i - 1))) add('doji');
+    /* 同じ足・同じ向きで重なったら、本数の多い形だけを残します(明けの明星と陽の包み足、など)。
+       窓は別の事実なので、いつも残します */
+    for(const k of found){
+      const K = CANDLE_KINDS[k];
+      if(k !== 'gapU' && k !== 'gapD' && found.some(q => q !== k && q !== 'gapU' && q !== 'gapD'
+         && CANDLE_KINDS[q].dir === K.dir && CANDLE_KINDS[q].len > K.len)) continue;
+      out.push({i, k, dir: K.dir, len: K.len});
+    }
+  }
+  return out;
+};
+/* 種類 k の形が完成した足(シグナルの効き目・一括スキャン用) */
+function cdAt(list, k){ return (list || []).filter(x => x.k === k).map(x => x.i); }
 
 /* ---- VWAP -----------------------------------------------------------
    Intraday: resets each session (the only reading that means anything).
@@ -4166,7 +4276,7 @@ const state = {
             shortPanel:false, marginPanel:false, flow:false, sizeflow:false, vprofile:false,
             valuation:false, rates:false, cbank:false, pivot:false,
             session:false, cot:false, kenri:false, sectorAvg:false, events:true, diverge:true,
-            pattern:false, darvas:false},
+            pattern:false, darvas:false, candle:false},
   range: '1y', interval: '1d'
 };
 
@@ -6523,6 +6633,7 @@ function renderBase(){
   drawEvents(bctx);
   drawDarvas(bctx);
   drawPatterns(bctx);
+  drawCandles(bctx);
   drawDrawings(bctx);
   drawVol(bctx); drawRSI(bctx); drawMACD(bctx); drawStoch(bctx); drawADX(bctx); drawLorentz(bctx);
   drawShortPanel(bctx); drawMarginPanel(bctx); drawValuation(bctx);
@@ -6703,6 +6814,10 @@ function showTip(i, X, Y){
     const bx = d.darvas.boxes.find(x => x.topI <= i && (x.end < 0 || i <= x.end));
     if(bx) extra.push(['箱', fmtNum(bx.bot, cur) + '〜' + fmtNum(bx.top, cur)]);
   }
+  if(T.candle && d.candle){
+    const cd = d.candle.filter(x => x.i === i);
+    if(cd.length) extra.push(['足の形', cd.map(x => CANDLE_KINDS[x.k].t).join('・')]);
+  }
   if(T.osgfc && d.osgfc && isNum(d.osgfc.filter[i]))
     extra.push(['OSGFC', fmtNum(d.osgfc.filter[i], cur) + (d.osgfc.dir[i] >= 0 ? ' ▲' : ' ▼')]);
   if(T.lorentz && d.lorentz && isNum(d.lorentz.pred[i]) && !inHead('lorentz'))
@@ -6861,6 +6976,7 @@ function renderLegend(){
   if(T.fib) L.push(`<span class="li"><i class="k" style="background:var(--ink-3)"></i>フィボナッチ</span>`);
   if(T.don) L.push(`<span class="li"><i class="k" style="background:var(--band)"></i>ドンチャン(${P.donchian})</span>`);
   if(T.darvas) L.push(`<span class="li"><i class="kb" style="background:var(--ink-2);opacity:.45"></i>ダーバス・ボックス</span>`);
+  if(T.candle) L.push(`<span class="li"><b style="color:var(--up)">▲</b><b style="color:var(--down)">▼</b> 足の形(▲買い・▼売り・＋十字線)</span>`);
   if(T.mtf && state.ind && !state.ind.mtf)
     L.push(`<span class="li" style="color:var(--ink-3)">上位足: この足種では出せません</span>`);
   if(T.mtf && state.ind && state.ind.mtf) L.push(state.ind.mtf.thin
@@ -7364,6 +7480,7 @@ function renderSignals(){
   /* 判定の束のチャートパターン(v71)も、同じ時に出し直します */
   try { renderPatterns(); } catch(e){}
   try { renderDarvas(); } catch(e){}
+  try { renderCandles(); } catch(e){}
   try { aiMktAuto(); } catch(e){}
 }
 
@@ -10073,7 +10190,7 @@ function revealCard(id, quiet){
 /* --- 指標ボタン ------------------------------------------------------
    ふだんは「いま出しているもの」だけ。押すと種類ごとに開きます。 */
 const CHIP_GROUPS = [
-  {label:'トレンド',       keys:['ma','bb','ichimoku','st','vwap','don','mtf','osgfc','lorentz','fib','pattern','darvas']},
+  {label:'トレンド',       keys:['ma','bb','ichimoku','st','vwap','don','mtf','osgfc','lorentz','fib','pattern','darvas','candle']},
   {label:'オシレーター',    keys:['rsi','diverge','macd','stoch','adx']},
   {label:'需給',          keys:['vol','shortPanel','marginPanel','flow','sizeflow','vprofile','cot']},
   {label:'ファンダ・マクロ', keys:['valuation','sectorAvg','rates','cbank','pivot','session','events','kenri']}
@@ -17875,6 +17992,7 @@ function reportLegend(panels){
   if(T.ichimoku) main.push('一目均衡表: 転換線=紫、基準線=濃い紫、雲=先行スパンA・Bのあいだ(赤み=A>B、青み=A<B)');
   if(T.don) main.push(`ドンチャン(${P.donchian}): 灰色の線`);
   if(T.darvas) main.push('ダーバス・ボックス: 四角い箱(上へ抜けた箱=赤、下に割れた箱=青、いまの箱=灰色の太い枠)、点線=作りかけの天井・底の候補');
+  if(T.candle) main.push('ローソク足の形: 足の下の赤い▲=買いの形、足の上の青い▼=売りの形、足の上の灰色の＋=十字線(横の字は形の頭文字。包=包み足、は=はらみ足、明=明けの明星、宵=宵の明星、三=赤三兵・黒三兵、た=たくり線、流=流れ星、窓=窓開け、十=十字線)');
   if(T.fib) main.push('フィボナッチ: 灰色の水平線');
   if(T.pattern && state._pat) main.push(`チャートパターン「${state._pat.name}」: 上げの形=赤、下げの形=青、方向が中立=灰色。`
     + '山と谷を結ぶ線と印、実線=ネックラインや上下の線、破線=目標、点線=崩れる値段');
@@ -17979,6 +18097,8 @@ function reportSections(o){
     : ['はっきり当てはまるパターンは見つかりませんでした(山と谷の並びから計算)。'])});
   const dv = dvInfo();
   if(dv.lines.length) S.push({k: 'darvas', h: 'ダーバス・ボックス(アプリの計算)', sig: true, lines: [dv.rule].concat(dv.lines)});
+  const cd = cdInfo();
+  if(cd.lines.length) S.push({k: 'candle', h: 'ローソク足の形(アプリの判定)', sig: true, lines: [cd.rule].concat(cd.lines)});
   const dl = drawReportLines();
   if(dl.length) S.push({k: 'draw', h: '自分で引いた線', lines: dl});
   S.push({k: 'ind', h: '指標の数値(最新の足)', lines: G.ind});
@@ -19699,6 +19819,101 @@ function renderDarvas(){
       : `<p class="pattxt">${esc(l, 900)}</p>`).join('');
 }
 /* ============================================================
+   v79: ローソク足の形(計算は TA.candles)
+   判定の欄・チャートの印(チップ「足の形」)・PDFとAIへの依頼文で、同じ文を使います
+   ============================================================ */
+const CD_LOOK = 30;                                      /* 「最近」として挙げる本数 */
+const CD_SHOW = 8;                                       /* 文で挙げる数(新しい順) */
+const cdSide = dir => dir > 0 ? '買いの形' : dir < 0 ? '売りの形' : '迷いの形';
+/* {rule, lines, now(いちばん新しい足の形), recent(最近の形・新しい順), buy, sell} */
+function cdInfo(){
+  const out = {rule: '', lines: [], now: [], recent: [], buy: 0, sell: 0};
+  const d = state.ind, L = d && d.candle;
+  if(!L || !state.raw || !state.raw.bars.length) return out;
+  const b = state.raw.bars, n = b.length - 1, day = i => fmtStamp(b[clamp(i, 0, n)]);
+  out.rule = '決め方: 1〜3本の足の始値・高値・安値・終値の並びだけで決めます(その足までの値だけ・後出しなし)。'
+    + '大きさは、その前の14本の値幅の平均と比べ、「上げのあと・下げのあと」は5本前の終値と比べます。';
+  out.now = L.filter(x => x.i === n);
+  out.recent = L.filter(x => x.i > n - CD_LOOK).slice(-CD_SHOW).reverse();
+  out.buy = L.filter(x => x.dir > 0).length;
+  out.sell = L.filter(x => x.dir < 0).length;
+  const nm = x => `${CANDLE_KINDS[x.k].t}(${cdSide(x.dir)})`;
+  out.lines.push(out.now.length
+    ? `いちばん新しい足(${day(n)})に出た形: ${out.now.map(x => `${nm(x)} — ${CANDLE_KINDS[x.k].d}`).join(' / ')}。`
+    : `いちばん新しい足(${day(n)})には、はっきりした形は出ていません。`);
+  out.lines.push(out.recent.length
+    ? `最近の形(直近${Math.min(CD_LOOK, n + 1)}本・新しい順): `
+      + out.recent.map(x => `${day(x.i)} ${nm(x)}${n - x.i ? `・${n - x.i}本前` : '・最新の足'}`).join(' / ')
+    : `直近${Math.min(CD_LOOK, n + 1)}本には、はっきりした形は出ていません。`);
+  out.lines.push(`読み込んだ範囲(${day(0)}〜${day(n)})では、買いの形 ${out.buy}回・売りの形 ${out.sell}回・十字線 ${L.length - out.buy - out.sell}回。`
+    + '形だけでは売買の向きは決まりません(出た場所が高値圏か安値圏か、出来高、ほかの指標とあわせて見ます)。');
+  return out;
+}
+
+/* チャートの印(チップ「足の形」)。買いの形は足の下に▲、売りの形は足の上に▼、十字線は足の上に＋。
+   足のあいだが広いときは、形の頭文字も書きます(包=包み足、は=はらみ足、明・宵=明星、三=三兵、た=たくり線、流=流れ星、窓、十) */
+function drawCandles(g){
+  if(!state.toggles.candle || !state.raw || !state.ind || !state.ind.candle || typeof state._mainY !== 'function' || !LAY) return;
+  const p = panel('main');
+  if(!p) return;
+  const d = state.ind, y = state._mainY, bw = barW(p), s = clamp(bw * 0.5, 2.5, 5), sz = LAY.narrow ? 9 : 10;
+  const txt = bw >= 9;                                   /* 字を書けるだけの幅があるか */
+  g.save();
+  clipPanel(g, p);
+  g.font = `700 ${sz}px ${cssVar('--font') || 'system-ui'}`;
+  g.textAlign = 'center';
+  const used = {};                                       /* 同じ足に2つ出たら、外側へずらします */
+  for(const x of d.candle){
+    if(x.i < state.i0 - 1 || x.i > state.i1 + 1) continue;
+    const X = xAt(p, x.i), below = x.dir > 0;
+    const key = x.i + (below ? 'b' : 'a'), k = used[key] = (used[key] || 0) + 1;
+    const off = 5 + (k - 1) * (s * 2 + (txt ? sz + 3 : 3));
+    const Y = below ? y(d.l[x.i]) + off : y(d.h[x.i]) - off;
+    if(!isNum(X) || !isNum(Y)) continue;
+    const col = x.dir > 0 ? C.up : x.dir < 0 ? C.down : C.ink2;
+    g.fillStyle = col; g.strokeStyle = col; g.globalAlpha = .95;
+    if(x.dir){
+      g.beginPath();
+      if(below){ g.moveTo(X, Y); g.lineTo(X - s, Y + s * 1.7); g.lineTo(X + s, Y + s * 1.7); }
+      else { g.moveTo(X, Y); g.lineTo(X - s, Y - s * 1.7); g.lineTo(X + s, Y - s * 1.7); }
+      g.closePath(); g.fill();
+    }else{
+      g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(X - s, Y - s); g.lineTo(X + s, Y - s); g.moveTo(X, Y - s * 2); g.lineTo(X, Y); g.stroke();
+    }
+    if(txt){
+      g.textBaseline = below ? 'top' : 'bottom';
+      g.fillText(CANDLE_KINDS[x.k].s, X, below ? Y + s * 1.7 + 1 : Y - s * (x.dir ? 1.7 : 2) - 1);
+    }
+  }
+  g.restore();
+}
+
+/* 判定の欄(ダーバス・ボックスの下) */
+function renderCandles(){
+  const box = $('#cdList'), btn = $('#cdShow');
+  if(btn){
+    const on = !!state.toggles.candle;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? 'チャートの印を消す' : 'チャートに印を付ける';
+  }
+  if(!box) return;
+  if(!state.raw){ box.innerHTML = '<p class="patnone">銘柄を読み込むと、ここに出ます。</p>'; return; }
+  const v = cdInfo();
+  if(!v.lines.length){ box.innerHTML = '<p class="patnone">まだ計算できていません。</p>'; return; }
+  const b = state.raw.bars, n = b.length - 1;
+  const li = x => { const K = CANDLE_KINDS[x.k];
+    return `<li><b>${esc(fmtStamp(b[x.i]), 16)}</b> ${esc(K.t, 20)}`
+      + `<span class="cdside ${x.dir > 0 ? 'wup' : x.dir < 0 ? 'wdn' : ''}">${x.dir > 0 ? '買い' : x.dir < 0 ? '売り' : '迷い'}</span>`
+      + `<span class="hdir">${n - x.i ? `${n - x.i}本前` : '最新の足'}</span><br>${esc(K.d, 120)}</li>`; };
+  box.innerHTML = (v.now.length
+      ? `<p class="dvtag">最新の足: ${esc(v.now.map(x => CANDLE_KINDS[x.k].t).join('・'), 60)}</p>` : '')
+    + (v.recent.length
+      ? `<p class="pattxt">最近の形(直近${Math.min(CD_LOOK, n + 1)}本・新しい順):</p><ul class="dvrec cdrec">${v.recent.map(li).join('')}</ul>`
+      : `<p class="pattxt">直近${Math.min(CD_LOOK, n + 1)}本には、はっきりした形は出ていません。</p>`)
+    + `<p class="pattxt">${esc(v.lines[2], 400)}</p>`;
+}
+/* ============================================================
    17. Watchlist, alerts, and the relay setting
    Three things that share one piece of machinery: fetching a lot
    of symbols without hammering anything. Everything here runs off
@@ -20432,7 +20647,10 @@ const RULES = [
   /* ダーバス・ボックス(v78)。終値で箱の上限を抜けた足・下限を割った足。箱はその足より前の値だけで決まっています */
   {k: 'dvUp', t: 'ダーバスの箱を上に抜けた', dir: 1, fn: d => dvBreaks(d.darvas, 1)},
   {k: 'dvDn', t: 'ダーバスの箱を下に割れた', dir: -1, fn: d => dvBreaks(d.darvas, -1)}
-];
+].concat(
+  /* ローソク足の形(v79)。形が完成した足で数えます(十字線は向きが無いので入れません) */
+  Object.keys(CANDLE_KINDS).filter(k => CANDLE_KINDS[k].dir).map(k =>
+    ({k: 'cd_' + k, t: 'ローソク足: ' + CANDLE_KINDS[k].t.replace(/\(.*/, ''), dir: CANDLE_KINDS[k].dir, fn: d => cdAt(d.candle, k)})));
 function dvBreaks(D, dir){
   return D && D.boxes ? D.boxes.filter(b => b.out === dir && b.end >= 0).map(b => b.end) : [];
 }
@@ -30286,6 +30504,15 @@ $('#dvShow').addEventListener('click', () => {
   const on = !state.toggles.darvas;
   setToggle('darvas', on);
   renderDarvas();
+  redraw();
+  if(on) patGoChart();
+});
+/* ローソク足の形(v79): チップと同じ切り替え */
+$('#cdShow').addEventListener('click', () => {
+  if(!state.raw) return;
+  const on = !state.toggles.candle;
+  setToggle('candle', on);
+  renderCandles();
   redraw();
   if(on) patGoChart();
 });
