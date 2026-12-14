@@ -2979,7 +2979,7 @@ TA.darvas = function(h, l, c, conf){
 
    大きさの基準(ref)は、その前の14本の値幅(高値−安値)の平均。値段の水準が違う銘柄でも
    同じ決め方になります(割合ではなく、ふだんの値幅の何倍かで見ます)。
-   流れ(上げのあと・下げのあと)は、形が始まる足の終値を、その5本前の終値と比べます。
+   流れ(上げのあと・下げのあと)は、形が始まる足の終値を、その5本前の終値と比べます(ふだんの値幅1本ぶん以上の差)。
 
    返り値 [{i(形が完成した足), k(種類), dir(1 買い / -1 売り / 0 迷い), len(何本の形か)}](古い順)
    --------------------------------------------------------------------- */
@@ -3010,13 +3010,14 @@ TA.candles = function(o, h, l, c){
   }
   const body = i => Math.abs(c[i] - o[i]), up = i => c[i] > o[i], dn = i => c[i] < o[i];
   const top = i => Math.max(o[i], c[i]), bot = i => Math.min(o[i], c[i]);
-  /* 流れ。s は形が始まる足(1本の形なら、その前の足) */
-  const fell = s => s >= 5 && ok(s) && ok(s - 5) && c[s] < c[s - 5];
-  const rose = s => s >= 5 && ok(s) && ok(s - 5) && c[s] > c[s - 5];
   let sol = -9, crow = -9;
   for(let i = 1; i < n; i++){
     const R = ref[i];
     if(!isNum(R) || !ok(i) || !ok(i - 1)) continue;
+    /* 流れ。s は形が始まる足(1本の形なら、その前の足)。5本前の終値と、ふだんの値幅1本ぶん以上の差があるときだけ
+       「上げのあと・下げのあと」とします(横ばいの中のわずかな上下は、流れに数えません) */
+    const fell = s => s >= 5 && ok(s) && ok(s - 5) && c[s - 5] - c[s] >= R;
+    const rose = s => s >= 5 && ok(s) && ok(s - 5) && c[s] - c[s - 5] >= R;
     const found = [];
     const add = k => found.push(k);
     const b0 = body(i), b1 = body(i - 1), rng = h[i] - l[i];
@@ -3035,8 +3036,8 @@ TA.candles = function(o, h, l, c){
         && (sgn > 0 ? c[i] > c[i - 1] && c[i - 1] > c[i - 2] && o[i] > o[i - 1] && o[i - 1] > o[i - 2]
                     : c[i] < c[i - 1] && c[i - 1] < c[i - 2] && o[i] < o[i - 1] && o[i - 1] < o[i - 2]);
       if(i >= 8 && ok(i - 3) && ok(i - 8)){
-        if(three(1) && !(c[i - 3] > c[i - 8])){ if(sol !== i - 1) add('sol3'); sol = i; }
-        if(three(-1) && !(c[i - 3] < c[i - 8])){ if(crow !== i - 1) add('crow3'); crow = i; }
+        if(three(1) && !rose(i - 3)){ if(sol !== i - 1) add('sol3'); sol = i; }
+        if(three(-1) && !fell(i - 3)){ if(crow !== i - 1) add('crow3'); crow = i; }
       }
     }
     /* --- 2本の形 --- */
@@ -19939,7 +19940,7 @@ function cdInfo(){
   if(!L || !state.raw || !state.raw.bars.length) return out;
   const b = state.raw.bars, n = b.length - 1, day = i => fmtStamp(b[clamp(i, 0, n)]);
   out.rule = '決め方: 1〜3本の足の始値・高値・安値・終値の並びだけで決めます(その足までの値だけ・後出しなし)。'
-    + '大きさは、その前の14本の値幅の平均と比べ、「上げのあと・下げのあと」は5本前の終値と比べます。';
+    + '大きさは、その前の14本の値幅の平均と比べ、「上げのあと・下げのあと」は5本前の終値と比べます(ふだんの値幅1本ぶん以上の差があるとき)。';
   out.now = L.filter(x => x.i === n);
   out.recent = L.filter(x => x.i > n - CD_LOOK).slice(-CD_SHOW).reverse();
   out.buy = L.filter(x => x.dir > 0).length;
@@ -25488,6 +25489,676 @@ async function runSelfTestsInner(){
   }
   test('アラート: お気に入りの更新とチャートの自動更新で、箱を抜けた足に1回だけ知らせる', () => dvAlert);
 
+  tgroup('ローソク足の形(v79)');
+  /* [始値, 高値, 安値, 終値] の並びから形を探し、「足の番号:種類」で返します */
+  const cdRun = rows => TA.candles(rows.map(r => r[0]), rows.map(r => r[1]), rows.map(r => r[2]), rows.map(r => r[3]))
+    .map(x => `${x.i}:${x.k}`).join(' ');
+  /* 8本続けて下げる陰線(上げる陽線)。値幅は2・実体は1.5。最後の足(7本目)は 始値106・終値104.5(始値114・終値115.5) */
+  const CD_DN = Array.from({length: 8}, (_, i) => [120 - 2 * i, 120.25 - 2 * i, 118.25 - 2 * i, 118.5 - 2 * i]);
+  const CD_UP = Array.from({length: 8}, (_, i) => [100 + 2 * i, 101.75 + 2 * i, 99.75 + 2 * i, 101.5 + 2 * i]);
+  /* 6本の横ばい(値幅1) */
+  const CD_FLAT = Array.from({length: 6}, () => [100, 100.6, 99.6, 100.2]);
+  const v79Bars = rows => rows.map((r, i) => { const t = new Date(2024, 0, 1 + i);
+    return {t, y: t.getFullYear(), mo: t.getMonth() + 1, d: t.getDate(), o: r[0], h: r[1], l: r[2], c: r[3], v: r[4] == null ? 1000 : r[4]}; });
+  test('ローソク足: 下げのあとの陽の包み足・陽のはらみ足・たくり線・明けの明星(買いの形)', () => {
+    eq(cdRun(CD_DN), '', '下げ続けているだけで形を出した');
+    eq(cdRun(CD_DN.concat([[104.4, 106.6, 104.3, 106.5]])), '8:engU', '陽の包み足');
+    eq(cdRun(CD_DN.concat([[104.6, 106.6, 104.3, 106.5]])), '', '前の陰線の終値より上で始まった(包んでいない)');
+    eq(cdRun(CD_DN.concat([[104.8, 105.5, 104.7, 105.4]])), '8:harU', '陽のはらみ足');
+    eq(cdRun(CD_DN.concat([[104.8, 106.1, 104.7, 106.05]])), '', '前の陰線からはみ出した(はらんでいない)');
+    eq(cdRun(CD_DN.concat([[104.3, 104.55, 102.3, 104.5]])), '8:hammer', 'たくり線');
+    eq(cdRun(CD_DN.concat([[104.2, 104.3, 103.9, 104.0], [104.3, 105.7, 104.2, 105.6]])), '9:mornS', '明けの明星');
+    eq(cdRun(CD_DN.concat([[104.2, 104.3, 103.9, 104.0], [104.3, 105.3, 104.2, 105.2]])), '', '3本目が1本目の実体の半分まで戻していない');
+    /* 同じ形の足でも、上げのあとなら買いの形にしません */
+    eq(cdRun(CD_UP.concat([[115.3, 115.55, 113.3, 115.5]])), '', '上げのあとの長い下ヒゲ');
+    return true;
+  });
+  test('ローソク足: 上げのあとの陰の包み足・陰のはらみ足・流れ星・宵の明星(売りの形)', () => {
+    eq(cdRun(CD_UP), '', '上げ続けているだけで形を出した');
+    eq(cdRun(CD_UP.concat([[115.6, 115.7, 113.4, 113.5]])), '8:engD', '陰の包み足');
+    eq(cdRun(CD_UP.concat([[115.2, 115.3, 114.5, 114.6]])), '8:harD', '陰のはらみ足');
+    eq(cdRun(CD_UP.concat([[115.6, 118.0, 115.55, 115.8]])), '8:star', '流れ星');
+    eq(cdRun(CD_UP.concat([[115.8, 116.1, 115.7, 116.0], [115.7, 115.8, 114.4, 114.5]])), '9:eveS', '宵の明星');
+    eq(cdRun(CD_DN.concat([[104.4, 106.8, 104.35, 104.6]])), '', '下げのあとの長い上ヒゲ');
+    return true;
+  });
+  test('ローソク足: 赤三兵・黒三兵は、すでに上げ(下げ)が続いたあとでは数えない', () => {
+    const sol = [[100.3, 101.4, 100.2, 101.3], [100.9, 102.1, 100.8, 102.0], [101.6, 102.9, 101.5, 102.8]];
+    const crow = [[100.1, 100.2, 99.0, 99.1], [99.5, 99.6, 98.3, 98.4], [98.8, 98.9, 97.5, 97.6]];
+    eq(cdRun(CD_FLAT.concat(sol)), '8:sol3', '横ばいのあとの赤三兵');
+    eq(cdRun(CD_FLAT.concat(crow)), '8:crow3', '横ばいのあとの黒三兵');
+    /* ヒゲが長い(高値の近くで引けていない)ものは数えません */
+    eq(cdRun(CD_FLAT.concat([[100.3, 102.4, 100.2, 101.3], sol[1], sol[2]])), '', '上ヒゲの長い陽線が混じった');
+    eq(cdRun(Array.from({length: 11}, (_, i) => [100 + 2 * i, 101.75 + 2 * i, 99.75 + 2 * i, 101.5 + 2 * i])), '', '上げ続けたあとの陽線3本');
+    return true;
+  });
+  test('ローソク足: 窓(ふだんの値幅の3割以上あいたとき)と、上げ下げのあとの十字線', () => {
+    eq(cdRun(CD_UP.concat([[117, 117.6, 116.9, 117.5]])), '8:gapU', '上に窓');
+    eq(cdRun(CD_UP.concat([[116.2, 116.9, 116.1, 116.8]])), '', '小さなすき間を窓にした');
+    eq(cdRun(CD_DN.concat([[103, 103.1, 102.4, 102.5]])), '8:gapD', '下に窓');
+    eq(cdRun(CD_UP.concat([[116, 117, 115, 116.02]])), '8:doji', '十字線');
+    eq(cdRun(CD_FLAT.concat([[100.2, 100.7, 99.7, 100.21], [100.2, 100.7, 99.7, 100.21], [100.2, 100.7, 99.7, 100.21]])), '', '横ばいの中の十字線');
+    const all = TA.candles([1], [1], [1], [1]);
+    eq(all.length, 0, '1本');
+    eq(Object.keys(CANDLE_KINDS).every(k => CANDLE_KINDS[k].t && CANDLE_KINDS[k].d && CANDLE_KINDS[k].s.length === 1 && [1, 0, -1].includes(CANDLE_KINDS[k].dir)), true, '種類の表');
+    return true;
+  });
+  test('ローソク足: その足までの値だけで決まる(後出しなし)・値段の桁が違っても同じ・こわれた値で止まらない', () => {
+    const b = state.raw.bars, A = (k, m) => TA.candles(b.slice(0, k).map(x => x.o * m), b.slice(0, k).map(x => x.h * m), b.slice(0, k).map(x => x.l * m), b.slice(0, k).map(x => x.c * m));
+    const full = A(b.length, 1);
+    eq(full.length > 5, true, 'サンプルで形が出ない: ' + full.length);
+    for(const k of [40, 121, 233, b.length - 1])
+      eq(JSON.stringify(A(k, 1)), JSON.stringify(full.filter(x => x.i < k)), `${k}本目までで切ると変わる`);
+    eq(JSON.stringify(A(b.length, 2)), JSON.stringify(full), '値段を2倍にすると変わる');
+    eq(JSON.stringify(A(b.length, 1 / 64)), JSON.stringify(full), '値段を64分の1にすると変わる');
+    eq(full.every(x => owns(CANDLE_KINDS, x.k) && CANDLE_KINDS[x.k].dir === x.dir && CANDLE_KINDS[x.k].len === x.len && x.i >= 5), true, '返り値の形');
+    eq(full.every((x, i) => !i || full[i - 1].i <= x.i), true, '古い順');
+    const bad = TA.candles([1, null, 3, NaN, 5, 6, 7, 8], [2, 3, null, 5, 6, 7, 8, 9], [0, 1, 2, 3, undefined, 5, 6, 7], [1, 2, 3, 4, 5, '6', 7, 8]);
+    eq(Array.isArray(bad), true, '欠けた値');
+    eq(TA.candles(new Array(30).fill(5), new Array(30).fill(5), new Array(30).fill(5), new Array(30).fill(5)).length, 0, '値動きのない銘柄');
+    eq(state.ind.candle.length, full.length, 'チャートの計算に入っていない');
+    return true;
+  });
+  test('ローソク足: 判定の欄・依頼文に同じ文を出し、「このシグナルは効いているのか」でも数える', () => {
+    const rows = CD_DN.concat([[104.4, 106.6, 104.3, 106.5], [106.4, 106.9, 106.0, 106.6]]);
+    const ind = {o: rows.map(r => r[0]), h: rows.map(r => r[1]), l: rows.map(r => r[2]), c: rows.map(r => r[3])};
+    ind.candle = TA.candles(ind.o, ind.h, ind.l, ind.c);
+    const v = bandAs(bandBars(rows.length), ind, () => cdInfo());
+    eq(v.now.length, 0, '最新の足には出ていない');
+    eq(v.recent.map(x => x.k).join(','), 'engU', '最近の形');
+    eq(/はっきりした形は出ていません/.test(v.lines[0]), true, '最新の足の文: ' + v.lines[0]);
+    eq(/最近の形\(直近10本・新しい順\): 2026\/01\/09 陽の包み足\(買いの形\)・1本前/.test(v.lines[1]), true, '最近の形の文: ' + v.lines[1]);
+    eq(/買いの形 1回・売りの形 0回・十字線 0回/.test(v.lines[2]), true, '数の文: ' + v.lines[2]);
+    const now = bandAs(bandBars(9), Object.assign({}, ind, {candle: ind.candle.slice(0, 1), c: ind.c.slice(0, 9)}), () => cdInfo());
+    eq(/いちばん新しい足\(2026\/01\/09\)に出た形: 陽の包み足\(買いの形\) — 下げのあと/.test(now.lines[0]), true, '最新の足に出たとき: ' + now.lines[0]);
+    eq(bandAs(bandBars(3), {c: [1, 2, 3]}, () => cdInfo()).lines.length, 0, '計算が無いのに行を出した');
+    /* 本物の画面で */
+    const t = aiPrompt({}).text, w = cdInfo();
+    eq(t.includes('ローソク足の形(アプリの判定)') && t.includes(w.lines[1]), true, '依頼文に無い');
+    const want = state.ind.candle.filter(x => x.k === 'engU').map(x => x.i);
+    const r = RULES.find(x => x.k === 'cd_engU');
+    eq(!!r && r.dir === 1 && r.t === 'ローソク足: 陽の包み足' && JSON.stringify(r.fn(state.ind)) === JSON.stringify(want), true, '効き目の表のルール');
+    eq(RULES.filter(x => x.k.indexOf('cd_') === 0).length, 12, '向きのある12種類');
+    eq(RULES.some(x => x.k === 'cd_doji'), false, '十字線は向きが無いので入れない');
+    eq(new Set(RULES.map(x => x.k)).size, RULES.length, 'ルールの名前が重なった');
+    return true;
+  });
+  {
+    let cdUi;
+    const keepT = state.toggles.candle, keepGo = patGoChart, keepV = [state.i0, state.i1], keepDraw = drawCandles;
+    try{
+      let went = 0;
+      patGoChart = () => { went++; };
+      setToggle('candle', false);
+      /* 形が出ている足が見える範囲にします */
+      const L = state.ind.candle, last = L[L.length - 1];
+      state.i0 = Math.max(0, last.i - 40); state.i1 = Math.min(state.raw.bars.length - 1, last.i + 5);
+      renderSignals(); redraw();
+      const v = cdInfo(), box = $('#cdList'), chip = $('.chip[data-t="candle"]');
+      const rec = () => {
+        const cv2 = document.createElement('canvas'), g = cv2.getContext('2d'), log = {fill: 0, stroke: 0};
+        const f = g.fill.bind(g), s = g.stroke.bind(g);
+        g.fill = (...a) => { log.fill++; return f(...a); };
+        g.stroke = (...a) => { log.stroke++; return s(...a); };
+        drawCandles(g);
+        return log;
+      };
+      const vis = L.filter(x => x.i >= state.i0 - 1 && x.i <= state.i1 + 1);
+      if(!chip) cdUi = 'チップがない';
+      else if(!box.textContent.includes(v.lines[2])) cdUi = '欄の中身: ' + box.textContent.slice(0, 60);
+      else if($$('#cdList .cdrec li').length !== v.recent.length) cdUi = '最近の形の一覧';
+      else if(!/印を付ける/.test($('#cdShow').textContent)) cdUi = 'ボタンの文言: ' + $('#cdShow').textContent;
+      else if(rec().fill + rec().stroke !== 0) cdUi = '切っているのに描いた';
+      else{
+        let painted = 0;
+        drawCandles = g => { painted++; return keepDraw(g); };
+        $('#cdShow').click();
+        drawCandles = keepDraw;
+        const L2 = rec();
+        if(!state.toggles.candle || chip.getAttribute('aria-pressed') !== 'true') cdUi = '押してもチップが入らない';
+        else if(went !== 1) cdUi = 'チャートの画面へ移らない';
+        else if(!painted) cdUi = 'チャートを描くときに印を描いていない';
+        else if(!/印を消す/.test($('#cdShow').textContent)) cdUi = 'ボタンの文言(消す)';
+        else if(!vis.length || L2.fill !== vis.filter(x => x.dir).length || L2.stroke !== vis.filter(x => !x.dir).length) cdUi = `印の数 ${L2.fill}+${L2.stroke} / ${vis.length}`;
+        else if(!/足の形/.test($('#legend') ? $('#legend').textContent : '足の形')) cdUi = '凡例にない';
+        else if(!reportLegend(reportPanelList()).main.some(s2 => s2.startsWith('ローソク足の形: 足の下の赤い▲'))) cdUi = 'PDFの図の見方にない';
+        else if(!CHIP_GROUPS[0].keys.includes('candle') || TOGGLE_DEFAULTS.candle !== false) cdUi = 'チップの束・既定';
+        else{
+          chip.click();
+          cdUi = !state.toggles.candle && /印を付ける/.test($('#cdShow').textContent) && rec().fill === 0 ? true : 'チップで切っても残る';
+        }
+      }
+    }catch(e){ cdUi = (e && e.message) || String(e); }
+    finally{ patGoChart = keepGo; drawCandles = keepDraw; setToggle('candle', keepT); [state.i0, state.i1] = keepV; renderSignals(); redraw(); }
+    test('ローソク足: 判定の欄に出し、ボタンとチップでチャートに印を付ける(凡例・PDFの図の見方にも)', () => cdUi);
+  }
+
+  tgroup('お気に入りの一括スキャン(v79)');
+  /* 終値の並びから足を作ります(始値・高値・安値も同じ値。出来高は vol) */
+  const scanBars = (closes, vol) => v79Bars(closes.map((c, i) => [c, c, c, c, vol ? vol[i] : 1000]));
+  test('スキャン: 直近3本に出たシグナルだけを、新しい順に(同じ種類は新しいほうだけ)', () => {
+    /* 37本横ばいのあと、3本続けて上げる → 38本目(2本前)でゴールデンクロスとMACDの上抜け */
+    const flat = new Array(37).fill(100);
+    const a = scanSignals(scanBars(flat.concat([101, 102, 103])));
+    const key = k => a.find(x => x.k === k);
+    eq(!!key('gc') && key('gc').ago === 2 && key('gc').dir === 1 && key('gc').t === 'ゴールデンクロス', true, 'ゴールデンクロス: ' + JSON.stringify(a));
+    eq(!!key('macdUp') && key('macdUp').ago === 2, true, 'MACDの上抜け');
+    eq(a.some(x => x.k === 'dc' || x.k === 'macdDn'), false, '出ていない売りを出した');
+    eq(a.every((x, i) => !i || a[i - 1].ago <= x.ago), true, '新しい順');
+    /* さらに2本たつと、4本前のことなので出しません */
+    const b = scanSignals(scanBars(flat.concat([101, 102, 103, 104, 105])));
+    eq(b.some(x => x.k === 'gc' || x.k === 'macdUp'), false, '4本前のシグナルを出した: ' + JSON.stringify(b));
+    eq(scanSignals(scanBars(new Array(29).fill(100))).length, 0, '足が30本ないとき');
+    eq(scanSignals(null).length + scanSignals([]).length, 0, '足が無いとき');
+    return true;
+  });
+  test('スキャン: 6か月の高値更新・出来高の急増・ローソク足の形も拾い、逆張りの目安は「注目」にする', () => {
+    /* 61本横ばいのあと、3本続けて高値を更新。最後の足だけ出来高3倍 */
+    const cl = new Array(61).fill(100).concat([101, 102, 103]), vol = cl.map((_, i) => i === cl.length - 1 ? 3000 : 1000);
+    const a = scanSignals(scanBars(cl, vol)), key = k => a.find(x => x.k === k);
+    eq(a.filter(x => x.k === 'hi').length, 1, '高値更新は1つにまとめる');
+    eq(key('hi').ago === 0 && key('hi').dir === 1, true, '高値更新は最新の足');
+    eq(!!key('vol2') && key('vol2').dir === 0 && key('vol2').ago === 0 && key('vol2').t === '出来高が25日平均の3.0倍', true, '出来高: ' + JSON.stringify(key('vol2')));
+    eq(!!key('rsiHi') && key('rsiHi').dir === 0, true, 'RSIは注目として: ' + JSON.stringify(a.map(x => x.k)));
+    /* 安値更新は売り */
+    const dn = scanSignals(scanBars(new Array(61).fill(100).concat([99, 98, 97])));
+    eq(!!dn.find(x => x.k === 'lo' && x.dir === -1 && x.ago === 0) && !dn.some(x => x.k === 'hi'), true, '安値更新');
+    /* ローソク足の形(下げのあとの陽の包み足が最新の足) */
+    const rows = Array.from({length: 30}, () => [130, 131, 129, 130]).concat(CD_DN, [[104.4, 106.6, 104.3, 106.5]]);
+    const cd = scanSignals(v79Bars(rows)).find(x => x.k === 'cd_engU');
+    eq(!!cd && cd.t === '陽の包み足' && cd.dir === 1 && cd.ago === 0, true, 'ローソク足の形: ' + JSON.stringify(cd));
+    return true;
+  });
+  let scanQ = '(未完了)';
+  {
+    const keepY = fetchYahoo;
+    try{
+      fetchYahoo = async () => ({name: 'テスト銘柄', currency: 'JPY', bars: scanBars(new Array(37).fill(100).concat([101, 102, 103]))});
+      const q = await quoteFor('7203.T', 'テスト銘柄');
+      scanQ = Array.isArray(q.sig) && q.sig.some(x => x.k === 'gc' && x.ago === 2) ? true : '値の更新にシグナルが付かない: ' + JSON.stringify(q.sig);
+    }catch(e){ scanQ = (e && e.message) || String(e); }
+    finally{ fetchYahoo = keepY; }
+  }
+  test('スキャン: 「値を更新」で取った足から計算する(追加の通信なし)', () => scanQ);
+  test('スキャン: お気に入りの欄に、シグナルが出た銘柄だけを並べ、買い・売りで絞れる', () => {
+    const keep = {favs: Book.favs.slice(), rows: watchRows, tidy: favTidy, dir: favScanDir};
+    try{
+      const box = $('#favScan');
+      Book.favs = [{code: '1111', name: 'A社'}, {code: '2222', name: XSS}, {code: '3333', name: 'C社'}, {code: '4444', name: 'D社'}];
+      watchRows = []; favTidy = false; favScanDir = 0;
+      renderBook();
+      eq(!box.classList.contains('hide') && /「値を更新」を押すと/.test(box.textContent) && !box.querySelector('.fsitem'), true, '取る前の案内: ' + box.textContent.slice(0, 40));
+      const ev = (k, t, dir, ago) => ({k, t, dir, ago});
+      watchRows = [
+        {code: '1111', name: 'A社', sig: [ev('dc', 'デッドクロス', -1, 1)]},
+        {code: '2222', name: XSS, sig: [ev('gc', 'ゴールデンクロス', 1, 0), ev('vol2', '出来高が25日平均の2.4倍', 0, 0), ev('a', 'あ', 1, 1), ev('b', 'い', 1, 1), ev('c', 'う', 1, 2)]},
+        {code: '3333', name: 'C社', sig: []},
+        {code: '4444', name: 'D社', error: '取得できません'},
+        {code: '9999', name: '★なし', alertOnly: true, sig: [ev('gc', 'ゴールデンクロス', 1, 0)]}];
+      renderBook();
+      const codes = () => Array.from(box.querySelectorAll('.fsitem')).map(x => x.dataset.code).join(',');
+      eq(codes(), '2222,1111', 'シグナルの出た銘柄を新しい順に(★でない銘柄・取れなかった銘柄は出さない)');
+      eq(box.querySelector('.fsh .fn').textContent, '2', '件数');
+      const chips = Array.from(box.querySelector('.fsitem').querySelectorAll('.fsc')).map(x => x.textContent);
+      eq(chips.join('|'), '買 ゴールデンクロス・最新の足|出来高が25日平均の2.4倍・最新の足|買 あ・1本前|買 い・1本前|ほか1件', '札の文');
+      eq(!!box.querySelector('.fsc.wup') && !!box.querySelector('.fsitem[data-code="1111"] .fsc.wdn'), true, '買い・売りの色');
+      box.querySelector('[data-scan="-1"]').click();
+      eq(codes() + '/' + box.querySelector('[data-scan="-1"]').getAttribute('aria-pressed'), '1111/true', '売りで絞る');
+      box.querySelector('[data-scan="1"]').click();
+      eq(codes(), '2222', '買いで絞る');
+      eq(Array.from(box.querySelector('.fsitem').querySelectorAll('.fsc')).length, 4, '買いで絞ると、注目の札は出さない');
+      watchRows = [{code: '3333', name: 'C社', sig: []}];
+      renderBook();
+      eq(/買いのシグナルが出た銘柄はありません\(1銘柄を調べました\)/.test(box.textContent), true, '出ていないとき: ' + box.textContent.slice(0, 60));
+      favTidy = true; renderBook();
+      eq(box.classList.contains('hide'), true, '整理中は出さない');
+      favTidy = false; Book.favs = []; renderBook();
+      eq(box.classList.contains('hide'), true, 'お気に入りが無いとき');
+      Book.favs = [{code: '2222', name: XSS}];
+      watchRows = [{code: '2222', name: XSS, sig: [ev('gc', XSS, 1, 0)]}]; favScanDir = 0;
+      renderBook();
+      return noInjection('#favScan', 'スキャンの行');
+    } finally {
+      Book.favs = keep.favs; watchRows = keep.rows; favTidy = keep.tidy; favScanDir = keep.dir;
+      renderBook();
+    }
+  });
+
+  tgroup('損切りと株数の計算(v79)');
+  test('損切り: 失う金額が決めた額に収まる株数(単位に切り下げ)・損益比・必要な勝率', () => {
+    const r = riskCalc({entry: 1000, stop: 950, target: 1150, risk: 30000, unit: 100});
+    eq([r.per, r.pct, r.shares, r.cost, r.loss, r.unitLoss, r.gainPer, r.gainPct, r.rr, r.need, r.gain].join(','), '50,5,600,600000,30000,5000,150,15,3,25,90000', '基本');
+    eq(riskCalc({entry: 1000, stop: 930, risk: 30000, unit: 100}).shares, 400, '428株は400株に切り下げ');
+    eq(riskCalc({entry: 1000, stop: 930, risk: 30000, unit: 1}).shares, 428, '1株単位');
+    eq(riskCalc({entry: 1000, stop: 930, risk: 30000}).shares, 428, '単位が無ければ1株');
+    /* 1000 ÷ (1.1 − 1) は 9999.99… になります。1株減らしません */
+    eq(riskCalc({entry: 1.1, stop: 1, risk: 1000, unit: 1}).shares, 10000, '小数の誤差');
+    const z = riskCalc({entry: 5000, stop: 4500, risk: 30000, unit: 100});
+    eq(z.shares + ',' + z.unitLoss + ',' + z.loss, '0,50000,0', '1単位も買えないとき');
+    const nr = riskCalc({entry: 1000, stop: 950});
+    eq(nr.shares === undefined && nr.per === 50 && nr.rr === undefined, true, '金額が無ければ株数は出さない');
+    eq(/買う値段を入れて/.test(riskCalc({stop: 950}).err) && /損切りの値段を入れて/.test(riskCalc({entry: 1000}).err), true, '欄が空');
+    eq(/より下にして/.test(riskCalc({entry: 1000, stop: 1000, risk: 1}).err) && /より下にして/.test(riskCalc({entry: 1000, stop: 1100}).err), true, '損切りが買う値段以上');
+    eq(/0より大きく/.test(riskCalc({entry: 1000, stop: -5}).err), true, '損切りが0以下');
+    const t = riskCalc({entry: 1000, stop: 950, target: 990, risk: 30000, unit: 100});
+    eq(/より上にして/.test(t.tErr) && t.rr === undefined && t.shares === 600, true, '目標が買う値段より下');
+    eq(riskCalc({entry: 1000, stop: 950, target: 1025}).rr, 0.5, '益より損が大きい取引');
+    eq(rkNum(2610.5256) + '|' + rkNum(123.456) + '|' + rkNum(1.23456) + '|' + rkNum(NaN), '2610.5|123.46|1.2346|', '欄に入れる数');
+    return true;
+  });
+  test('損切り: 候補(箱の下限・ATRの2倍下・直近の安値・移動平均・パターン)は、終値より下(目標は上)だけ', () => {
+    const n = 30, c = Array.from({length: n}, (_, i) => 100 + i), h = c.map(v => v + 1), l = c.map(v => v - 1);
+    const ind = {c, h, l, atr: new Array(n).fill(4), ma: [c, c.map(v => v - 5), c.map(v => v - 9)],
+      darvas: {boxes: [{top: 135, bot: 120, out: 0, end: -1}], cur: null}};
+    const keepP = patSelected;
+    try{
+      patSelected = () => ({name: '逆三尊', tone: 'bull', inval: 110, target: 150});
+      const K = bandAs(bandBars(n), ind, () => riskCands());
+      eq(K.last + ',' + K.atr, '129,4', '終値とATR');
+      eq(K.stops.map(x => `${x.k}=${x.v}`).join(' '), 'box=120 atr=121 low=109 ma=124 pat=110', '損切りの候補');
+      eq(K.targets.map(x => `${x.k}=${x.v}`).join(' '), 'box=135 pat=150 hi=130', '目標の候補');
+      eq(K.stops.find(x => x.k === 'ma').t, `MA${P.ma[1]}`, '移動平均の名前');
+      /* 上に抜けた直後は、抜けた箱の上限が損切りの線。売りのパターンは使いません */
+      patSelected = () => ({name: '三尊', tone: 'bear', inval: 200, target: 90});
+      const K2 = bandAs(bandBars(n), Object.assign({}, ind, {darvas: {boxes: [{top: 125, bot: 120, out: 1, end: 28}], cur: null}}), () => riskCands());
+      eq(K2.stops.map(x => `${x.t}=${x.v}`).join(' '), `抜けた箱の上限=125 ATRの2倍下=121 直近20本の安値=109 MA${P.ma[1]}=124`, '上に抜けたあと');
+      eq(K2.targets.map(x => x.k).join(','), 'hi', '売りのパターンの目標は出さない');
+      /* 終値より上の「損切り」は候補にしません */
+      const K3 = bandAs(bandBars(n), Object.assign({}, ind, {ma: [c, c.map(v => v + 5), c], darvas: {boxes: [{top: 150, bot: 140, out: 0, end: -1}], cur: null}}), () => riskCands());
+      eq(K3.stops.some(x => x.k === 'ma' || x.k === 'box'), false, '終値より上を損切りの候補にした');
+      return true;
+    } finally { patSelected = keepP; }
+  });
+  test('損切り: 欄に終値を入れ、候補を押すと入り、株数が出る(金額と単位は覚える・銘柄が変わると値段は入れ直す)', () => {
+    const keepS = Store.get('risk', null), keepK = Risk.key;
+    const ids = ['#rkEntry', '#rkStop', '#rkTarget', '#rkRisk', '#rkUnit'], keepV = ids.map(s => $(s).value);
+    const type = (sel, v) => { const el = $(sel); el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); };
+    try{
+      Store.del('risk'); Risk.key = ''; ids.forEach(s => { $(s).value = ''; });
+      renderRisk();
+      const K = riskCands();
+      eq($('#rkEntry').value, rkNum(K.last), '買う値段に終値');
+      eq($('#rkUnit').value, isJpCode(state.raw.code) ? '100' : '1', '売買の単位');
+      eq(/損切りの値段を入れて/.test($('#rkOut').textContent), true, '案内: ' + $('#rkOut').textContent);
+      eq($$('#rkCand [data-rk="stop"]').length, K.stops.length, '損切りの候補の数');
+      eq(K.stops.length > 0 && K.stops.every(x => x.v < K.last) && K.targets.every(x => x.v > K.last), true, '候補の向き');
+      $('#rkCand [data-rk="stop"]').click();
+      eq($('#rkStop').value, rkNum(K.stops[0].v), '候補を押すと入る');
+      eq(/1株あたりの損失/.test($('#rkOut').textContent) && /「失ってよい金額」を入れると/.test($('#rkOut').textContent), true, '金額が無いとき');
+      eq(Array.from($$('#rkCand [data-rk="target"]')).some(b => /損益比 1:2 の値段/.test(b.textContent)), true, '損益比1:2の候補');
+      type('#rkRisk', '30,000');
+      const q = Risk.read(), r = riskCalc(q);
+      eq(q.risk, 30000, '桁区切りを読む');
+      eq($('#rkOut').textContent.includes(`買える株数: ${r.shares.toLocaleString('ja-JP')}株`), true, '株数: ' + $('#rkOut').textContent.slice(0, 120));
+      eq(Store.get('risk', {}).amt, 30000, '金額を覚える');
+      type('#rkUnit', '10');
+      eq(Store.get('risk', {})[Risk.unitKind()], 10, '単位を覚える');
+      type('#rkTarget', String(Math.round(K.last * 1.2)));
+      eq(/損益比 1 : \d/.test($('#rkOut').textContent) && /必要な勝率/.test($('#rkOut').textContent), true, '目標を入れると損益比');
+      type('#rkStop', String(Math.round(K.last * 2)));
+      eq(/より下にして/.test($('#rkOut').textContent), true, '損切りが上のとき');
+      /* 同じ銘柄の描き直しでは、入れた値を残します */
+      type('#rkStop', '1');
+      renderSignals();
+      eq($('#rkStop').value, '1', '描き直しで値が消えた');
+      /* 銘柄が変わると、値段は入れ直し、金額と単位は覚えたまま */
+      bandAs(state.raw.bars, state.ind, () => { state.raw.code = '7203'; renderRisk(); });
+      eq($('#rkStop').value + '|' + $('#rkRisk').value + '|' + $('#rkUnit').value, '|30,000|100', '銘柄が変わったとき');
+      eq(/失ってよい金額\(1回の取引・円\)/.test($('#rkRiskLab').textContent), true, '金額の欄の名前: ' + $('#rkRiskLab').textContent);
+      return true;
+    } finally {
+      if(keepS === null) Store.del('risk'); else Store.set('risk', keepS);
+      ids.forEach((s, i) => { $(s).value = keepV[i]; });
+      Risk.key = keepK;
+      renderRisk();
+    }
+  });
+  tgroup('足ごとの向き(v79)');
+  /* 終値の並びから、高値=終値+1・安値=終値−1 で5項目を見ます */
+  const tfOf = (c, pr) => tfRead(c, c.map(v => v + 1), c.map(v => v - 1), pr || TF_PRESET.day);
+  const TF_UP = Array.from({length: 120}, (_, i) => 100 * Math.pow(1.01, i));        /* だんだん勢いを増して上げる */
+  const TF_DN = Array.from({length: 110}, (_, i) => 300 - 100 * Math.pow(1.01, i));  /* だんだん勢いを増して下げる */
+  test('足ごとの向き: 5項目(並び・中期線・MACD・RSI・雲)を足し合わせる。足りない項目は数えない', () => {
+    const vs = r => TF_ITEMS.map(([k]) => r.items[k].v).join(',');
+    const U = tfOf(TF_UP), D = tfOf(TF_DN);
+    eq(vs(U) + '|' + U.score + '/' + U.of + '|' + U.v + '|' + U.word, '1,1,1,1,1|5/5|1|上向き', '上げ続ける値');
+    eq(vs(D) + '|' + D.score + '/' + D.of + '|' + D.v + '|' + D.word, '-1,-1,-1,-1,-1|-5/5|-1|下向き', '下げ続ける値');
+    eq(/短期>中期>長期/.test(U.items.ma.t) && /雲の上/.test(U.items.ich.t) && /RSI 100\(買われすぎ\)/.test(U.items.rsi.t), true, '言い方');
+    /* 30本: 長期線・MACD・雲は計算できない → 3項目だけで */
+    const S = tfOf(TF_UP.slice(0, 30));
+    eq(vs(S) + '|' + S.of + '|' + S.word, '1,1,,1,|3|上向き', '30本(短期線と中期線だけで並びを見る)');
+    eq(/長期線は足が足りません/.test(S.items.ma.t), true, '並びの注記');
+    /* 10本: 2項目未満 → 向きは言わない */
+    const T = tfOf(TF_UP.slice(0, 10));
+    eq(T.v === null && T.word === '足が足りません' && T.of < 3, true, '10本: ' + T.word + '/' + T.of);
+    /* どちらでもない: 横ばい */
+    const F = tfOf(new Array(120).fill(100));
+    eq(F.v + '|' + F.word, '0|中立', '横ばい: ' + vs(F));
+    /* 混ざったとき: 3つ上・2つ下 → やや上向き(1/5 = 0.2) */
+    eq(tfOf([]).v, null, '空');
+    return true;
+  });
+  test('足ごとの向き: 日足なら週足・月足、週足なら月足を、読み込んだ足をまとめて並べる(一言も付ける)', () => {
+    const keep = {raw: state.raw, ind: state.ind, iv: state.interval, cache: Tf.cache, P};
+    const mk = closes => v79Bars(closes.map(c => [c, c + 1, c - 1, c]));
+    try{
+      setPreset('1d');
+      const up = mk(Array.from({length: 800}, (_, i) => 100 * Math.pow(1.002, i)));
+      state.raw = {bars: up, name: 'x', code: '8267.T', currency: 'JPY', source: 'Yahoo Finance'};
+      state.interval = '1d'; Tf.cache = null;
+      state.ind = computeAll(up, {}, '1d');
+      let rows = tfRows();
+      eq(rows.map(r => r.label).join(','), '日足,週足,月足', '行');
+      eq(rows[0].n === 800 && rows[1].n > 100 && rows[1].n < 120 && rows[2].n >= 26 && rows[2].n <= 28, true, '足の数: ' + rows.map(r => r.n).join(','));
+      eq(rows.map(r => r.v).join(','), '1,1,1', '向き');
+      eq(tfSummary(rows), '日足・週足・月足がそろって上向きです。', '一言');
+      eq(rows[2].items.ich.v === null && rows[2].items.macd.v === null && rows[2].of === 3, true, '月足は足が足りない項目がある');
+      /* 別に取った10年分があれば、それで計算します(銘柄が同じときだけ) */
+      const dn = mk(TF_DN);
+      Tf.cache = {code: '8267.T', week: dn, month: dn};
+      rows = tfRows();
+      eq(rows.map(r => r.ext + ':' + r.v).join(','), 'false:1,true:-1,true:-1', '別に取った足');
+      eq(tfSummary(rows), '日足は上向きですが、週足・月足は下向きです(大きな下げの流れの中の、戻りの形)。', '戻りの形');
+      Tf.cache = {code: 'ほかの銘柄', week: dn, month: dn};
+      eq(tfRows().map(r => r.ext).join(','), 'false,false,false', 'ほかの銘柄の足を使った');
+      Tf.cache = null;
+      /* 依頼文に入れる行 */
+      const L = tfLines();
+      eq(L.length === 5 && /^日足\(800本\): 上向き — 並び: /.test(L[0]) && /^月足\(\d+本\): 上向き/.test(L[2]) && L[3] === tfSummary(tfRows()), true, '依頼文の行: ' + L[0]);
+      /* 押し目の形 */
+      const dip = mk(Array.from({length: 800}, (_, i) => 100 * Math.pow(1.002, i) * (i > 770 ? 1 - (i - 770) * 0.004 : 1)));
+      state.raw = {bars: dip, name: 'x', code: '8267.T', currency: 'JPY', source: 'Yahoo Finance'};
+      state.ind = computeAll(dip, {}, '1d');
+      rows = tfRows();
+      eq(rows[0].v + '|' + tfSummary(rows), '-1|日足は下向きですが、週足・月足は上向きです(大きな上げの流れの中の、押し目の形)。', '押し目: ' + rows.map(r => r.v));
+      /* 週足のチャートなら、週足と月足 */
+      state.interval = '1wk';
+      eq(tfRows().map(r => r.label).join(','), '週足,月足', '週足のチャート');
+      state.interval = '1mo';
+      eq(tfRows().map(r => r.label).join(','), '月足', '月足のチャート');
+      eq(tfLines().length, 0, '1行だけなら依頼文に入れない');
+      state.interval = '15m';
+      eq(tfRows().map(r => r.label).join(','), '15分足,日足', '分足のチャート');
+      eq(tfSummary([{label: 'A', v: 1, word: '上向き'}, {label: 'B', v: 0, word: '中立'}]), '足によって向きが分かれています(A=上向き、B=中立)。', '分かれたとき');
+      eq(tfSummary([{label: 'A', v: 1}, {label: 'B', v: null}]), '', '比べる相手が無いとき');
+      return true;
+    } finally {
+      state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; Tf.cache = keep.cache; P = keep.P;
+    }
+  });
+  let tfUi = '(未完了)';
+  {
+    const keep = {raw: state.raw, ind: state.ind, iv: state.interval, cache: Tf.cache, msg: Tf.msg, P, fy: fetchYahoo};
+    const mk = closes => v79Bars(closes.map(c => [c, c + 1, c - 1, c]));
+    try{
+      setPreset('1d');
+      const up = mk(TF_UP.concat(TF_UP.map(v => v * 3.3)));   /* 240本: 週足・月足は足りない項目が出る */
+      state.raw = {bars: up, name: 'x', code: '8267.T', currency: 'JPY', source: 'Yahoo Finance'};
+      state.interval = '1d'; Tf.cache = null; Tf.msg = '';
+      state.ind = computeAll(up, {}, '1d');
+      renderTf();
+      const box = $('#tfBox'), calls = [];
+      const rowsN = () => box.querySelectorAll('tbody tr').length;
+      if(box.classList.contains('hide') || rowsN() !== 3) tfUi = '表の行: ' + rowsN();
+      else if(!box.querySelector('#tfFetch')) tfUi = '足りないのに、取りに行くボタンが無い';
+      else if(!/足が足りない項目/.test(box.textContent)) tfUi = '足りない項目の注記が無い';
+      else{
+        const dn = mk(TF_DN);
+        fetchYahoo = async (sym, range, iv) => { calls.push([sym, range, iv].join('/')); return {bars: dn}; };
+        await tfFetch();
+        const rows = tfRows();
+        if(calls.join(' ') !== '8267.T/10y/1wk 8267.T/10y/1mo') tfUi = '取りに行く先: ' + calls.join(' ');
+        else if(!Tf.cache || Tf.cache.code !== '8267.T' || rows[1].v !== -1 || !rows[1].ext) tfUi = '取った足で計算していない';
+        else if(box.querySelector('#tfFetch') || !/別に取った10年分/.test(box.textContent)) tfUi = '取ったあとの表示';
+        else{
+          /* 取れなかったら、前の結果を残して、そのことを言います */
+          Tf.cache = null;
+          fetchYahoo = async () => { throw new Error('時間切れ'); };
+          await tfFetch();
+          if(Tf.cache !== null || !/取得できませんでした\(時間切れ\)/.test(box.textContent)) tfUi = '取れなかったとき: ' + box.textContent.slice(-60);
+          else{
+            /* CSV には取りに行く先がありません */
+            state.raw.source = 'CSV: x.csv'; Tf.msg = '';
+            renderTf();
+            if(tfCanFetch() || box.querySelector('#tfFetch') || !/期間を「5年」などにすると増えます/.test(box.textContent)) tfUi = 'CSVなのに取りに行くボタン';
+            else{
+              state.interval = '1mo';
+              renderTf();
+              tfUi = box.classList.contains('hide') ? true : '1行しか無いのに出した';
+            }
+          }
+        }
+      }
+    }catch(e){ tfUi = (e && e.message) || String(e); }
+    finally{
+      fetchYahoo = keep.fy;
+      state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; Tf.cache = keep.cache; Tf.msg = keep.msg; P = keep.P;
+      renderTf();
+    }
+  }
+  test('足ごとの向き: 表に出し、足りないときだけボタンで10年分の週足・月足を取りに行く', () => tfUi);
+  test('足ごとの向き: 本物の画面で、シグナル判定の欄と依頼文に出る', () => {
+    const rows = tfRows(), box = $('#tfBox');
+    eq(rows.length, 3, 'サンプル(日足)は3行');
+    eq(box.querySelectorAll('tbody tr').length, 3, '表の行');
+    eq(box.parentElement.id, 'sigCard', 'シグナル判定の欄の中');
+    eq(box.querySelector('tbody th').textContent + '|' + box.querySelector('tbody td.tfv').textContent, '日足|' + rows[0].word, '1行目');
+    const t = aiPrompt({}).text;
+    eq(t.includes('足ごとの向き(同じ5項目で並べたもの)') && t.includes(tfLines()[0]), true, '依頼文に無い');
+    return true;
+  });
+
+  tgroup('売買ルールの通し成績(v79)');
+  test('通し成績: 合図の次の足の始値で売買し、最後まで持っていれば最後の終値で評価する', () => {
+    const d = {o: [10, 10, 11, 12, 13, 12, 11, 10, 12, 14], c: [10, 11, 12, 13, 12, 11, 10, 12, 14, 15]};
+    /* 買いの合図1本目 → 2本目の始値11で買い。売りの合図4本目 → 5本目の始値12で売り。
+       買いの合図7本目 → 8本目の始値12で買い。売りの合図なし → 最後の終値15で評価(保有中) */
+    const r = btRun(d, [1, 7], [4]);
+    const s = t => `${t.ei}@${t.ep}→${t.xi}@${t.xp}:${t.ret.toFixed(2)}/${t.bars}${t.open ? '*' : ''}`;
+    eq(r.trades.map(s).join(' '), '2@11→5@12:9.09/3 8@12→9@15:25.00/1*', '取引');
+    eq([r.n, r.wins, r.win, r.total.toFixed(3), r.avg.toFixed(3), r.dd.toFixed(3), r.expo.toFixed(2), r.open].join(','), '2,2,100,36.364,17.045,7.692,55.56,true', '成績');
+    /* 持っているあいだの買いの合図・持っていないあいだの売りの合図は無視 */
+    eq(btRun(d, [1, 2, 3], [0, 4, 5]).trades.map(s).join(' '), '2@11→5@12:9.09/3', '重なった合図');
+    /* 同じ足に買いと売りの合図が出たら、買いません */
+    eq(btRun(d, [1], [1]).n, 0, '同じ足の買いと売り');
+    /* 最後の足の合図では売買できません(次の足が無い) */
+    eq(btRun(d, [9], []).n, 0, '最後の足の買い');
+    eq(btRun(d, [1], [9]).trades.map(s).join(' '), '2@11→9@15:36.36/7*', '最後の足の売り');
+    /* 負けた取引 */
+    const lose = btRun(d, [3], [5]);
+    eq(lose.trades.map(s).join(' ') + '|' + lose.wins + '|' + lose.total.toFixed(2), '4@13→6@11:-15.38/2|0|-15.38', '負け');
+    const none = btRun(d, [], [4]);
+    eq([none.n, none.win, none.total, none.avg, none.dd, none.expo].join(','), '0,,0,,0,0', '合図が無いとき');
+    const h = btHold(d);
+    eq(h.total.toFixed(2) + '|' + h.dd.toFixed(3), '50.00|23.077', '持ち続けた場合');
+    eq(btHold({o: [1], c: [1]}), null, '1本だけ');
+    return true;
+  });
+  test('通し成績: ダーバスは、抜けた箱の上限から始めて、箱ができるたびに引き上げる線で売る', () => {
+    const run = extra => { const a = dvArr(DV_UP.concat(extra)); return dvTrail({c: a.c, darvas: TA.darvas(a.h, a.l, a.c, 3)}); };
+    /* 7本目に箱1(上限100)を上抜け → 買い。線は100。12本目の終値99が線を割る → 売り */
+    eq(JSON.stringify(run([[101, 98, 99]])), '{"buy":[7],"sell":[12]}', '抜けた箱の上限を割った');
+    /* 12本目に箱2(上限104)も上抜け → 線を104に引き上げ。14本目の終値103が線を割る → 売り */
+    eq(JSON.stringify(run([[106, 103, 105], [105, 104, 104.5], [104.5, 102, 103]])), '{"buy":[7],"sell":[14]}', '上に抜けるたびに引き上げる');
+    eq(JSON.stringify(run([[106, 103, 105], [105, 104, 104.5]])), '{"buy":[7],"sell":[]}', '線の上にいるあいだは持つ');
+    eq(JSON.stringify(dvTrail({c: [1, 2], darvas: {boxes: []}})) + JSON.stringify(dvTrail({c: [1, 2]})), '{"buy":[],"sell":[]}{"buy":[],"sell":[]}', '箱が無いとき');
+    /* 買いは、箱を上に抜けた足だけ。線は下げない(売りは必ず買いのあと) */
+    const d = state.ind, t = dvTrail(d);
+    eq(t.buy.every(i => d.darvas.boxes.some(b => b.out > 0 && b.end === i)), true, '買いの足');
+    eq(t.sell.every((s2, k) => s2 > t.buy[k] && (k + 1 >= t.buy.length || t.buy[k + 1] > s2)), true, '買いと売りの順');
+    return true;
+  });
+  test('通し成績: 7つのルールを同じ期間で比べ、行を押すと取引が出る(銘柄が変わると計算し直しを促す)', () => {
+    const keep = {res: Bt.res, key: Bt.key, sel: Bt.sel, html: $('#btBody').innerHTML};
+    try{
+      $('#btBtn').click();
+      const res = Bt.res, d = state.ind, box = $('#btBody');
+      eq(res.rows.length, BT_RULES.length, 'ルールの数');
+      eq(new Set(res.rows.map(r => r.key)).size, 7, 'ルールが重なった');
+      const gc = res.rows.find(r => r.key === 'gc'), want = btRun(d, RULES.find(x => x.k === 'gc').fn(d), RULES.find(x => x.k === 'dc').fn(d));
+      eq(gc.n + '|' + gc.total, want.n + '|' + want.total, 'ゴールデンクロスの行');
+      eq(gc.n > 0, true, 'サンプルで取引が無い');
+      eq(Math.abs(gc.edge - (gc.total - btHold(d).total)) < 1e-9, true, '持ち続けとの差');
+      eq(res.rows.every(r => r.weak === (r.n < BT_MIN)), true, '回数の少ない行の印');
+      eq(res.rows.every((r, i) => !i || !(res.rows[i - 1].weak && !r.weak)), true, '回数の少ない行は下');
+      eq(res.rows.find(r => r.key === 'ma').title, `終値がMA${P.ma[1]}を上抜け / 下抜け`, '移動平均の名前');
+      eq(box.querySelectorAll('tbody tr').length, 7, '表の行');
+      eq(box.textContent.includes('最初から持ち続けた場合') && box.textContent.includes(`${state.raw.bars.length}本`), true, '見出し');
+      eq(!!box.querySelector('.btd'), false, '押す前から取引を出した');
+      box.querySelector('tr[data-bt="gc"]').click();
+      eq(box.querySelectorAll('.btlist li').length, gc.n, '取引の数');
+      eq(/で買い → .* で売り: /.test(box.querySelector('.btlist li').textContent), true, '取引の文: ' + box.querySelector('.btlist li').textContent);
+      eq(box.querySelector('tr[data-bt="gc"]').classList.contains('btsel'), true, '選んだ行の印');
+      box.querySelector('tr[data-bt="gc"]').click();
+      eq(!!box.querySelector('.btd'), false, 'もう一度押すと閉じる');
+      /* 銘柄か期間が変わったら、前の結果を出したままにしません */
+      Bt.key = 'ほかの銘柄';
+      renderSignals();
+      eq(/銘柄か期間が変わりました/.test(box.textContent) && !box.querySelector('table'), true, '古い結果を出したまま');
+      return noInjection('#btBody', '通し成績');
+    } finally { Bt.res = keep.res; Bt.key = keep.key; Bt.sel = keep.sel; $('#btBody').innerHTML = keep.html; }
+  });
+
+  tgroup('閉じていても鳴るアラート(v79)');
+  test('プッシュ: 鍵の読み替えと、サーバーに預けるアラート(動かしているもの・Yahooのコードが分かるものだけ)', () => {
+    eq(Array.from(b64uBytes('AQID')).join(','), '1,2,3', '基本');
+    eq(Array.from(b64uBytes('-_8')).join(','), '251,255', 'URL用の文字(- と _)');
+    eq(b64uBytes('BAUG').length + b64uBytes('BAU').length + b64uBytes('BA').length, 6, '詰め文字なし');
+    const keep = {list: Alerts.list, favs: Book.favs.slice()};
+    try{
+      Book.favs = [{code: '7203', name: 'トヨタ自動車'}];
+      Alerts.list = [{id: 11, code: '7203', kind: 'gc', v: null, on: true, hit: 5, at: 1},
+                     {id: 12, code: 'AAPL', kind: 'above', v: 200, on: true, hit: 0, at: 1},
+                     {id: 13, code: 'MSFT', kind: 'rsiLo', v: 30, on: false, hit: 0, at: 1},
+                     {id: 14, code: '7203', kind: '', v: null, on: true, hit: 0, at: 1}];
+      const a = pushAlerts();
+      eq(JSON.stringify(a), JSON.stringify([{id: 11, code: '7203', y: '7203.T', name: 'トヨタ自動車', kind: 'gc', v: null},
+                                            {id: 12, code: 'AAPL', y: 'AAPL', name: 'AAPL', kind: 'above', v: 200}]), '預ける中身');
+      return true;
+    } finally { Alerts.list = keep.list; Book.favs = keep.favs; }
+  });
+  let pushNet = '(未完了)';
+  {
+    const keepF = window.fetch, keepR = Store.get('relay', '');
+    try{
+      const seen = [];
+      let reply = () => ({status: 200, text: '{"ok":true,"key":"AQID","ver":1}'});
+      window.fetch = async (url, o) => { seen.push({url, o: o || {}}); const r = reply(); if(r.throw) throw new Error('x'); return {status: r.status, ok: r.status < 400, text: async () => r.text}; };
+      const code = async fn => { try { await fn(); return ''; } catch(e){ return e.code; } };
+      Store.set('relay', '');
+      const noRelay = await code(() => pushCall('key'));
+      Store.set('relay', 'https://ta-relay.example.workers.dev/');
+      const k = await pushCall('key');
+      const get = seen[seen.length - 1];
+      await pushCall('sub', {sub: {endpoint: 'e'}, alerts: []});
+      const post = seen[seen.length - 1];
+      reply = () => ({status: 400, text: '使い方: ?url=https://...'});
+      const old = await code(() => pushCall('key'));
+      reply = () => ({status: 501, text: '{"ok":false,"error":"no-kv"}'});
+      const nokv = await code(() => pushCall('key'));
+      reply = () => ({status: 403, text: '{"ok":false,"error":"origin-not-allowed"}'});
+      const origin = await code(() => pushCall('key'));
+      reply = () => ({throw: true});
+      const net = await code(() => pushCall('key'));
+      if(noRelay !== 'norelay') pushNet = '中継サーバーが無いとき: ' + noRelay;
+      else if(k.key !== 'AQID' || get.url !== 'https://ta-relay.example.workers.dev/push/key' || get.o.method) pushNet = '鍵の取り方: ' + get.url;
+      else if(post.url !== 'https://ta-relay.example.workers.dev/push/sub' || post.o.method !== 'POST'
+              || !/^text\/plain/.test(post.o.headers['Content-Type']) || JSON.parse(post.o.body).sub.endpoint !== 'e') pushNet = '預け方: ' + JSON.stringify(post.o);
+      else if(post.o.referrerPolicy !== 'no-referrer') pushNet = '参照元を送っている';
+      else if(old !== 'old') pushNet = '古い worker.js: ' + old;
+      else if(nokv !== 'nokv') pushNet = 'KV が無いとき: ' + nokv;
+      else if(origin !== 'origin-not-allowed') pushNet = '断られたとき: ' + origin;
+      else if(net !== 'net') pushNet = 'つながらないとき: ' + net;
+      else pushNet = true;
+    }catch(e){ pushNet = (e && e.message) || String(e); }
+    finally{ window.fetch = keepF; Store.set('relay', keepR); }
+  }
+  test('プッシュ: 自分の中継サーバーの /push/ を呼ぶ(古い worker.js・KV が無い・つながらない、を見分ける)', () => pushNet);
+  let pushFlow = '(未完了)';
+  {
+    const keep = {sup: pushSupported, ask: askNotify, call: pushCall, reg: pushReg, relay: Store.get('relay', ''), push: Store.get('push', null),
+      list: Alerts.list, st: Push.st, msg: Push.msg, info: Push.info, sent: Push.sent};
+    try{
+      const calls = [];
+      let subd = null, unsub = 0, perm = 'granted', fail = null;
+      const mkSub = () => ({endpoint: 'https://fcm.googleapis.com/fcm/send/abc', options: {applicationServerKey: new Uint8Array([1, 2, 3]).buffer},
+        toJSON(){ return {endpoint: this.endpoint, keys: {p256dh: 'p', auth: 'a'}}; }, unsubscribe: async () => { unsub++; subd = null; return true; }});
+      pushSupported = () => true;
+      askNotify = async () => perm;
+      pushReg = async () => ({pushManager: {getSubscription: async () => subd,
+        subscribe: async o => { calls.push('subscribe:' + Array.from(o.applicationServerKey).join('.') + ':' + o.userVisibleOnly); subd = mkSub(); return subd; }}});
+      pushCall = async (path, body, base) => {
+        calls.push(path + (body && body.alerts ? ':' + body.alerts.length : '') + (base ? '@' + base : ''));
+        if(fail === path) throw pushErr(fail === 'key' ? 'nokv' : 'server', 'x');
+        return path === 'key' ? {ok: true, key: 'AQID'} : path === 'sub' ? {ok: true, n: body.alerts.length}
+          : path === 'status' ? {ok: true, registered: true, n: 1, cron: {at: Date.now(), subs: 1, syms: 3, sent: 2, errs: 0}} : {ok: true};
+      };
+      Store.set('relay', 'https://ta-relay.example.workers.dev');
+      Store.del('push'); Push.st = 'ready'; Push.msg = ''; Push.info = null; Push.sent = '';
+      Alerts.list = [{id: 21, code: '7203', kind: 'gc', v: null, on: true, hit: 0, at: 1}];
+      const msg = () => $('#pushMsg').textContent, shown = id => !$(id).classList.contains('hide');
+      renderPush();
+      const ready = /切れています/.test(msg()) && shown('#pushOn') && !$('#pushOn').disabled && !shown('#pushOff') && !shown('#pushTest');
+      /* 許可されなかったら、何も預けません */
+      perm = 'denied';
+      await pushEnable();
+      const denied = !Push.saved() && /通知が許可されていません/.test(msg()) && !calls.includes('key');
+      perm = 'granted';
+      /* KV がつながっていない */
+      fail = 'key';
+      await pushEnable();
+      const nokv = Push.st === 'nokv' && /保存場所\(KV\)がつながっていません/.test(msg()) && !Push.saved();
+      fail = null; calls.length = 0;
+      await pushEnable();
+      await new Promise(r => setTimeout(r, 0));
+      const s = Push.saved();
+      const on = Push.st === 'on' && s && s.ep === 'https://fcm.googleapis.com/fcm/send/abc' && s.relay === 'https://ta-relay.example.workers.dev';
+      const order = calls.slice(0, 3).join(' ');
+      renderPush();
+      const onUi = /入っています/.test(msg()) && /預けているアラート 1件/.test(msg()) && /3銘柄・通知 2件/.test(msg()) && shown('#pushOff') && shown('#pushTest') && !shown('#pushOn');
+      /* アラートが変わらなければ預け直さず、変われば預け直します */
+      calls.length = 0;
+      const same = await pushSync(false);
+      Alerts.list = Alerts.list.concat([{id: 22, code: 'AAPL', kind: 'above', v: 200, on: true, hit: 0, at: 1}]);
+      const changed = await pushSync(false), syncCalls = calls.join(' ');
+      /* 見回りの記録が無い・止まっている */
+      Push.info = {registered: true, n: 2, cron: null}; Push.msg = ''; renderPush();
+      const noCron = /まだ見回りの記録がありません/.test(msg());
+      Push.info = {registered: true, n: 2, cron: {at: Date.now() - 2 * 3600e3, syms: 1, sent: 0, errs: 0}}; renderPush();
+      const stale = /1時間以上、見回りが動いていません/.test(msg());
+      /* 古い worker.js */
+      Push.st = 'old'; renderPush();
+      const oldUi = /worker\.js が古い版です/.test(msg()) && shown('#pushOn');
+      Push.st = 'on';
+      /* 切る: サーバーから外し、端末の登録も消す */
+      calls.length = 0;
+      await pushDisable();
+      const off = !Push.saved() && unsub === 1 && calls.join(' ') === 'unsub@https://ta-relay.example.workers.dev' && /切りました/.test(msg()) && shown('#pushOn');
+      /* 対応していない端末・中継サーバーが無いとき */
+      pushSupported = () => false; Push.msg = ''; renderPush();
+      const unsup = $('#pushOn').disabled && msg().length > 10;
+      pushSupported = () => true; Store.set('relay', ''); renderPush();
+      const norelay = $('#pushOn').disabled && /自分の中継サーバーが要ります/.test(msg());
+      pushFlow = !ready ? '切れているときの表示: ' + msg()
+        : !denied ? '許可されないとき'
+        : !nokv ? 'KV が無いとき: ' + Push.st
+        : !on ? '入れたあとの記録: ' + JSON.stringify(s)
+        : order !== 'key subscribe:1.2.3:true sub:1' ? '入れる順: ' + order
+        : !onUi ? '入っているときの表示: ' + msg()
+        : same !== false || changed !== true || syncCalls !== 'sub:2' ? '預け直し: ' + same + '/' + changed + '/' + syncCalls
+        : !noCron ? '見回りの記録が無いとき' : !stale ? '見回りが止まっているとき' : !oldUi ? '古い worker.js のとき'
+        : !off ? '切る: ' + calls.join(' ') + ' / ' + unsub
+        : !unsup ? '対応していない端末' : !norelay ? '中継サーバーが無いとき' : true;
+    }catch(e){ pushFlow = (e && e.message) || String(e); }
+    finally{
+      pushSupported = keep.sup; askNotify = keep.ask; pushCall = keep.call; pushReg = keep.reg;
+      Store.set('relay', keep.relay);
+      if(keep.push === null) Store.del('push'); else Store.set('push', keep.push);
+      Alerts.list = keep.list; Push.st = keep.st; Push.msg = keep.msg; Push.info = keep.info; Push.sent = keep.sent;
+      renderPush();
+    }
+  }
+  test('プッシュ: 入にする(許可→鍵→登録→預ける)・預け直し・切る・使えないときの案内', () => pushFlow);
   tgroup('チャートパターン(v71)');
   /* 判定の範囲は「自動」で試します(使っている人が選んだ範囲は、v72 の試験のあとで戻します) */
   var patSpanKeep = patSpan, patRangeKeep = patRange;
