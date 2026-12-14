@@ -920,6 +920,18 @@ body.botnav #setMore{order:-1}
 .pattxt{display:block;font-size:12px;color:var(--ink-2);line-height:1.6;margin-top:4px}
 .patnone{font-size:12.5px;color:var(--ink-2);margin:0;line-height:1.6}
 /* ---- v77: ダーバス・ボックス ---- */
+/* 足ごとの向き(v79) */
+.tfbox{margin:12px 0 2px;padding:10px 10px 8px;border:1px solid var(--hairline);border-radius:10px}
+.tfh{font-size:12.5px;font-weight:700;margin:0 0 6px}
+table.tftab{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+table.tftab th,table.tftab td{padding:5px 4px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--hairline)}
+table.tftab thead th{font-weight:600;color:var(--ink-3);font-size:11px}
+table.tftab tbody th{text-align:left;font-weight:700}
+table.tftab td.tfv{font-weight:700;text-align:left}
+.tfn{color:var(--ink-3)}
+.tfsum{font-size:12.5px;line-height:1.6;margin:8px 0 0;color:var(--ink-1)}
+.tfnote{font-size:11.5px;line-height:1.6;margin:6px 0 0;color:var(--ink-2)}
+.tfhelp{margin-top:6px}
 /* 損切りと株数の計算(v79) */
 .rkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 10px}
 .rkf{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2);min-width:0}
@@ -1233,6 +1245,8 @@ body.botnav #setMore{order:-1}
     <!-- 次の権利付最終日。最初に開く束なので、切り替えずに目に入ります。 -->
     <div class="knote hide" id="kenriNote"></div>
     <div class="verdict" id="verdict"></div>
+    <!-- v79: 足ごとの向き(日足・週足・月足を同じ5項目で並べます) -->
+    <div class="tfbox hide" id="tfBox"></div>
     <div class="sig" id="signals"></div>
     <div class="filters" style="margin:10px 0 0">
       <button class="chip" id="sigMore" aria-pressed="false">各項目の説明を表示</button>
@@ -7542,6 +7556,7 @@ function renderSignals(){
   /* 判定の束のチャートパターン(v71)も、同じ時に出し直します */
   try { renderPatterns(); } catch(e){}
   try { renderDarvas(); } catch(e){}
+  try { renderTf(); } catch(e){}
   try { renderCandles(); } catch(e){}
   try { renderRisk(); } catch(e){}
   try { if(Bt.res) renderBacktest(); } catch(e){}
@@ -18150,6 +18165,8 @@ function reportSections(o){
   ]});
   S.push({k: 'signals', h: `シグナル一覧(${sig.items.length}項目)`, sig: true,
     lines: sig.items.map(s => `[${RPT_TONE[s.tone] || '—'}] ${s.tag}: ${s.ttl} — ${s.txt}`)});
+  const tfl = tfLines();
+  if(tfl.length) S.push({k: 'tf', h: '足ごとの向き(同じ5項目で並べたもの)', sig: true, lines: tfl});
   const pos = reportPosition();
   if(pos.length) S.push({k: 'pos', h: '価格の位置', lines: pos});
   const pats = patterns();
@@ -19977,6 +19994,151 @@ function renderCandles(){
       ? `<p class="pattxt">最近の形(直近${Math.min(CD_LOOK, n + 1)}本・新しい順):</p><ul class="dvrec cdrec">${v.recent.map(li).join('')}</ul>`
       : `<p class="pattxt">直近${Math.min(CD_LOOK, n + 1)}本には、はっきりした形は出ていません。</p>`)
     + `<p class="pattxt">${esc(v.lines[2], 400)}</p>`;
+}
+/* ============================================================
+   v79: 足ごとの向き(日足・週足・月足を並べる)
+   同じ5項目(移動平均の並び・中期線との位置・MACD・RSI・一目の雲)を、表示中の足と、
+   その上の足で見ます。上の足は、読み込んである足をまとめて作ります(追加の通信なし)。
+   足りないときだけ、ボタンで10年分の週足・月足を取りに行きます。
+   ============================================================ */
+const TF_PRESET = {
+  day:   {ma: [5, 25, 75],  rsi: 14, macd: [12, 26, 9], ich: [9, 26, 52, 26]},
+  week:  {ma: [13, 26, 52], rsi: 14, macd: [12, 26, 9], ich: [9, 26, 52, 26]},
+  month: {ma: [6, 12, 24],  rsi: 14, macd: [12, 26, 9], ich: [9, 26, 52, 26]}
+};
+const TF_ITEMS = [['ma', '並び'], ['pos', '中期線'], ['macd', 'MACD'], ['rsi', 'RSI'], ['ich', '雲']];
+/* いちばん新しい足での5項目。v: 1 上向き / -1 下向き / 0 どちらでもない / null 計算できない(足が足りない)
+   返り値 {items: {ma, pos, macd, rsi, ich}, score, of(計算できた項目の数), v(総合の向き), word(その言い方)} */
+function tfRead(c, h, l, pr){
+  const n = c.length - 1, at = a => (a && n >= 0 && isNum(a[n]) ? a[n] : null);
+  const it = {}, px = n >= 0 && isNum(c[n]) ? c[n] : null;
+  const m = pr.ma.map(p => at(TA.sma(c, p)));
+  if(m[0] !== null && m[1] !== null && m[2] !== null)
+    it.ma = {v: m[0] > m[1] && m[1] > m[2] ? 1 : m[0] < m[1] && m[1] < m[2] ? -1 : 0,
+             t: m[0] > m[1] && m[1] > m[2] ? '短期>中期>長期(上向きの並び)' : m[0] < m[1] && m[1] < m[2] ? '短期<中期<長期(下向きの並び)' : '並びが混ざっています'};
+  else if(m[0] !== null && m[1] !== null)
+    it.ma = {v: m[0] > m[1] ? 1 : m[0] < m[1] ? -1 : 0, t: `短期線が中期線の${m[0] > m[1] ? '上' : m[0] < m[1] ? '下' : 'ところ'}(長期線は足が足りません)`};
+  else it.ma = {v: null, t: '足が足りません'};
+  it.pos = px !== null && m[1] !== null
+    ? {v: px > m[1] ? 1 : px < m[1] ? -1 : 0, t: `終値が中期線(${pr.ma[1]})の${px > m[1] ? '上' : px < m[1] ? '下' : 'ところ'}`}
+    : {v: null, t: '足が足りません'};
+  const M = TA.macd(c, pr.macd[0], pr.macd[1], pr.macd[2]), ml = at(M.line), ms = at(M.signal);
+  it.macd = ml !== null && ms !== null
+    ? {v: ml > ms ? 1 : ml < ms ? -1 : 0, t: `MACDがシグナルの${ml > ms ? '上' : ml < ms ? '下' : 'ところ'}(MACDは0より${ml >= 0 ? '上' : '下'})`}
+    : {v: null, t: '足が足りません'};
+  const r = at(TA.rsi(c, pr.rsi));
+  it.rsi = r !== null
+    ? {v: r >= 55 ? 1 : r <= 45 ? -1 : 0, num: r, t: `RSI ${r.toFixed(0)}${r >= 70 ? '(買われすぎ)' : r <= 30 ? '(売られすぎ)' : ''}`}
+    : {v: null, t: '足が足りません'};
+  const I = TA.ichimoku(h, l, c, pr.ich[0], pr.ich[1], pr.ich[2], pr.ich[3]), sa = at(I.spanA), sb = at(I.spanB);
+  it.ich = px !== null && sa !== null && sb !== null
+    ? {v: px > Math.max(sa, sb) ? 1 : px < Math.min(sa, sb) ? -1 : 0, t: px > Math.max(sa, sb) ? '雲の上' : px < Math.min(sa, sb) ? '雲の下' : '雲の中'}
+    : {v: null, t: '足が足りません'};
+  let score = 0, of = 0;
+  for(const [k] of TF_ITEMS) if(it[k].v !== null){ score += it[k].v; of++; }
+  const q = of ? score / of : 0;
+  /* 5項目のうち3つ以上が計算できたときだけ、総合の向きを言います */
+  const v = of < 3 ? null : q >= 0.2 ? 1 : q <= -0.2 ? -1 : 0;
+  const word = of < 3 ? '足が足りません' : q >= 0.6 ? '上向き' : q >= 0.2 ? 'やや上向き' : q <= -0.6 ? '下向き' : q <= -0.2 ? 'やや下向き' : '中立';
+  return {items: it, score, of, v, word};
+}
+const Tf = {cache: null, busy: false, msg: ''};
+/* 行の一覧。{kind('base'|'day'|'week'|'month'), label(足の名前), n(足の数), ext(別に取った10年分か), ...tfRead} */
+function tfRows(){
+  if(!state.raw || !state.ind || !state.raw.bars.length) return [];
+  const iv = state.interval, d = state.ind, rows = [];
+  rows.push(Object.assign({kind: 'base', label: IV_LABEL[iv] || '表示中の足', n: d.c.length, ext: false},
+    tfRead(d.c, d.h, d.l, {ma: P.ma, rsi: P.rsi, macd: P.macd, ich: P.ichimoku})));
+  const up = owns(HTF_OF, iv) ? HTF_OF[iv] : null;
+  for(const k of up === 'day' ? ['day'] : up === 'week' ? ['week', 'month'] : up === 'month' ? ['month'] : []){
+    const ext = Tf.cache && Tf.cache.code === state.raw.code && Array.isArray(Tf.cache[k]) ? Tf.cache[k] : null;
+    const b = ext || foldToPeriod(state.raw.bars, k).bars;
+    rows.push(Object.assign({kind: k, label: HTF_LABEL[k], n: b.length, ext: !!ext},
+      tfRead(b.map(x => x.c), b.map(x => x.h), b.map(x => x.l), TF_PRESET[k])));
+  }
+  return rows;
+}
+/* 並べて読んだ一言 */
+function tfSummary(rows){
+  const ok = rows.filter(r => r.v !== null);
+  if(ok.length < 2) return '';
+  const names = a => a.map(r => r.label).join('・');
+  const lo = ok[0], hi = ok.slice(1);
+  if(ok.every(r => r.v === 1)) return `${names(ok)}がそろって上向きです。`;
+  if(ok.every(r => r.v === -1)) return `${names(ok)}がそろって下向きです。`;
+  if(lo.v === -1 && hi.every(r => r.v === 1)) return `${lo.label}は下向きですが、${names(hi)}は上向きです(大きな上げの流れの中の、押し目の形)。`;
+  if(lo.v === 1 && hi.every(r => r.v === -1)) return `${lo.label}は上向きですが、${names(hi)}は下向きです(大きな下げの流れの中の、戻りの形)。`;
+  if(ok.every(r => r.v === 0)) return `${names(ok)}のどれも、はっきりした向きが出ていません。`;
+  return '足によって向きが分かれています(' + ok.map(r => `${r.label}=${r.word}`).join('、') + ')。';
+}
+/* 10年分を取りに行けるか(CSV やサンプルには、取りに行く先がありません) */
+function tfCanFetch(){
+  if(!state.raw || ['1d', '1wk'].indexOf(state.interval) < 0) return false;
+  if(/^CSV|サンプル/.test(String(state.raw.source || '')) || state.raw.code === 'DEMO') return false;
+  try { return !!normalizeSymbol(state.raw.code); } catch(e){ return false; }
+}
+async function tfFetch(){
+  if(Tf.busy || !tfCanFetch()) return;
+  const code = state.raw.code, s = normalizeSymbol(code), got = {code};
+  Tf.busy = true; Tf.msg = '10年分を取得しています…';
+  renderTf();
+  try{
+    for(const k of state.interval === '1wk' ? ['month'] : ['week', 'month']){
+      const data = await fetchYahoo(s.y, '10y', k === 'week' ? '1wk' : '1mo');
+      if(!data || !Array.isArray(data.bars) || data.bars.length < 2) throw new Error('足が返ってきませんでした');
+      got[k] = data.bars;
+    }
+    Tf.cache = got;
+    Tf.msg = '';
+  }catch(e){
+    Tf.msg = '取得できませんでした(' + (cleanText(e && e.message, 60) || 'エラー') + ')。時間をおいて、もう一度押してください。';
+  }finally{
+    Tf.busy = false;
+    renderTf();
+  }
+}
+/* PDF・依頼文に入れる行 */
+function tfLines(){
+  const rows = tfRows();
+  if(rows.length < 2) return [];
+  const L = rows.map(r => `${r.label}(${r.n}本${r.ext ? '・10年分を別に取得' : ''}): ${r.v === null ? '足が足りず、向きは出せません' : r.word}`
+    + ` — ${TF_ITEMS.map(([k, t]) => `${t}: ${r.items[k].t}`).join(' / ')}`);
+  const s = tfSummary(rows);
+  if(s) L.push(s);
+  L.push('見ている5項目: 移動平均の並び(短期・中期・長期)、終値と中期線の位置、MACDとシグナル、RSI(55以上で上向き・45以下で下向き)、一目均衡表の雲。'
+    + '週足は13・26・52週線、月足は6・12・24か月線。いちばん新しい週足・月足は、まだ途中の足です。');
+  return L;
+}
+function renderTf(){
+  const box = $('#tfBox');
+  if(!box) return;
+  const rows = tfRows();
+  if(rows.length < 2){ box.innerHTML = ''; box.classList.add('hide'); return; }
+  box.classList.remove('hide');
+  const mark = x => x.v === null ? '<span class="tfn" title="足が足りません">—</span>'
+    : `<span class="${x.v > 0 ? 'wup' : x.v < 0 ? 'wdn' : 'tfn'}" title="${esc(x.t, 60)}">${x.v > 0 ? '▲' : x.v < 0 ? '▼' : '−'}</span>`;
+  const tr = r => `<tr><th scope="row">${esc(r.label, 8)}</th>`
+    + `<td class="tfv ${r.v > 0 ? 'wup' : r.v < 0 ? 'wdn' : ''}">${esc(r.v === null ? '—' : r.word, 12)}</td>`
+    + TF_ITEMS.map(([k]) => `<td>${k === 'rsi' && isNum(r.items.rsi.num)
+        ? `<span class="${r.items.rsi.v > 0 ? 'wup' : r.items.rsi.v < 0 ? 'wdn' : 'tfn'}" title="${esc(r.items.rsi.t, 40)}">${r.items.rsi.num.toFixed(0)}</span>`
+        : mark(r.items[k])}</td>`).join('') + '</tr>';
+  const thin = rows.some(r => r.kind !== 'base' && !r.ext && r.of < TF_ITEMS.length);
+  const sum = tfSummary(rows);
+  box.innerHTML = '<div class="tfh">足ごとの向き</div>'
+    + '<div class="tscroll"><table class="tftab"><thead><tr><th scope="col">足</th><th scope="col">向き</th>'
+    + TF_ITEMS.map(([, t]) => `<th scope="col">${t}</th>`).join('') + '</tr></thead><tbody>' + rows.map(tr).join('') + '</tbody></table></div>'
+    + (sum ? `<p class="tfsum">${esc(sum, 200)}</p>` : '')
+    + (rows.some(r => r.ext) ? '<p class="tfnote">週足・月足は、別に取った10年分で計算しています。</p>' : '')
+    + (thin ? `<p class="tfnote">「—」は、読み込んである期間では足が足りない項目です`
+        + (tfCanFetch() ? '。' : '(期間を「5年」などにすると増えます)。') + '</p>' : '')
+    + (thin && tfCanFetch() ? `<div class="filters" style="margin:6px 0 0"><button class="chip" id="tfFetch"${Tf.busy ? ' disabled' : ''}>週足・月足を10年分取って計算する</button></div>` : '')
+    + (Tf.msg ? `<p class="tfnote" role="status">${esc(Tf.msg, 120)}</p>` : '')
+    + '<details class="dhelp tfhelp"><summary>見方</summary><p class="tfnote">▲は上向き、▼は下向き、−はどちらでもない、です。'
+    + '<b>並び</b>=移動平均が短期>中期>長期の順か。<b>中期線</b>=終値が中期の移動平均の上か。<b>MACD</b>=MACDがシグナルの上か。'
+    + '<b>RSI</b>=55以上で上向き・45以下で下向き。<b>雲</b>=一目均衡表の雲の上か。'
+    + '「向き」は、この5つを足し合わせたものです(上の「総合」とは別の、足ごとに同じ物差しで見た目安です)。'
+    + '週足は13・26・52週線、月足は6・12・24か月線で見ます。大きな足ほど、向きが変わるのに時間がかかります。'
+    + 'いちばん新しい週足・月足は、まだ途中の足です。</p></details>';
 }
 /* ============================================================
    v79: 損切りと株数の計算
@@ -30964,6 +31126,8 @@ $('#dvShow').addEventListener('click', () => {
   redraw();
   if(on) patGoChart();
 });
+/* 足ごとの向き(v79): 足りないときだけ、10年分の週足・月足を取りに行きます */
+$('#tfBox').addEventListener('click', e => { if(e.target.closest('#tfFetch')) tfFetch().catch(() => {}); });
 /* 損切りと株数の計算(v79) */
 $('#riskCard').addEventListener('input', e => {
   if(!e.target.closest('input')) return;
