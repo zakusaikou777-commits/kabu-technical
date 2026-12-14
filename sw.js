@@ -11,7 +11,7 @@ const CACHE = 'ta-tool-v16';
    この行が変わると、ブラウザは新しい sw.js を入れ直し、開いているページに
    「新しい版があります」を出させます。本体だけ上げてここを忘れると、
    開きっぱなしの端末には知らせが届きません。 */
-const APP_VER = 'v79';
+const APP_VER = 'v80';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 /* SheetJS など、内容が固定でSRI検証もかかるもの */
@@ -90,7 +90,9 @@ function pushShow(d, now) {
   if (typeof self.registration.getNotifications !== 'function') return show();
   return self.registration.getNotifications({tag: tag}).then(list => {
     const fresh = (list || []).some(n => n && n.data && typeof n.data.at === 'number' && now - n.data.at < PUSH_QUIET_MS);
-    if (fresh) opts.renotify = false;
+    /* 鳴らし直さないのは、アラートの通知(印が a で始まるもの)だけです。「テスト通知を送る」を続けて押したとき、
+       2回目が音もなく前のものと入れ替わり、届いていないように見えていました(v80) */
+    if (fresh && /^a/.test(tag)) opts.renotify = false;
     return show();
   }, show);
 }

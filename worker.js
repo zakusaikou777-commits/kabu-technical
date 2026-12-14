@@ -160,6 +160,7 @@ const MAX_PUSH = 20;              /* 1回の見回りで送る通知の数 */
 const SUBREQ_BUDGET = 48;         /* 通信と KV の読み書きを合わせた回数(50回の手前で止めます) */
 const SLOT_MS = 15 * 60 * 1000;   /* 見回りの間隔(Cron の15分おきと同じ) */
 const RUN_MS = 18000;             /* 見回り1回のうち、新しい通信を始めてよい時間(ミリ秒) */
+const FETCH_MS = 11000;           /* そのうち、株価を取りにいってよい時間。残りは、通知を送るために取っておきます */
 const PUSH_TTL = 43200;           /* 届けられなかった通知を預かってもらう時間(12時間) */
 const VAPID_SUB = 'mailto:alerts@example.com';
 
@@ -368,9 +369,13 @@ async function readJson(request) {
 /* この Worker の「差出人の鍵」(VAPID)。最初に使うときに1度だけ作り、
    KV に置いて、以後は同じものを使います。作り直すと、それまでに登録した
    端末には届かなくなるので、KV の vapid は消さないでください。 */
-async function vapidKeys(kv) {
+async function vapidKeys(kv, readOnly) {
   const had = await kv.get('vapid', 'json');
   if (had && typeof had.pub === 'string' && had.jwk && typeof had.jwk.d === 'string') return had;
+  /* 通知を送る側(見回り・テスト通知)では、鍵を作りません。KV は、書いた直後しばらく、ほかの場所から
+     「まだ無い」と読めることがあります。そこで新しい鍵を作って上書きすると、端末が登録に使った鍵と
+     合わなくなり、どの通知も届かなくなります(画面は「入」のまま)。作るのは /push/key だけです。 */
+  if (readOnly) return null;
   const pair = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
   const pub = b64u(await crypto.subtle.exportKey('raw', pair.publicKey));
   const j = await crypto.subtle.exportKey('jwk', pair.privateKey);
@@ -439,7 +444,9 @@ async function sendPush(run, rec, payload) {
     const ep = pushEndpoint(rec && rec.sub && rec.sub.endpoint);
     if (!ep) return 0;
     if (!run.key) {
-      run.vapid = await vapidKeys(run.kv);
+      if (run.noKey) return 0;
+      run.vapid = await vapidKeys(run.kv, true);
+      if (!run.vapid) { run.noKey = true; return 0; }      /* 鍵が読めない: 今回は送らず、次の見回りで試します */
       run.key = await vapidSign(run.vapid.jwk);
     }
     const app = typeof rec.app === 'string' ? rec.app : '';
@@ -617,7 +624,11 @@ function parseYahoo(j, sym) {
     const o = q.open && q.open[i], h = q.high && q.high[i], l = q.low && q.low[i], c = q.close && q.close[i];
     if (!isNum(o) || !isNum(h) || !isNum(l) || !isNum(c)) continue;   /* 休場などの空の足は飛ばす */
     if (!isNum(ts[i])) return null;
-    bars.push({t: ts[i], o: o, h: h, l: l, c: c, k: dayKey(ts[i], off)});
+    const k = dayKey(ts[i], off);
+    /* Yahoo は場中に、今日の分を同じ日付の行で2つ返すことがあります。あとの行(新しいほう)だけを使います。
+       2つとも足にすると、「きのうと今日」を比べる判定(クロス・箱の抜け)が、同じ日どうしを比べてしまいます。 */
+    if (bars.length && bars[bars.length - 1].k === k) bars.pop();
+    bars.push({t: ts[i], o: o, h: h, l: l, c: c, k: k});
   }
   if (bars.length < 2) return null;
   topUp(bars, m, off);
@@ -683,11 +694,17 @@ function payloadFor(a, why, app) {
 /* ---- 15分ごとの見回り ---- */
 
 /* 銘柄が MAX_SYMS を超えるときは、決まった順に MAX_SYMS ずつ回します。
-   何番目の組かは時刻から決めるので、KV に書く必要がありません。 */
+   何番目の組かは時刻から決めるので、KV に書く必要がありません。
+   MAX_SYMS 以下のときも、取りにいく順を1回ごとに1つずつずらします。Yahoo が遅くて時間切れになる日に、
+   いつも同じ(うしろのほうの)銘柄だけが見てもらえない、ということが無いようにです。 */
 function pickSymbols(all, when) {
-  if (all.length <= MAX_SYMS) return all;
+  const slot = Math.floor((isNum(when) ? when : Date.now()) / SLOT_MS);
+  if (all.length <= MAX_SYMS) {
+    const k = all.length ? slot % all.length : 0;
+    return all.slice(k).concat(all.slice(0, k));
+  }
   const groups = Math.ceil(all.length / MAX_SYMS);
-  const i = Math.floor((isNum(when) ? when : Date.now()) / SLOT_MS) % groups;
+  const i = slot % groups;
   return all.slice(i * MAX_SYMS, (i + 1) * MAX_SYMS);
 }
 
@@ -757,7 +774,9 @@ async function runCron(env, when) {
     for (const s of subs) for (const a of s.rec.alerts) if (alertOk(a)) want.add(a.y);
     const rows = new Map();
     await mapLimited(pickSymbols(Array.from(want).sort(), isNum(when) ? when : t0), 3, async sym => {
-      if (Date.now() - t0 > RUN_MS) return;
+      /* 取りにいくのは FETCH_MS まで。全部の時間を使い切ると、当たっていても通知を送る時間が残りません。
+         時間切れで見られなかった銘柄は、失敗の数に入れます(黙って飛ばしません) */
+      if (Date.now() - t0 > FETCH_MS) { stat.errs++; return; }
       used++;
       const P = await fetchBars(sym);
       if (P) { rows.set(sym, evalRow(P)); stat.syms++; } else stat.errs++;
@@ -765,6 +784,10 @@ async function runCron(env, when) {
 
     const run = {kv: kv, vapid: null, key: null, jwts: new Map()};
     let left = subs.length;
+    /* canWrite: KV に書けるか(0 まだ確かめていない / 1 書ける / -1 書けない)。
+       通知を送ったあとで「送った」の記録が書けないと、次の見回りでも、その次でも、同じ通知を送り続けます
+       (無料枠の1日の書き込み回数を使い切ったときなど)。最初の1通の前に1度書いてみて、だめなら今回は送りません。 */
+    let canWrite = 0;
     for (const s of subs) {
       const rec = s.rec;
       const state = rec.state && typeof rec.state === 'object' ? rec.state : {};
@@ -788,8 +811,14 @@ async function runCron(env, when) {
              残りの回数は、あとで必ず要る書き戻し(登録1件につき読み1+書き1、最後に cron の1)を
              取っておいたうえで数えます。 */
           if (stop || pushes >= MAX_PUSH || Date.now() - t0 > RUN_MS) continue;
-          const cost = run.key ? 1 : 3;      /* 最初の1通は、差出人の鍵を KV から読む(無ければ作る)ぶんも */
+          if (canWrite < 0) continue;
+          /* 最初の1通は、差出人の鍵を KV から読むぶんと、上の「書けるか」の1回ぶんも */
+          const cost = (run.key ? 1 : 3) + (canWrite ? 0 : 1);
           if (used + cost + 2 * left + 1 > SUBREQ_BUDGET) continue;
+          if (!canWrite) {
+            try { await kv.put('cron', JSON.stringify(Object.assign({}, stat, {at: Date.now()}))); canWrite = 1; }
+            catch (e) { canWrite = -1; stat.errs++; used += 1; continue; }
+          }
           pushes++;
           used += cost;
           const status = await sendPush(run, rec, payloadFor(a, why, rec.app));
@@ -829,7 +858,8 @@ async function handlePush(request, env, here, origin) {
     if (route === 'key') {
       if (request.method !== 'GET') return out({ok: false, error: 'method-not-allowed'}, 405);
       const v = await vapidKeys(kv);
-      return out({ok: true, key: v.pub, ver: 1}, 200);
+      /* ver: この worker.js の版。ツールは、古ければ「新しい版があります」と知らせます(2 = v80) */
+      return out({ok: true, key: v.pub, ver: 2}, 200);
     }
     if (route !== 'sub' && route !== 'unsub' && route !== 'status' && route !== 'test') {
       return out({ok: false, error: 'not-found'}, 404);

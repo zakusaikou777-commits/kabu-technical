@@ -2079,7 +2079,7 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v79';
+const APP_VER = 'v80';
 const APP_DATE = '2026-12-13';
 
 /* ============================================================
@@ -3060,9 +3060,13 @@ TA.candles = function(o, h, l, c){
         && (sgn > 0 ? h[j] - c[j] : c[j] - l[j]) <= 0.5 * body(j))
         && (sgn > 0 ? c[i] > c[i - 1] && c[i - 1] > c[i - 2] && o[i] > o[i - 1] && o[i - 1] > o[i - 2]
                     : c[i] < c[i - 1] && c[i - 1] < c[i - 2] && o[i] < o[i - 1] && o[i - 1] < o[i - 2]);
+      /* 陽線(陰線)が4本、5本と続くあいだは、最初の3本でだけ数えます。
+         「前の足でも三兵だった」の印(sol・crow)は、上げのあとだからと見送った足でも進めます(v80)。
+         進めていなかったので、5本続いたとき、3本目と5本目の2回、同じ並びに印が付くことがありました
+         (「上げのあと」かどうかの物差し=ふだんの値幅が、足ごとに少しずつ変わるためです) */
       if(i >= 8 && ok(i - 3) && ok(i - 8)){
-        if(three(1) && !rose(i - 3)){ if(sol !== i - 1) add('sol3'); sol = i; }
-        if(three(-1) && !fell(i - 3)){ if(crow !== i - 1) add('crow3'); crow = i; }
+        if(three(1)){ if(!rose(i - 3) && sol !== i - 1) add('sol3'); sol = i; }
+        if(three(-1)){ if(!fell(i - 3) && crow !== i - 1) add('crow3'); crow = i; }
       }
     }
     /* --- 2本の形 --- */
@@ -3820,6 +3824,7 @@ async function fetchYahoo(sym, range, interval, trace){
   const said = owns(IV_LABEL, m.dataGranularity) ? m.dataGranularity : null;
   const seen = detectInterval(bars);
   const gran = seen || said || interval;
+  mergeSamePeriod(bars, gran);
   const topped = topUpLastBar(bars, m, gran, tz);
   return {
     bars, tz,
@@ -3878,6 +3883,26 @@ function periodKey(dayKey, gran){
   return k;
 }
 
+/* Yahoo は場中に、今日の分を、最後の足とは別の行で返すことがあります(v80)。
+   日足なら同じ日付の行が2つ、週足・月足なら、その週(月)の足のあとに今日だけの行が付きます。
+   そのまま足にすると、最後に1本余分なローソク足が立ち、「きのうと今日」を比べる指標やシグナルが
+   同じ日(同じ週)どうしを比べてしまいます。最後の2本が同じ期間なら、1本にまとめます
+   (日足: あとの行を使う。週足・月足: 始値は前の行、高値・安値は両方から、終値はあとの行、出来高は足す)。
+   まとめた数を返します。分足・時間足は触りません。 */
+function mergeSamePeriod(bars, gran){
+  if(!Array.isArray(bars) || isIntradayIv(gran)) return 0;
+  let n = 0;
+  while(bars.length > 2){
+    const a = bars[bars.length - 2], b = bars[bars.length - 1];
+    if(periodKey(barKey(a), gran) !== periodKey(barKey(b), gran)) break;
+    if(gran === '1wk' || gran === '1mo'){
+      a.h = Math.max(a.h, b.h); a.l = Math.min(a.l, b.l); a.c = b.c; a.v = (a.v || 0) + (b.v || 0);
+      bars.pop();
+    }else bars.splice(bars.length - 2, 1);
+    n++;
+  }
+  return n;
+}
 function topUpLastBar(bars, m, gran, tz){
   if(!bars.length || isIntradayIv(gran)) return null;
   const at = isNum(m.regularMarketTime) ? m.regularMarketTime * 1000 : null;
@@ -16963,6 +16988,9 @@ async function mergeSync(remote){
     Store.set('alerts', Alerts.list);
     renderAlerts();
     if(typeof fillAlertForm === 'function') fillAlertForm();
+    /* ほかの端末で足した・消したアラートが届いたときも、この端末がサーバーに預けた条件を同じにします(v80)。
+       前は、PCで消したアラートが、スマホの預けた条件には残ったままでした(次にスマホでアラートをいじるまで) */
+    if(typeof pushSyncSoon === 'function') pushSyncSoon();
   }
 
   /* --- 作図: 銘柄ごとに新しいほうが勝ち(全部消したのも新しい書き換え) --- */
@@ -21116,6 +21144,9 @@ function notifyAbility(){
 const Push = {
   st: '',                                                /* '' まだ見ていない / 'ready' / 'on' / 'old' / 'nokv' */
   msg: '', busy: false, info: null, timer: null, sent: '',
+  needKey: false,                                        /* 次に預けるとき、サーバーの鍵と合っているかを確かめる */
+  ver: 0,                                                /* 中継サーバーの worker.js の版(0 = まだ聞いていない) */
+  tries: 0,                                              /* 預けるのに続けて失敗した回数(やり直しの間隔に使います) */
   saved(){ const v = Store.get('push', null); return v && typeof v === 'object' && v.on ? v : null; }
 };
 function pushSupported(){
@@ -21135,17 +21166,30 @@ function b64uBytes(s){
   return out;
 }
 const pushErr = (code, m) => Object.assign(new Error(m || code), {code});
+/* このファイルに入っている worker.js の版(worker.js の /push/key が返す ver と同じ数)。
+   2 = v80: 送るときに鍵を作り直さない・KV に書けないときは送らない・Yahoo が遅い日も通知は送る */
+const PUSH_WORKER_VER = 2;
+/* 鍵を受け取ります。ついでに、中継サーバーの worker.js の版も覚えます */
+async function pushKey(){
+  const k = await pushCall('key');
+  Push.ver = isNum(+k.ver) && +k.ver > 0 ? +k.ver : 1;
+  return k.key;
+}
 /* 中継サーバーの /push/... を呼びます。body があれば POST。
    Content-Type は text/plain にして、事前の問い合わせ(プリフライト)を省きます */
 async function pushCall(path, body, base){
   base = base || ownRelay();
   if(!base) throw pushErr('norelay', '自分の中継サーバーが設定されていません');
   let res;
+  /* 返事が来ないまま待ち続けないよう、20秒で打ち切ります(v80)。「切る」が、返事を待って止まったままになっていました */
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch(e){} }, 20000) : null;
   try{
-    res = await fetch(base + '/push/' + path, body
+    res = await fetch(base + '/push/' + path, Object.assign(body
       ? {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(body), referrerPolicy: 'no-referrer'}
-      : {referrerPolicy: 'no-referrer'});
+      : {referrerPolicy: 'no-referrer'}, ctl ? {signal: ctl.signal} : {}));
   }catch(e){ throw pushErr('net', '中継サーバーにつながりません'); }
+  finally{ if(timer) clearTimeout(timer); }
   let j = null;
   try { j = JSON.parse(await res.text()); } catch(e){ j = null; }
   /* 古い worker.js は /push/ を知らないので、JSON ではない返事をします */
@@ -21166,6 +21210,16 @@ async function pushReg(){
   const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]);
   if(!reg || !reg.pushManager) throw pushErr('nosw', '通知の受け取り口(サービスワーカー)が動いていません。ページを開き直してください');
   return reg;
+}
+/* 中継サーバーの鍵(keyB64)で作った、この端末の通知の登録を返します。いまの登録の鍵が違えば、作り直します。
+   中継サーバーを置き直す・KV を作り直す・別の中継サーバーに替える、と鍵が変わります。古い鍵の登録には届きません */
+async function pushSubWith(reg, keyB64){
+  const want = b64uBytes(keyB64);
+  let sub = await reg.pushManager.getSubscription();
+  const had = sub && sub.options && sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+  if(sub && had && (had.length !== want.length || had.some((v, i) => v !== want[i]))){ try { await sub.unsubscribe(); } catch(e){} sub = null; }
+  if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: want});
+  return sub;
 }
 const PUSH_FAIL = {
   denied: '通知が許可されていません。ブラウザのサイト設定で通知を許可してから、もう一度押してください。',
@@ -21190,17 +21244,12 @@ async function pushEnable(){
   try{
     if(!pushSupported()) throw pushErr('unsupported', pushWhyNot());
     if(await askNotify() !== 'granted') throw pushErr('denied');
-    const k = await pushCall('key');
-    const reg = await pushReg(), want = b64uBytes(k.key);
-    let sub = await reg.pushManager.getSubscription();
-    /* 中継サーバーを置き直すと鍵が変わります。古い鍵の登録は使えないので、作り直します */
-    const had = sub && sub.options && sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
-    if(sub && had && (had.length !== want.length || had.some((v, i) => v !== want[i]))){ try { await sub.unsubscribe(); } catch(e){} sub = null; }
-    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: want});
+    const sub = await pushSubWith(await pushReg(), await pushKey());
     const alerts = pushAlerts();
     const r = await pushCall('sub', {sub: sub.toJSON(), alerts, app: location.origin + location.pathname});
     Store.set('push', {on: 1, relay: ownRelay(), ep: sub.endpoint});
     Push.sent = JSON.stringify(alerts);
+    Push.needKey = false; Push.tries = 0;
     Push.st = 'on';
     Push.msg = `入れました(アラート ${r.n}件を預けました)。「テスト通知を送る」で、届くか確かめられます。`;
     pushStatus().catch(() => {});
@@ -21220,39 +21269,73 @@ async function pushDisable(quiet){
     if(sub){ try { await sub.unsubscribe(); } catch(e){} }
   }finally{
     Store.del('push');
-    Push.st = 'ready'; Push.info = null; Push.sent = '';
+    Push.st = 'ready'; Push.info = null; Push.sent = ''; Push.ver = 0;
     Push.msg = quiet ? '' : '切りました。';
     Push.busy = false;
     renderPush();
   }
 }
-/* アラートを足した・消した・止めたとき、サーバーに預けた条件も同じにします */
+/* アラートを足した・消した・止めたとき、サーバーに預けた条件も同じにします。
+   v80 で直したこと:
+   ・サーバーに登録が無い(KV を作り直した)・中継サーバーが替わった(Googleドライブ同期で、ほかの端末から届いた)ときは、
+     サーバーの鍵と合っているかを確かめ、違えば登録を作り直します。前は、古い鍵の登録をそのまま預け直していたので、
+     画面は「入っています」のまま、どの通知も届きませんでした
+   ・ブラウザが登録(あて先)を作り直していたら、覚えているあて先も替え、前のあて先はサーバーから外します
+   ・ほかの操作の最中だった・つながらなかった、で預けられなかったときは、あとでやり直します(前は、そのままでした) */
 async function pushSync(force){
   const s = Push.saved();
-  if(!s || Push.busy || !pushSupported() || !ownRelay()) return false;
-  const alerts = pushAlerts(), sig = JSON.stringify(alerts);
-  if(!force && sig === Push.sent) return false;
+  if(!s || !pushSupported() || !ownRelay()) return false;
+  if(force) Push.needKey = true;
+  if(Push.busy){ pushSyncSoon(); return false; }
+  const alerts = pushAlerts(), sig = JSON.stringify(alerts), here = ownRelay();
+  const moved = !!s.relay && s.relay !== here;
+  if(!Push.needKey && !moved && sig === Push.sent) return false;
   try{
-    const sub = await (await pushReg()).pushManager.getSubscription();
+    const reg = await pushReg();
+    let sub = await reg.pushManager.getSubscription();
     if(!sub){
       /* ブラウザの側で登録が消えていました(サイトのデータを消した、など) */
-      Store.del('push'); Push.st = 'ready'; Push.info = null;
+      Store.del('push'); Push.st = 'ready'; Push.info = null; Push.needKey = false;
       Push.msg = 'この端末の通知の登録が消えていました。もう一度「入にする」を押してください。';
       renderPush();
       return false;
     }
+    if(Push.needKey || moved) sub = await pushSubWith(reg, await pushKey());
     const r = await pushCall('sub', {sub: sub.toJSON(), alerts, app: location.origin + location.pathname});
-    Push.sent = sig;
-    if(Push.info) Push.info.n = r.n;
+    /* 前のあて先は、預けてあったサーバーから外します(そこで鳴り続けないように) */
+    if(s.ep && (moved || s.ep !== sub.endpoint)) pushCall('unsub', {endpoint: s.ep}, s.relay || here).catch(() => {});
+    if(moved || s.ep !== sub.endpoint || !s.relay) Store.set('push', {on: 1, relay: here, ep: sub.endpoint});
+    Push.sent = sig; Push.needKey = false; Push.tries = 0;
+    if(Push.info){ Push.info.n = r.n; Push.info.registered = true; }
     Push.st = 'on';
+    if(/まだ中継サーバーに預けられていません/.test(Push.msg)) Push.msg = '';
     renderPush();
     return true;
-  }catch(e){ pushFail(e); renderPush(); return false; }
+  }catch(e){
+    pushFail(e);
+    /* つながらない・サーバーの中のエラーは、時間をおけば直ることが多いので、やり直します */
+    if(e && (e.code === 'net' || e.code === 'server')){
+      Push.msg = 'アラートの変更を、まだ中継サーバーに預けられていません(つながり次第、預け直します)。';
+      pushRetry();
+    }
+    renderPush();
+    return false;
+  }
 }
 function pushSyncSoon(){
   if(!Push.saved()) return;
   clearTimeout(Push.timer);
   Push.timer = setTimeout(() => { pushSync(false).catch(() => {}); }, 2500);
+}
+/* 30秒・1分・2分・4分・8分・16分とあけて、6回までやり直します。
+   そのあとは、アラートを変えたとき・回線が戻ったとき・開き直したときに預けます */
+const PUSH_RETRY_MS = 30000;
+function pushRetry(){
+  if(!Push.saved()) return;
+  Push.tries++;
+  if(Push.tries > 6) return;
+  clearTimeout(Push.timer);
+  Push.timer = setTimeout(() => { pushSync(false).catch(() => {}); }, PUSH_RETRY_MS * Math.pow(2, Push.tries - 1));
 }
 /* サーバーの様子(登録があるか・預けている件数・最後の見回り) */
 async function pushStatus(){
@@ -21283,8 +21366,12 @@ function pushInit(){
   const s = Push.saved();
   Push.st = s ? 'on' : 'ready';
   renderPush();
+  /* 開いたときに1度、サーバーの鍵と、この端末の登録の鍵が合っているかも確かめます(v80) */
+  if(s) Push.needKey = true;
   if(s && pushSupported() && ownRelay()) pushStatus().then(() => pushSync(false)).catch(() => {});
 }
+/* 回線が戻ったら、預けそこねた分を預けます */
+window.addEventListener('online', () => { if(Push.saved()){ Push.tries = 0; pushSyncSoon(); } });
 function renderPush(){
   const msg = $('#pushMsg'), on = $('#pushOn'), off = $('#pushOff'), test = $('#pushTest');
   if(!msg || !on || !off || !test) return;
@@ -21302,7 +21389,11 @@ function renderPush(){
       + (!i ? '' : c && isNum(c.at)
         ? `最後の見回り: ${esc(when(c.at), 20)}(${+c.syms || 0}銘柄・通知 ${+c.sent || 0}件${+c.errs ? `・失敗 ${+c.errs}件` : ''})。`
           + (Date.now() - c.at > 3600e3 ? '<b>1時間以上、見回りが動いていません。</b>Cloudflare の Cron Triggers を確かめてください。' : '')
-        : '<b>まだ見回りの記録がありません。</b>Cloudflare の Cron Triggers(<code>*/15 * * * *</code>)を設定したか確かめてください(設定してから最初の見回りまで、15分ほどかかります)。');
+        : '<b>まだ見回りの記録がありません。</b>Cloudflare の Cron Triggers(<code>*/15 * * * *</code>)を設定したか確かめてください(設定してから最初の見回りまで、15分ほどかかります)。')
+      /* 貼ってある worker.js が古いときは、そのことを言います(v80)。動きはするので、止めはしません */
+      + (Push.ver && Push.ver < PUSH_WORKER_VER
+        ? '<br><b>中継サーバーの worker.js に、新しい版があります。</b>通知が届かなくなる・同じ通知が続けて届く、という不具合を直したものです。'
+          + 'いまの版でも動きますが、下の「通信(中継サーバー)」の「worker.js を保存」で保存して、Cloudflare に貼り替えるのをおすすめします。' : '');
   }else t = '切れています。入にすると、アラートの条件を自分の中継サーバーに預けて、このページを閉じていても通知が届くようにします。';
   msg.innerHTML = t + (Push.msg ? `<br>${esc(Push.msg, 200)}` : '');
   on.classList.toggle('hide', isOn);
@@ -21742,7 +21833,9 @@ function favScanRows(){
 function renderFavScan(){
   const box = $('#favScan');
   if(!box) return;
-  const done = watchRows.filter(r => !r.error && !r.alertOnly && Array.isArray(r.sig)).length;
+  /* 調べた数は、いまお気に入りにある銘柄だけ(v80)。外した銘柄の行が残っているあいだ、その分も数えていました */
+  const fav = new Set(Book.favs.map(f => f.code));
+  const done = watchRows.filter(r => !r.error && !r.alertOnly && fav.has(r.code) && Array.isArray(r.sig)).length;
   box.classList.toggle('hide', !Book.favs.length || favTidy);
   if(!Book.favs.length || favTidy){ box.innerHTML = ''; return; }
   const head = n => `<div class="fsh"><span>最近シグナルが出た銘柄</span>${n === null ? '' : `<span class="fn">${n}</span>`}`
@@ -21929,6 +22022,7 @@ const MAX_PUSH = 20;              /* 1回の見回りで送る通知の数 */
 const SUBREQ_BUDGET = 48;         /* 通信と KV の読み書きを合わせた回数(50回の手前で止めます) */
 const SLOT_MS = 15 * 60 * 1000;   /* 見回りの間隔(Cron の15分おきと同じ) */
 const RUN_MS = 18000;             /* 見回り1回のうち、新しい通信を始めてよい時間(ミリ秒) */
+const FETCH_MS = 11000;           /* そのうち、株価を取りにいってよい時間。残りは、通知を送るために取っておきます */
 const PUSH_TTL = 43200;           /* 届けられなかった通知を預かってもらう時間(12時間) */
 const VAPID_SUB = 'mailto:alerts@example.com';
 
@@ -22137,9 +22231,13 @@ async function readJson(request) {
 /* この Worker の「差出人の鍵」(VAPID)。最初に使うときに1度だけ作り、
    KV に置いて、以後は同じものを使います。作り直すと、それまでに登録した
    端末には届かなくなるので、KV の vapid は消さないでください。 */
-async function vapidKeys(kv) {
+async function vapidKeys(kv, readOnly) {
   const had = await kv.get('vapid', 'json');
   if (had && typeof had.pub === 'string' && had.jwk && typeof had.jwk.d === 'string') return had;
+  /* 通知を送る側(見回り・テスト通知)では、鍵を作りません。KV は、書いた直後しばらく、ほかの場所から
+     「まだ無い」と読めることがあります。そこで新しい鍵を作って上書きすると、端末が登録に使った鍵と
+     合わなくなり、どの通知も届かなくなります(画面は「入」のまま)。作るのは /push/key だけです。 */
+  if (readOnly) return null;
   const pair = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
   const pub = b64u(await crypto.subtle.exportKey('raw', pair.publicKey));
   const j = await crypto.subtle.exportKey('jwk', pair.privateKey);
@@ -22208,7 +22306,9 @@ async function sendPush(run, rec, payload) {
     const ep = pushEndpoint(rec && rec.sub && rec.sub.endpoint);
     if (!ep) return 0;
     if (!run.key) {
-      run.vapid = await vapidKeys(run.kv);
+      if (run.noKey) return 0;
+      run.vapid = await vapidKeys(run.kv, true);
+      if (!run.vapid) { run.noKey = true; return 0; }      /* 鍵が読めない: 今回は送らず、次の見回りで試します */
       run.key = await vapidSign(run.vapid.jwk);
     }
     const app = typeof rec.app === 'string' ? rec.app : '';
@@ -22386,7 +22486,11 @@ function parseYahoo(j, sym) {
     const o = q.open && q.open[i], h = q.high && q.high[i], l = q.low && q.low[i], c = q.close && q.close[i];
     if (!isNum(o) || !isNum(h) || !isNum(l) || !isNum(c)) continue;   /* 休場などの空の足は飛ばす */
     if (!isNum(ts[i])) return null;
-    bars.push({t: ts[i], o: o, h: h, l: l, c: c, k: dayKey(ts[i], off)});
+    const k = dayKey(ts[i], off);
+    /* Yahoo は場中に、今日の分を同じ日付の行で2つ返すことがあります。あとの行(新しいほう)だけを使います。
+       2つとも足にすると、「きのうと今日」を比べる判定(クロス・箱の抜け)が、同じ日どうしを比べてしまいます。 */
+    if (bars.length && bars[bars.length - 1].k === k) bars.pop();
+    bars.push({t: ts[i], o: o, h: h, l: l, c: c, k: k});
   }
   if (bars.length < 2) return null;
   topUp(bars, m, off);
@@ -22452,11 +22556,17 @@ function payloadFor(a, why, app) {
 /* ---- 15分ごとの見回り ---- */
 
 /* 銘柄が MAX_SYMS を超えるときは、決まった順に MAX_SYMS ずつ回します。
-   何番目の組かは時刻から決めるので、KV に書く必要がありません。 */
+   何番目の組かは時刻から決めるので、KV に書く必要がありません。
+   MAX_SYMS 以下のときも、取りにいく順を1回ごとに1つずつずらします。Yahoo が遅くて時間切れになる日に、
+   いつも同じ(うしろのほうの)銘柄だけが見てもらえない、ということが無いようにです。 */
 function pickSymbols(all, when) {
-  if (all.length <= MAX_SYMS) return all;
+  const slot = Math.floor((isNum(when) ? when : Date.now()) / SLOT_MS);
+  if (all.length <= MAX_SYMS) {
+    const k = all.length ? slot % all.length : 0;
+    return all.slice(k).concat(all.slice(0, k));
+  }
   const groups = Math.ceil(all.length / MAX_SYMS);
-  const i = Math.floor((isNum(when) ? when : Date.now()) / SLOT_MS) % groups;
+  const i = slot % groups;
   return all.slice(i * MAX_SYMS, (i + 1) * MAX_SYMS);
 }
 
@@ -22526,7 +22636,9 @@ async function runCron(env, when) {
     for (const s of subs) for (const a of s.rec.alerts) if (alertOk(a)) want.add(a.y);
     const rows = new Map();
     await mapLimited(pickSymbols(Array.from(want).sort(), isNum(when) ? when : t0), 3, async sym => {
-      if (Date.now() - t0 > RUN_MS) return;
+      /* 取りにいくのは FETCH_MS まで。全部の時間を使い切ると、当たっていても通知を送る時間が残りません。
+         時間切れで見られなかった銘柄は、失敗の数に入れます(黙って飛ばしません) */
+      if (Date.now() - t0 > FETCH_MS) { stat.errs++; return; }
       used++;
       const P = await fetchBars(sym);
       if (P) { rows.set(sym, evalRow(P)); stat.syms++; } else stat.errs++;
@@ -22534,6 +22646,10 @@ async function runCron(env, when) {
 
     const run = {kv: kv, vapid: null, key: null, jwts: new Map()};
     let left = subs.length;
+    /* canWrite: KV に書けるか(0 まだ確かめていない / 1 書ける / -1 書けない)。
+       通知を送ったあとで「送った」の記録が書けないと、次の見回りでも、その次でも、同じ通知を送り続けます
+       (無料枠の1日の書き込み回数を使い切ったときなど)。最初の1通の前に1度書いてみて、だめなら今回は送りません。 */
+    let canWrite = 0;
     for (const s of subs) {
       const rec = s.rec;
       const state = rec.state && typeof rec.state === 'object' ? rec.state : {};
@@ -22557,8 +22673,14 @@ async function runCron(env, when) {
              残りの回数は、あとで必ず要る書き戻し(登録1件につき読み1+書き1、最後に cron の1)を
              取っておいたうえで数えます。 */
           if (stop || pushes >= MAX_PUSH || Date.now() - t0 > RUN_MS) continue;
-          const cost = run.key ? 1 : 3;      /* 最初の1通は、差出人の鍵を KV から読む(無ければ作る)ぶんも */
+          if (canWrite < 0) continue;
+          /* 最初の1通は、差出人の鍵を KV から読むぶんと、上の「書けるか」の1回ぶんも */
+          const cost = (run.key ? 1 : 3) + (canWrite ? 0 : 1);
           if (used + cost + 2 * left + 1 > SUBREQ_BUDGET) continue;
+          if (!canWrite) {
+            try { await kv.put('cron', JSON.stringify(Object.assign({}, stat, {at: Date.now()}))); canWrite = 1; }
+            catch (e) { canWrite = -1; stat.errs++; used += 1; continue; }
+          }
           pushes++;
           used += cost;
           const status = await sendPush(run, rec, payloadFor(a, why, rec.app));
@@ -22598,7 +22720,8 @@ async function handlePush(request, env, here, origin) {
     if (route === 'key') {
       if (request.method !== 'GET') return out({ok: false, error: 'method-not-allowed'}, 405);
       const v = await vapidKeys(kv);
-      return out({ok: true, key: v.pub, ver: 1}, 200);
+      /* ver: この worker.js の版。ツールは、古ければ「新しい版があります」と知らせます(2 = v80) */
+      return out({ok: true, key: v.pub, ver: 2}, 200);
     }
     if (route !== 'sub' && route !== 'unsub' && route !== 'status' && route !== 'test') {
       return out({ok: false, error: 'not-found'}, 404);
@@ -26702,9 +26825,14 @@ async function runSelfTestsInner(){
       box.querySelector('[data-scan="1"]').click();
       eq(codes(), '2222', '買いで絞る');
       eq(Array.from(box.querySelector('.fsitem').querySelectorAll('.fsc')).length, 4, '買いで絞ると、注目の札は出さない');
-      watchRows = [{code: '3333', name: 'C社', sig: []}];
+      /* お気に入りから外した銘柄(8888)の行が残っていても、調べた数には入れません(v80) */
+      watchRows = [{code: '3333', name: 'C社', sig: []}, {code: '8888', name: '外した銘柄', sig: []}];
       renderBook();
       eq(/買いのシグナルが出た銘柄はありません\(1銘柄を調べました\)/.test(box.textContent), true, '出ていないとき: ' + box.textContent.slice(0, 60));
+      /* 残っているのが外した銘柄の行だけなら、まだ調べていない、の案内に戻します */
+      watchRows = [{code: '8888', name: '外した銘柄', sig: []}];
+      renderBook();
+      eq(/「値を更新」を押すと/.test(box.textContent), true, '外した銘柄だけのとき: ' + box.textContent.slice(0, 60));
       favTidy = true; renderBook();
       eq(box.classList.contains('hide'), true, '整理中は出さない');
       favTidy = false; Book.favs = []; renderBook();
@@ -27182,6 +27310,7 @@ async function runSelfTestsInner(){
       Store.set('relay', keep.relay);
       if(keep.push === null) Store.del('push'); else Store.set('push', keep.push);
       Alerts.list = keep.list; Push.st = keep.st; Push.msg = keep.msg; Push.info = keep.info; Push.sent = keep.sent;
+      Push.needKey = false; Push.tries = 0; Push.ver = 0; clearTimeout(Push.timer);
       renderPush();
     }
   }
@@ -27411,6 +27540,149 @@ async function runSelfTestsInner(){
       eq(note('CSV: a.csv'), '「—」は、読み込んである期間では足が足りない項目です。', 'CSV');
       return eq(note('サンプルデータ'), '「—」は、読み込んである期間では足が足りない項目です。', 'サンプル');
     } finally { state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; Tf.cache = keep.cache; Tf.msg = keep.msg; renderTf(); }
+  });
+  test('ローソク足: 陽線(陰線)が5本続いても、赤三兵(黒三兵)の印は最初の3本の1回だけ', () => {
+    /* 横ばい → 1本だけ深く下げて戻す → 陽線が5本(20〜24本目)。3本目(22)で赤三兵。
+       4本目は「上げのあと」に当たって見送り、5本目は当たらない、という並びです(前は、5本目にもう一度印が付きました) */
+    const C = Array.from({length: 20}, () => 100);
+    C[15] = 97; C[16] = 101;
+    const rows = C.map((c, i) => { const o = i ? C[i - 1] : 100; return [o, Math.max(o, c) + 0.3, Math.min(o, c) - 0.3, c]; });
+    for(let k = 0; k < 5; k++) rows.push([100 + k, 101.05 + k, 99.95 + k, 101 + k]);
+    const run = R => { const o = R.map(r => r[0]), h = R.map(r => r[1]), l = R.map(r => r[2]), c = R.map(r => r[3]);
+      return TA.candles(o, h, l, c).filter(x => x.k === 'sol3' || x.k === 'crow3').map(x => x.k + '@' + x.i).join(' '); };
+    eq(run(rows), 'sol3@22', '赤三兵');
+    /* 上下を逆さにすると黒三兵 */
+    return eq(run(rows.map(r => [200 - r[0], 200 - r[2], 200 - r[1], 200 - r[3]])), 'crow3@22', '黒三兵');
+  });
+  let pushHeal = '(未完了)';
+  {
+    const keep = {sup: pushSupported, call: pushCall, reg: pushReg, soon: pushSyncSoon, retry: pushRetry, relay: Store.get('relay', ''), push: Store.get('push', null),
+      list: Alerts.list, tomb: Alerts.tomb, st: Push.st, msg: Push.msg, info: Push.info, sent: Push.sent, sa: Store.get('alerts', null), sd: Store.get('alertdel', null)};
+    try{
+      const R1 = 'https://old-relay.example.workers.dev', R2 = 'https://ta-relay.example.workers.dev', calls = [];
+      let subd = null, n = 0, fail = null, soon = 0, retried = 0;
+      const mkSub = key => ({endpoint: 'https://fcm.googleapis.com/fcm/send/ep' + (++n), options: {applicationServerKey: new Uint8Array(key).buffer},
+        toJSON(){ return {endpoint: this.endpoint, keys: {p256dh: 'p', auth: 'a'}}; }, unsubscribe: async () => { calls.push('browser-unsub'); subd = null; return true; }});
+      pushSupported = () => true;
+      pushReg = async () => ({pushManager: {getSubscription: async () => subd,
+        subscribe: async o => { calls.push('subscribe:' + Array.from(o.applicationServerKey).join('.')); subd = mkSub(Array.from(o.applicationServerKey)); return subd; }}});
+      /* サーバーの鍵は 1.2.3(= AQID) */
+      pushCall = async (path, body, base) => {
+        const ep = body && body.sub ? body.sub.endpoint : body && body.endpoint;
+        calls.push(path + (ep ? ':' + ep.slice(-3) : '') + (base ? '@' + (base === R1 ? 'R1' : base === R2 ? 'R2' : '?') : ''));
+        if(fail === path) throw pushErr('net', 'x');
+        return path === 'key' ? {ok: true, key: 'AQID'} : path === 'sub' ? {ok: true, n: body.alerts.length}
+          : path === 'status' ? {ok: true, registered: true, n: 1, cron: null} : {ok: true};
+      };
+      pushSyncSoon = () => { soon++; };
+      pushRetry = () => { retried++; };
+      Alerts.list = [{id: 990031, code: '7203', kind: 'gc', v: null, on: true, hit: 0, at: 1}];
+      /* この端末の登録(あて先 ep1)を key の鍵で作ってあり、relay に預けたと覚えている、という状態にします */
+      const reset = (key, relay, ep) => {
+        calls.length = 0; n = 0; subd = mkSub(key); fail = null; soon = 0; retried = 0;
+        Store.set('relay', R2); Store.set('push', {on: 1, relay, ep: ep || subd.endpoint});
+        Push.st = 'on'; Push.msg = ''; Push.info = {registered: false, n: 0, cron: null}; Push.sent = JSON.stringify(pushAlerts()); Push.needKey = false; Push.tries = 0; Push.busy = false;
+      };
+      const R = [];
+      /* 1) サーバーに登録が無い(KV を作り直した)。鍵が違うので、登録を作り直してから預け、前のあて先は外す */
+      reset([9, 9, 9], R2);
+      R.push([await pushSync(true), calls.join(' '), Push.saved().ep.slice(-3), Push.info.registered].join('|'));
+      /* 2) 鍵が同じなら、作り直さずに預け直すだけ */
+      reset([1, 2, 3], R2);
+      R.push([await pushSync(true), calls.join(' '), Push.saved().ep.slice(-3)].join('|'));
+      /* 3) 中継サーバーが替わっていた(同期で届いた)。新しいほうの鍵で作り直して預け、前のサーバーからは外す */
+      reset([9, 9, 9], R1);
+      R.push([await pushSync(false), calls.join(' '), Push.saved().relay === R2, Push.saved().ep.slice(-3)].join('|'));
+      /* 4) ブラウザがあて先を作り直していた。覚えているあて先を替え、前のあて先は外す */
+      reset([1, 2, 3], R2, 'https://fcm.googleapis.com/fcm/send/old');
+      Push.sent = '';
+      R.push([await pushSync(false), calls.join(' '), Push.saved().ep.slice(-3)].join('|'));
+      /* 5) 変わっていなければ、何も送らない */
+      reset([1, 2, 3], R2);
+      R.push([await pushSync(false), calls.join(' ')].join('|'));
+      /* 6) ほかの操作の最中なら、あとでやり直す(やめてしまわない) */
+      reset([1, 2, 3], R2);
+      Push.sent = ''; Push.busy = true;
+      R.push([await pushSync(false), calls.join(' '), soon].join('|'));
+      Push.busy = false;
+      /* 7) つながらなかったら、預けたことにせず、やり直しを予約して、そのことを言う。つながれば預かり、文は消える */
+      reset([1, 2, 3], R2);
+      Push.sent = ''; fail = 'sub';
+      const bad = await pushSync(false), badMsg = /まだ中継サーバーに預けられていません/.test(Push.msg), badSent = Push.sent;
+      fail = null;
+      R.push([bad, badMsg, badSent === '', retried, await pushSync(false), Push.msg === '', Push.sent !== ''].join('|'));
+      /* 8) 開いたときに1度、鍵が合っているかを確かめる */
+      reset([1, 2, 3], R2);
+      pushInit();
+      await new Promise(r => setTimeout(r, 30));
+      R.push(calls.join(' '));
+      /* 9) やり直しは、間をあけて6回まで */
+      Push.tries = 0; clearTimeout(Push.timer); Push.timer = null;
+      keep.retry();
+      const t1 = Push.tries === 1 && !!Push.timer;
+      clearTimeout(Push.timer); Push.timer = null; Push.tries = 6;
+      keep.retry();
+      R.push([t1, Push.tries, Push.timer === null].join('|'));
+      /* 10) 同期で、ほかの端末が消したアラートが届いたら、サーバーに預けた条件も直す */
+      soon = 0;
+      await mergeSync({kind: 'ta-tool-sync', v: 1, at: Date.now(), favs: {}, hist: {}, alerts: {990031: {at: Date.now() - 1000, d: 1}}});
+      R.push([Alerts.list.some(a => a.id === 990031), soon].join('|'));
+      /* 11) 貼ってある worker.js が古い版(ver 1)なら、新しい版があると知らせる。同じ版なら言わない */
+      const verNote = () => /worker\.js に、新しい版があります/.test($('#pushMsg').textContent);
+      reset([1, 2, 3], R2);
+      await pushSync(true);
+      const oldVer = Push.ver + '/' + verNote();
+      const keepCall = pushCall;
+      pushCall = async (path, body, base) => (path === 'key' ? {ok: true, key: 'AQID', ver: PUSH_WORKER_VER} : keepCall(path, body, base));
+      reset([1, 2, 3], R2);
+      await pushSync(true);
+      R.push(oldVer + '|' + Push.ver + '/' + verNote());
+      pushCall = keepCall;
+      const want = [
+        'true|key browser-unsub subscribe:1.2.3 sub:ep2 unsub:ep1@R2|ep2|true',
+        'true|key sub:ep1|ep1',
+        'true|key browser-unsub subscribe:1.2.3 sub:ep2 unsub:ep1@R1|true|ep2',
+        'true|sub:ep1 unsub:old@R2|ep1',
+        'false|',
+        'false||1',
+        'false|true|true|1|true|true|true',
+        'status:ep1 key sub:ep1',
+        'true|7|true',
+        'false|1',
+        '1/true|' + PUSH_WORKER_VER + '/false'];
+      const i = R.findIndex((x, k) => x !== want[k]);
+      pushHeal = i < 0 && R.length === want.length ? true : `${i + 1}番目: ${R[i]}(正しくは ${want[i]})`;
+    }catch(e){ pushHeal = (e && e.message) || String(e); }
+    finally{
+      pushSupported = keep.sup; pushCall = keep.call; pushReg = keep.reg; pushSyncSoon = keep.soon; pushRetry = keep.retry;
+      Store.set('relay', keep.relay);
+      if(keep.push === null) Store.del('push'); else Store.set('push', keep.push);
+      Alerts.list = keep.list; Alerts.tomb = keep.tomb; delete Alerts.tomb['990031'];
+      if(keep.sa === null) Store.del('alerts'); else Store.set('alerts', keep.sa);
+      if(keep.sd === null) Store.del('alertdel'); else Store.set('alertdel', keep.sd);
+      Push.st = keep.st; Push.msg = keep.msg; Push.info = keep.info; Push.sent = keep.sent; Push.needKey = false; Push.tries = 0; Push.busy = false; Push.ver = 0;
+      clearTimeout(Push.timer); Push.timer = null;
+      renderAlerts(); renderPush();
+    }
+  }
+  test('プッシュ: 鍵が変わった・中継サーバーが替わった・あて先が替わったときは登録を作り直す。預けそこねたら、あとでやり直す', () => pushHeal);
+  test('株価: Yahoo が今日の分を別の行で返しても、最後に余分な足を立てない(日足は同じ日、週足・月足は同じ週・月をまとめる)', () => {
+    const bar = (y, mo, d, o, h, l, c, v) => ({t: new Date(y, mo - 1, d, 9), o, h, l, c, v, y, mo, d, hh: 9, mi: 0, k: `${y}${String(mo).padStart(2, '0')}${String(d).padStart(2, '0')}`});
+    const show = B => B.map(b => `${b.k}:${b.o}/${b.h}/${b.l}/${b.c}/${b.v}`).join(' ');
+    /* 日足: 12/10 の行が2つ。あとの行(出来高の多いほう)を使います */
+    const D = [bar(2026, 12, 8, 1, 2, 0, 1, 10), bar(2026, 12, 9, 2, 3, 1, 2, 10), bar(2026, 12, 10, 3, 4, 2, 3, 10), bar(2026, 12, 10, 3, 5, 2, 4, 12)];
+    eq(mergeSamePeriod(D, '1d') + '|' + show(D), '1|20261208:1/2/0/1/10 20261209:2/3/1/2/10 20261210:3/5/2/4/12', '日足');
+    /* 週足: 12/7(月)の週の足のあとに、12/10(木)だけの行 */
+    const W = [bar(2026, 11, 23, 1, 2, 0, 1, 10), bar(2026, 11, 30, 2, 3, 1, 2, 10), bar(2026, 12, 7, 3, 4, 2, 3, 10), bar(2026, 12, 10, 3.5, 6, 1.5, 5, 4)];
+    eq(mergeSamePeriod(W, '1wk') + '|' + show(W), '1|20261123:1/2/0/1/10 20261130:2/3/1/2/10 20261207:3/6/1.5/5/14', '週足');
+    /* 月足: 12/1 の足のあとに、12/10 だけの行 */
+    const M = [bar(2026, 10, 1, 1, 2, 0, 1, 10), bar(2026, 11, 2, 2, 3, 1, 2, 10), bar(2026, 12, 1, 3, 4, 2, 3, 10), bar(2026, 12, 10, 3, 3.5, 2.5, 3.2, 1)];
+    eq(mergeSamePeriod(M, '1mo') + '|' + show(M), '1|20261001:1/2/0/1/10 20261102:2/3/1/2/10 20261201:3/4/2/3.2/11', '月足');
+    /* ふつうの並び・分足は触りません */
+    const N = [bar(2026, 12, 8, 1, 2, 0, 1, 10), bar(2026, 12, 9, 2, 3, 1, 2, 10), bar(2026, 12, 10, 3, 4, 2, 3, 10)];
+    eq(mergeSamePeriod(N, '1d') + '|' + N.length, '0|3', 'ふつうの日足');
+    const I = [bar(2026, 12, 10, 1, 2, 0, 1, 10), bar(2026, 12, 10, 2, 3, 1, 2, 10), bar(2026, 12, 10, 3, 4, 2, 3, 10)];
+    return eq(mergeSamePeriod(I, '5m') + '|' + I.length, '0|3', '分足');
   });
 
   tgroup('チャートパターン(v71)');
@@ -33156,12 +33428,13 @@ $('#relaySave').addEventListener('click', async () => {
   try{
     await testRelay(v);
     /* 中継サーバーを替えたら、前のサーバーに預けたアラートは外します(前のサーバーが鳴らし続けないように) */
-    const ps = Push.saved();
-    if(ps && ps.relay && ps.relay !== v) await pushDisable(true).catch(() => {});
+    const ps = Push.saved(), offPush = !!(ps && ps.relay && ps.relay !== v);
+    if(offPush) await pushDisable(true).catch(() => {});
     Store.set('relay', v);
     markPref('relay');
     relayStatus('つながりました。これ以降、株価・ニュース・空売り・信用の取得はここを通ります。'
-      + 'Googleドライブ同期を使っていれば、もう一方の端末にもこの設定が届きます。', 'ok');
+      + 'Googleドライブ同期を使っていれば、もう一方の端末にもこの設定が届きます。'
+      + (offPush ? '<br>中継サーバーが替わったので、「閉じていても通知する」は切りました。使うときは、もう一度「入にする」を押してください。' : ''), 'ok');
   }catch(e){
     relayStatus('つながりませんでした(' + esc(e.message, 60) + ')。'
       + 'デプロイ直後は数十秒かかることがあります。保存はしていません。', 'err');

@@ -221,6 +221,8 @@ const alertOf = (id, y, kind, v, name) => ({ id, code: y, y, name: name || '', k
   const cron = (env, when) => W.scheduled({ scheduledTime: when == null ? clock : when, cron: '*/15 * * * *' }, env, {});
   /* 登録して、KV の中の名前を返す */
   const register = async (env, rcv, endpoint, alerts, app) => {
+    /* ツールと同じ順: まず差出人の鍵を受け取り(無ければここで作られます)、それから登録します */
+    eq((await call(new Request(BASE + '/push/key'), env)).status, 200, '鍵');
     const r = await call(post('sub', { sub: rcv.sub(endpoint), alerts, app: app === undefined ? APP : app }), env);
     eq(r.status, 200, '登録');
     return T.subKey(endpoint);
@@ -317,7 +319,7 @@ const alertOf = (id, y, kind, v, name) => ({ id, code: y, y, name: name || '', k
   let vapidKey = '';
   await test('通知: /push/key は 65 バイトの公開鍵を返し、2度目も同じ', async () => {
     const a = await call(new Request(BASE + '/push/key', { headers: { Origin: 'https://user.github.io' } }), env);
-    eq(a.status, 200); eq(a.j.ok, true); eq(a.j.ver, 1);
+    eq(a.status, 200); eq(a.j.ok, true); eq(a.j.ver, 2);
     const raw = Buffer.from(a.j.key, 'base64url');
     eq(raw.length, 65); eq(raw[0], 4, '圧縮なしの印');
     ok(!/[+/=]/.test(a.j.key), 'base64url');
@@ -712,6 +714,18 @@ const alertOf = (id, y, kind, v, name) => ({ id, code: y, y, name: name || '', k
     const noCur = yahooJson([1, 2]); delete noCur.chart.result[0].meta.currency;
     eq(T.parseYahoo(noCur, '7203.T').currency, 'JPY'); eq(T.parseYahoo(noCur, 'AAPL').currency, 'USD');
   });
+  await test('Yahoo: 同じ日付の行が2つ続いたら、あとの行だけを足にする(場中に、今日の分が2行で返ることがある)', async () => {
+    const j = yahooJson([100, 101, 102, 103]);
+    const r = j.chart.result[0], q = r.indicators.quote[0];
+    /* 4本目を、3本目と同じ日の2時間あとにする */
+    r.timestamp[3] = r.timestamp[2] + 7200;
+    const P = T.parseYahoo(j, 'X');
+    eq(P.bars.length, 3, '同じ日の足が2本');
+    eq(P.bars[2].c, q.close[3], 'あとの行を使う');
+    eq(P.bars[2].t, r.timestamp[3]);
+    eq(P.bars[1].c, q.close[1], '前の日の足はそのまま');
+    eq(P.day, P.bars[2].k);
+  });
   await test('Yahoo: 足の日付は、時刻そのままではなく取引所の時差(gmtoffset)で読む', async () => {
     eq(T.dayKey(Date.UTC(2026, 11, 14, 0, 0, 0) / 1000, 32400), '20261214', '東京 09:00');
     eq(T.dayKey(Date.UTC(2026, 11, 13, 23, 0, 0) / 1000, 39600), '20261214', 'シドニー: UTC ではまだ前の日');
@@ -902,9 +916,50 @@ const alertOf = (id, y, kind, v, name) => ({ id, code: y, y, name: name || '', k
     same(puts, ['cron']);
     net.yahoo.set('7203.T', flat([1100]));
     clock += SLOT; await cron(s.e);
-    same(puts, ['cron', s.key, 'cron']);
+    /* 通知を送る回は、送る前に「KV に書けるか」を cron に1度書いて確かめます */
+    same(puts, ['cron', 'cron', s.key, 'cron']);
     clock += SLOT; await cron(s.e);
-    same(puts, ['cron', s.key, 'cron', 'cron']);
+    same(puts, ['cron', 'cron', s.key, 'cron', 'cron']);
+  });
+  await test('見回り: KV に書けないときは、通知を送らない(送った記録が残らず、15分ごとに同じ通知を送り続けるのを防ぐ)', async () => {
+    const s = await setup();
+    net.yahoo.set('7203.T', flat([1100]));
+    const put = s.k.put.bind(s.k);
+    let broken = true;
+    s.k.put = async (key, v) => { if (broken) throw new Error('KV の書き込みの上限'); return put(key, v); };
+    for (let i = 0; i < 3; i++) { await cron(s.e); clock += SLOT; }
+    eq(net.pushCalls.length, 0, '書けないのに送った');
+    same(s.state(), {}, '記録');
+    /* 書けるようになったら、1度だけ送る */
+    broken = false;
+    await cron(s.e); clock += SLOT; await cron(s.e);
+    eq(net.pushCalls.length, 1, '書けるようになったあと');
+    same(s.state(), { 11: { hit: true, day: D30 } });
+    eq(s.k.peek('cron').sent, 0, '2回目は送っていない');
+  });
+  await test('見回り・テスト通知: 送るときに差出人の鍵を作り直さない(KV から読めなければ、送らずに次の回へ)', async () => {
+    const s = await setup();
+    const had = s.k.peek('vapid');
+    ok(had && had.pub, '登録の前に鍵がある');
+    /* KV が「まだ無い」と答えた(書いた直後の、ほかの場所からの読み出し) */
+    const get = s.k.get.bind(s.k);
+    let hide = true;
+    s.k.get = async (key, type) => (hide && key === 'vapid' ? null : get(key, type));
+    net.yahoo.set('7203.T', flat([1100]));
+    await cron(s.e);
+    eq(net.pushCalls.length, 0, '鍵が読めないのに送った');
+    same(s.k.peek('vapid'), had, '鍵を作り直した(登録ずみの端末に届かなくなる)');
+    same(s.state(), {}, '送っていないのに記録を付けた');
+    eq(s.k.peek('cron').errs, 1, '失敗に数える');
+    const t = await call(post('test', { endpoint: EP('c') }), s.e);
+    eq(t.status, 502); eq(t.j.error, 'push 0');
+    same(s.k.peek('vapid'), had, 'テスト通知で鍵を作り直した');
+    ok(s.k.peek(s.key), '登録は残す');
+    /* 読めるようになれば、次の回で届く */
+    hide = false;
+    clock += SLOT; await cron(s.e);
+    eq(net.pushCalls.length, 1);
+    ok(net.pushCalls[0].headers.get('authorization').endsWith('k=' + had.pub), '同じ鍵で送る');
   });
   await test('見回り: 同じ銘柄は1度しか取りにいかない。端末が複数でも、それぞれに1通ずつ', async () => {
     resetNet();
@@ -982,7 +1037,10 @@ const alertOf = (id, y, kind, v, name) => ({ id, code: y, y, name: name || '', k
     net.yahooCalls = [];
     await cron(e, t + 2 * SLOT);
     same(net.yahooCalls.map(c => c.sym), first, '3回目は1回目と同じ組');
-    same(T.pickSymbols(['a', 'b'], t), ['a', 'b'], '20以下ならそのまま');
+    /* 20以下なら全部。ただし、取りにいく順は1回ごとに1つずつずらす */
+    const three = n => T.pickSymbols(['a', 'b', 'c'], n * SLOT).join('');
+    same([three(0), three(1), three(2), three(3)], ['abc', 'bca', 'cab', 'abc'], '20以下のとき');
+    same(T.pickSymbols([], t), []);
     eq(net.pushCalls.length, 0);
   });
   await test('見回り: 1回の実行で使う通信と KV の読み書きは、合わせて50回以内。送る通知は20通まで', async () => {
@@ -1031,6 +1089,35 @@ const alertOf = (id, y, kind, v, name) => ({ id, code: y, y, name: name || '', k
     ok(net.yahooCalls.length >= 1 && net.yahooCalls.length < 12, net.yahooCalls.length + ' 銘柄を取りにいった');
     const st = k.peek('cron');
     eq(st.syms, net.yahooCalls.length); eq(st.at, clock);
+    eq(st.errs, 12 - net.yahooCalls.length, '見られなかった銘柄は、失敗に数える');
+  });
+  await test('見回り: Yahoo が遅い日でも、取れた銘柄の通知は送る。見られなかった銘柄は、次の回で先に見る', async () => {
+    resetNet();
+    const k = new FakeKV(), e = { ALERTS: k }, rcv = receiver();
+    const alerts = [], syms = [];
+    for (let i = 1; i <= 20; i++) { syms.push('S' + String(i).padStart(2, '0')); alerts.push(alertOf(i, syms[i - 1], 'above', 1000)); }
+    await register(e, rcv, EP('slow2'), alerts);
+    net.yahooAny = flat([1100]);
+    net.onYahoo = () => { clock += 2900; };            /* 1銘柄に2.9秒。20銘柄ぶんは待てません */
+    const t = Math.floor(clock / SLOT) * SLOT;
+    clock = t;
+    await cron(e, t);
+    const first = net.yahooCalls.map(c => c.sym), n1 = first.length;
+    ok(n1 >= 3 && n1 < 20, n1 + ' 銘柄を取りにいった');
+    eq(net.pushCalls.length, n1, '取れた銘柄の通知を送っていない(時間を、株価を取るだけで使い切った)');
+    const st = k.peek('cron');
+    eq(st.sent + '/' + st.syms + '/' + st.errs, n1 + '/' + n1 + '/' + (20 - n1), '記録');
+    /* 次の回: 取りにいく順が1つずれる。何回か回せば、どの銘柄も見てもらえる */
+    const seen = new Set(first);
+    for (let r = 1; r <= 19; r++) {
+      net.yahooCalls = [];
+      clock = t + r * SLOT;
+      await cron(e, clock);
+      eq(net.yahooCalls[0].sym, syms[(syms.indexOf(first[0]) + r) % 20], (r + 1) + '回目の最初の銘柄');
+      for (const c of net.yahooCalls) seen.add(c.sym);
+    }
+    eq(seen.size, 20, 'いつまでも見てもらえない銘柄がある');
+    eq(net.pushCalls.length, 20, 'どの銘柄も1度ずつ通知');
   });
 
   /* ================= index.html の中の写し ================= */
