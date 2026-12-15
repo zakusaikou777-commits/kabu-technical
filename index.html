@@ -2079,8 +2079,8 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v81';
-const APP_DATE = '2026-12-13';
+const APP_VER = 'v82';
+const APP_DATE = '2026-12-15';
 
 /* ============================================================
    1. Small helpers
@@ -20621,7 +20621,7 @@ function diagChecks(){
   add('株価の予備(Stooq)', async c => {
     const y = await fetchStooq(c.code + '.T', c.t('取得'));
     return `${y.bars.length}本、最後の足 ${diagDay(barKey(y.bars[y.bars.length - 1]))}`;
-  });
+  }, {spareOf: '株価(Yahoo)', spareNote: '株価は Yahoo から取れている'});
   add('ニュース(Google)', async c => {
     const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent(c.code) + '&hl=ja&gl=JP&ceid=JP:ja';
     const xml = await relayFetch(url, {text: true, timeout: 15000, trace: c.t('取得')});
@@ -20630,7 +20630,7 @@ function diagChecks(){
   add('ニュースの予備(Yahoo Finance)', async c => {
     const got = await fetchYahooNews(c.code, c.t('取得'));
     return `見出し ${got.length}件(英語中心)`;
-  });
+  }, {spareOf: 'ニュース(Google)', spareNote: 'ニュースは Google から取れている'});
   add('空売り残高(JPX)', async c => {
     const out = [], seen = new Set();
     scrapeShortLinks(await relayFetch(JPX_SHORT_INDEX, {text: true, timeout: 12000, trace: c.t('ページ')}), out, seen);
@@ -20713,14 +20713,33 @@ function diagChecks(){
 }
 
 function diagRelayRows(){
+  const own = !!ownRelay();
   return relayWaves(true).flat().map(r => ({
     name: r.n === '直接' ? '直接(中継なし)' : r.n + (relayResting(r.n) ? '(続けて失敗したので休ませ中)' : ''), group: 'relay', relay: r,
+    key: r.n,
     /* Yahoo は直接の取得を許していないので、ここは✗がふつうです */
-    soft: r.n === '直接'
+    soft: r.n === '直接',
+    /* 自分の中継があるなら、公開の中継は予備です(自分の中継が応えないときにだけ使います) */
+    spareOf: own && r.n !== '自分の中継' && r.n !== '直接' ? '自分の中継' : '',
+    spareNote: '自分の中継が動いている'
   }));
 }
 
-const DIAG_ICON = {wait: '・', run: '…', ok: '✓', ng: '✗', skip: '－', soft: '－'};
+/* 予備の経路(公開の中継・Stooq・Yahoo Finance のニュース)は、本線が取れなかったときにしか使いません。
+   予備だけが使えなくても、いまの動きには影響しないので、✗ ではなく － で出します(v82)。
+   ✗ が6つ並んでいて、どれが困る失敗なのかが分かりませんでした(2026/12/15。本線は全部取れていました)。
+   本線がまだ終わっていない・本線も取れなかったときは、✗ のままです。使えないこと自体は、文に残します。 */
+function diagSpare(rows){
+  for(const r of rows){
+    if(r.st !== 'ng' || !r.spareOf) continue;
+    const main = rows.find(x => (x.key || x.name) === r.spareOf);
+    if(!main || main.st !== 'ok') continue;
+    r.st = 'spare';
+    r.msg += `(予備です。${r.spareNote}ので、いまは使っていません)`;
+  }
+}
+
+const DIAG_ICON = {wait: '・', run: '…', ok: '✓', ng: '✗', skip: '－', soft: '－', spare: '－'};
 function renderDiag(){
   const body = $('#diagBody'), sum = $('#diagSum');
   if(!body) return;
@@ -20751,8 +20770,15 @@ function diagSummary(rows, busy){
   const relayOk = relays.filter(r => r.st === 'ok').length;
   const srcs = rows.filter(r => r.group === 'src');
   const srcOk = srcs.filter(r => r.st === 'ok').length, srcNg = srcs.filter(r => r.st === 'ng').length;
+  /* 予備(－): 使えなかったが、本線が取れているので影響のないもの */
+  const srcSpare = srcs.filter(r => r.st === 'spare').length;
+  const relaySpare = relays.filter(r => r.st === 'spare').length;
   const head = (relays.length ? `中継サーバー ${relayOk}/${relays.length} 使えます ・ ` : '')
-    + `取得先 <b>✓ ${srcOk}件</b>` + (srcNg ? ` ・ <b style="color:var(--critical)">✗ ${srcNg}件</b>` : '') + '。';
+    + `取得先 <b>✓ ${srcOk}件</b>` + (srcNg ? ` ・ <b style="color:var(--critical)">✗ ${srcNg}件</b>` : '')
+    + (srcSpare ? ` ・ 予備 － ${srcSpare}件` : '') + '。';
+  const spareTip = srcSpare || relaySpare
+    ? '<b>－ の予備</b>は使えませんでしたが、本線が取れているので、いまの動きには影響しません'
+      + '(本線が取れなくなったときの逃げ道が無い、ということです)。' : '';
   let tip;
   if(relays.length && !relayOk){
     tip = navigator.onLine === false
@@ -20762,16 +20788,18 @@ function diagSummary(rows, busy){
   } else if(srcNg){
     tip = (relays.length ? '中継サーバーは使えています(1つ使えれば足ります)。' : '')
       + '✗ の取得先は<b>そこだけ</b>の問題です(相手のサイトが中継を断っている、混んでいる、'
-      + 'ページやファイルの作りが変わった、のどれか)。「結果をコピー」して知らせてもらえれば、どこを直すか分かります。';
+      + 'ページやファイルの作りが変わった、のどれか)。「結果をコピー」して知らせてもらえれば、どこを直すか分かります。'
+      + spareTip;
   } else {
-    tip = 'どの取得先も取得できました。'
-      + (relays.length && relayOk < relays.length ? '使えない中継サーバーがあっても、1つ使えれば足ります。' : '');
+    tip = (srcSpare ? '本線の取得先は、どれも取得できました。' : 'どの取得先も取得できました。')
+      + (relays.length && relayOk < relays.length && !relaySpare ? '使えない中継サーバーがあっても、1つ使えれば足ります。' : '')
+      + spareTip;
   }
   return head + tip;
 }
 
 function diagText(){
-  const st = {ok: '✓', ng: '✗', skip: '－', soft: '－', wait: '・', run: '…'};
+  const st = {ok: '✓', ng: '✗', skip: '－', soft: '－', spare: '－', wait: '・', run: '…'};
   const d = new Date(Diag.at || Date.now());
   const L = [`取得の診断 ${APP_VER} (${APP_DATE}) ${d.toLocaleString('ja-JP')}`,
     `中身まで: ${Diag.deep ? 'はい' : 'いいえ'} / 自分の中継: ${ownRelay() ? 'あり' : 'なし'} / オンライン: ${navigator.onLine === false ? 'いいえ' : 'はい'}`,
@@ -20779,7 +20807,8 @@ function diagText(){
   for(const r of Diag.rows){
     L.push(`${st[r.st] || ''} ${r.name}: ${r.msg || ''}`
       + (r.ms != null ? ` [${(r.ms / 1000).toFixed(1)}秒${r.via ? ' ' + r.via : ''}]` : ''));
-    if(r.st === 'ng' && r.fails && r.fails.length) L.push('    ' + r.fails.join(' / '));
+    /* 予備(－)の行も、どこで落ちたかはコピーに残します(画面には出しません) */
+    if((r.st === 'ng' || r.st === 'spare') && r.fails && r.fails.length) L.push('    ' + r.fails.join(' / '));
   }
   return L.join('\n');
 }
@@ -20824,6 +20853,8 @@ async function runDiag(deep, checks){
              : c === 429 || c >= 500 ? '(相手のサイトが、自分の中継サーバーからの取得を断っています。こちらの設定では直せません)'
              : `(相手のサイトが「${c}」を返しました)`;
     }
+    /* 本線と予備は並んで走るので、どちらが先に終わっても見直します */
+    diagSpare(Diag.rows);
     renderDiag();
   };
   try{
@@ -25020,6 +25051,89 @@ async function runSelfTestsInner(){
     return eq(/1つも|オフライン/.test(all), true, '全滅') && eq(/そこだけ/.test(one) && /1\/2/.test(one), true, '取得先だけ')
       && eq(/どの取得先も/.test(ok) && /1つ使えれば/.test(ok), true, '全部取れた')
       && eq(diagSummary([R('src', 'ok'), R('src', 'run')], true), '調べています… 1/2', '途中');
+  });
+  /* v82: 予備の経路が使えなくても、本線が取れていれば ✗ ではなく － で出す */
+  test('取得の診断: 本線が取れているときの予備の失敗は、✗ ではなく － にする(v82)', () => {
+    const mk = () => [
+      {name: '本線', st: 'ok', msg: 'ok'},
+      {name: '予備', st: 'ng', msg: '取れません', spareOf: '本線', spareNote: '本線が取れている'},
+      {name: '本線2', st: 'ng', msg: 'HTTP 503'},
+      {name: '予備2', st: 'ng', msg: '取れません', spareOf: '本線2', spareNote: 'x'},
+      {name: '本線3', st: 'run', msg: ''},
+      {name: '予備3', st: 'ng', msg: '取れません', spareOf: '本線3', spareNote: '本線3が取れている'},
+      {name: '予備4', st: 'ok', msg: '取れました', spareOf: '本線', spareNote: 'x'},
+      {name: 'ただの失敗', st: 'ng', msg: 'HTTP 404'},
+      {name: 'corsproxy.io(続けて失敗したので休ませ中)', key: 'corsproxy.io', st: 'ng', msg: 'HTTP 401', spareOf: '自分の中継', spareNote: '自分の中継が動いている'},
+      {name: '自分の中継', key: '自分の中継', st: 'ok', msg: '株価が返ってきました'}
+    ];
+    const rows = mk();
+    diagSpare(rows);
+    const st = () => rows.map(r => r.st).join(',');
+    const a = st();
+    /* 本線3 があとから取れた → 予備3 も － になる。2回呼んでも、説明が二重に付かない */
+    rows[4].st = 'ok';
+    diagSpare(rows); diagSpare(rows);
+    return eq(a, 'ok,spare,ng,ng,run,ng,ok,ng,spare,ok', '1回目')
+      && eq(st(), 'ok,spare,ng,ng,ok,spare,ok,ng,spare,ok', '本線があとから取れた')
+      && eq(rows[1].msg, '取れません(予備です。本線が取れているので、いまは使っていません)', '説明')
+      && eq(rows[8].msg, 'HTTP 401(予備です。自分の中継が動いているので、いまは使っていません)', '公開の中継')
+      && eq(rows[3].msg, '取れません', '本線も取れないときは、そのまま')
+      && eq(DIAG_ICON.spare, '－', '印');
+  });
+  let diagSpareRun = '(未完了)';
+  {
+    const keep = {rows: Diag.rows, code: Diag.code, deep: Diag.deep, at: Diag.at};
+    try{
+      /* 予備が先に落ちて、本線があとから取れる順番で試します */
+      const checks = [
+        {name: '本線', run: async () => { await new Promise(r => setTimeout(r, 30)); return '取れました'; }},
+        {name: '予備', spareOf: '本線', spareNote: '本線が取れている',
+         run: async c => { c.t('取得').fails.push('自分の中継: 空の応答'); throw new Error('この銘柄のニュースがありません'); }},
+        {name: '本線2', run: async () => { throw new Error('HTTP 503'); }},
+        {name: '予備2', spareOf: '本線2', spareNote: 'x', run: async () => { throw new Error('HTTP 500'); }}
+      ];
+      const errs = [];
+      const rows = await runDiag(false, checks);
+      const by = n => rows.find(r => r.name === n) || {};
+      if(rows.map(r => r.st).join() !== 'ok,spare,ng,ng') errs.push('状態 ' + rows.map(r => r.st).join());
+      const el = [...$('#diagBody').querySelectorAll('.drow')].find(d => /予備です/.test(d.textContent));
+      if(!el || !el.classList.contains('spare') || el.classList.contains('ng') || el.querySelector('.dic').textContent !== '－') errs.push('画面の印');
+      if($$('#diagBody .drow.ng').length !== 2) errs.push('✗ の行 ' + $$('#diagBody .drow.ng').length);
+      const sum = $('#diagSum').textContent;
+      if(!/✗ 2件/.test(sum) || !/予備 － 1件/.test(sum) || !/－ の予備/.test(sum)) errs.push('まとめ ' + sum.slice(0, 80));
+      const txt = diagText();
+      if(txt.indexOf('－ 予備: この銘柄のニュースがありません(予備です。本線が取れているので、いまは使っていません)') < 0) errs.push('コピー用の文 ' + txt.slice(-200));
+      if(txt.indexOf('    自分の中継: 空の応答') < 0) errs.push('コピーに、落ちた場所が無い');
+      if(txt.indexOf('✗ 予備2: HTTP 500') < 0 || /✗ 予備:/.test(txt)) errs.push('✗ の付け方');
+      diagSpareRun = errs.length ? errs.join(' / ') : true;
+    }catch(e){ diagSpareRun = (e && e.message) || String(e); }
+    finally { Object.assign(Diag, keep); renderDiag(); }
+  }
+  test('取得の診断: 予備が先に落ちても、本線が取れたら － に直る。画面・まとめ・コピーの文(v82)', () => diagSpareRun);
+  test('取得の診断: まとめは、予備(－)を ✗ に数えない(v82)', () => {
+    const R = (group, st, soft) => ({group, st, soft: !!soft});
+    const fine = diagSummary([R('relay', 'ok'), R('relay', 'spare'), R('relay', 'spare'), R('src', 'ok'), R('src', 'spare'), R('src', 'spare')], false);
+    const bad = diagSummary([R('relay', 'ok'), R('src', 'ok'), R('src', 'ng'), R('src', 'spare')], false);
+    const plain = diagSummary([R('relay', 'ok'), R('src', 'ok')], false);
+    return eq(/✗/.test(fine), false, '予備だけなら ✗ は出さない')
+      && eq(/予備 － 2件/.test(fine) && /本線の取得先は、どれも取得できました/.test(fine) && /－ の予備/.test(fine) && /1\/3/.test(fine), true, '予備だけ: ' + fine.replace(/<[^>]+>/g, '').slice(0, 90))
+      && eq(/✗ 1件/.test(bad) && /予備 － 1件/.test(bad) && /そこだけ/.test(bad) && /－ の予備/.test(bad), true, '✗ と予備')
+      && eq(/予備|本線/.test(plain), false, '予備が無ければ、これまでどおり');
+  });
+  test('取得の診断: 予備の行は、本線の行を正しく指している(v82)', () => {
+    const list = diagChecks(), names = list.map(k => k.name), sp = list.filter(k => k.spareOf);
+    const prev = Store.get('relay', '');
+    let withOwn, without;
+    try{
+      Store.set('relay', 'https://my-relay.example.workers.dev');
+      withOwn = diagRelayRows().map(r => `${r.key}>${r.spareOf}`).join(' ');
+      Store.set('relay', '');
+      without = diagRelayRows().map(r => `${r.key}>${r.spareOf}`).join(' ');
+    } finally { Store.set('relay', prev); }
+    return eq(sp.map(k => k.name + '>' + k.spareOf).join(' '), '株価の予備(Stooq)>株価(Yahoo) ニュースの予備(Yahoo Finance)>ニュース(Google)', '取得先')
+      && eq(sp.every(k => names.includes(k.spareOf) && k.spareNote), true, '本線の名前が無い')
+      && eq(withOwn, '自分の中継> 直接> corsproxy.io>自分の中継 allorigins>自分の中継 codetabs>自分の中継 allorigins(JSON)>自分の中継', '自分の中継があるとき')
+      && eq(without, '直接> corsproxy.io> allorigins> codetabs> allorigins(JSON)>', '自分の中継が無いとき(公開の中継が本線)');
   });
   test('取得の診断: 調べる項目がそろっている', () => {
     const list = diagChecks(), names = list.map(k => k.name);
