@@ -2079,7 +2079,7 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v80';
+const APP_VER = 'v81';
 const APP_DATE = '2026-12-13';
 
 /* ============================================================
@@ -11198,6 +11198,7 @@ function drawSessions(g, p){
    ============================================================ */
 const JGB_NOW = 'https://www.mof.go.jp/jgbs/reference/interest_rate/jgbcm.csv';
 const JGB_ALL = 'https://www.mof.go.jp/jgbs/reference/interest_rate/data/jgbcm_all.csv';
+const JGB_HOLE_DAYS = 12;   /* これより長く点が空いていたら、休みではなく「取れていない」とみます(いちばん長い連休でも11日) */
 
 /* 財務省CSVの読み取り。
 
@@ -11343,9 +11344,63 @@ const Macro = {
       .sort((a, b) => a.d.localeCompare(b.d));
     this[key] = {points: merged, at: Date.now(), src,
                  full: full || !!(this[key] && this[key].full)};
-    const rec = this[key];
-    withKey('macro.' + key, async () => { try { await DB.set('macro.' + key, rec); } catch(e){} });
+    this.persist(key);
     return added;
+  },
+  /* 保存だけを分けてあります。あとから印(full)を書き換えたときにも呼べるように。自己テストは、
+     ここを止めて、手元の本物のデータを書き換えずに取得の流れを試します。 */
+  persist(key){
+    const rec = this[key];
+    if(!rec) return;
+    withKey('macro.' + key, async () => { try { await DB.set('macro.' + key, rec); } catch(e){} });
+  },
+
+  /* --- 日10年債の取りかた ------------------------------------------------
+     財務省のファイルは2つに分かれています。
+       jgbcm.csv     … <b>今月の分だけ</b>
+       jgbcm_all.csv … 1974年から<b>先月末まで</b>(今月の分は入っていません)
+     v80 までは「最後の点が先月以前なら、全期間のファイルを取る。そうでなければ今月のファイルを取る」
+     でした。全期間のファイルに今月の分は無いので、月が替わると最後の点は先月末のまま動かず、
+     <b>今月のファイルを二度と取りにいきませんでした</b>(月が替わってから月末まで、先月末の利回りが
+     出続けます。金利差も先月末で止まります)。
+     今月の分はいつも取り、全期間は「手元の最後の点と、今月のファイルの最初の点のあいだが
+     空いているかもしれないとき」だけ取ります(ふつうは月に1回)。 */
+  jpNeedAll(last, full, nowFirst, todayK, force){
+    if(force || !last || !full) return true;
+    /* 今月のファイルが取れなかったときは、これまでどおり月で見ます */
+    return nowFirst ? last < nowFirst : last.slice(0, 6) < String(todayK).slice(0, 6);
+  },
+  async fetchJp(force, todayK){
+    const lastJp = this.latest('jp10');
+    let now = [], all = [], err = null;
+    try { now = parseJgbCsv(await relayFetch(JGB_NOW, {text: true, timeout: 9000}), 10); }
+    catch(e){ err = e; }
+    const needAll = this.jpNeedAll(lastJp && lastJp.d, !!(this.jp10 && this.jp10.full),
+      now.length ? now[0].d : '', todayK, force);
+    if(needAll){
+      try { all = parseJgbCsv(await relayFetch(JGB_ALL, {text: true, timeout: 25000}), 10); }
+      catch(e){ err = err || e; }
+    }
+    if(!now.length && !all.length) throw err || new Error('中身が読めませんでした');
+    /* 古いほうを先に入れ、そのうえに今月の分をかぶせます(同じ日は今月のファイルが残ります) */
+    let n = 0;
+    if(all.length) n += this.merge('jp10', all, '財務省 国債金利情報');
+    if(now.length) n += this.merge('jp10', now, '財務省 国債金利情報');
+    /* 今月の最初の点の、ひとつ前の点とのあいだが大きく空いていたら、まだ埋まっていません
+       (全期間のファイルに先月の分がまだ入っていない、など)。国債の市場が JGB_HOLE_DAYS 日を
+       超えて続けて休むことはありません */
+    let hole = false;
+    if(now.length){
+      const pts = this.jp10.points, i = pts.findIndex(q => q.d === now[0].d);
+      hole = i > 0 && daysBetweenKeys(pts[i - 1].d, now[0].d) > JGB_HOLE_DAYS;
+    }
+    /* 「全期間は取得済み」の印。全期間が要るのに取れなかった・あいだが空いたままのときは外して、
+       次に取りにいったとき、もう一度全期間を頼みます */
+    if(needAll){
+      this.jp10.full = all.length > 0 && !hole;
+      this.persist('jp10');
+    }
+    return {n, now: now.length, all: all.length, needAll, hole};
   },
 
   latest(key){
@@ -11405,17 +11460,11 @@ const Macro = {
 
       /* --- 日10年債 --------------------------------------------------- */
       try{
-        /* jgbcm.csv は<b>今月の分だけ</b>です。最後の点が先月以前なら、先月末までの
-           日を取りこぼすので、全期間のファイルを取り直します(月に1回だけ) */
-        const lastJp = this.latest('jp10');
-        const needAll = force || !this.jp10 || !this.jp10.full
-          || !lastJp || lastJp.d.slice(0, 6) < todayK.slice(0, 6);
-        const url = needAll ? JGB_ALL : JGB_NOW;
-        const txt = await relayFetch(url, {text: true, timeout: needAll ? 25000 : 9000});
-        const pts = parseJgbCsv(txt, 10);
-        if(!pts.length) throw new Error('中身が読めませんでした');
-        const n = this.merge('jp10', pts, '財務省 国債金利情報', needAll);
-        msgs.push(`日10年債 ${pts.length}日ぶん(新規${n})`);
+        const r = await this.fetchJp(force, todayK);
+        msgs.push(`日10年債 ${r.now + r.all}日ぶん(新規${r.n})`
+          + (!r.now ? ' ※今月の分が取れませんでした(先月末までの値です)' : '')
+          + (r.needAll && !r.all ? ' ※全期間のファイルが取れなかったので、今月の分だけ入れました' : '')
+          + (r.hole ? ' ※先月の分が、まだ財務省の全期間のファイルに入っていません' : ''));
       }catch(e){ msgs.push('日10年債は取得できませんでした: ' + cleanText(e && e.message, 40)); }
 
       /* --- ドル円(表示通貨の換算用) ------------------------------------ */
@@ -14394,8 +14443,15 @@ function renderRateCard(){
     return;
   }
   const fm = d => `${d.slice(0,4)}/${d.slice(4,6)}/${d.slice(6,8)}`;
+  /* 値の下に「いつの値か」を書きます。日付が無いと、止まったままの古い値でも今日の値に見えます
+     (v80 までは、月が替わると日本の利回りが先月末で止まっていて、気づけませんでした)。
+     財務省の値は、ふだんから前の営業日のことがあります(12/15 の夜に見て、最新は 12/14 でした)。 */
+  const todayK = dkey(new Date());
+  const isOld = q => !!q && daysBetweenKeys(q.d, todayK) > JGB_HOLE_DAYS;
+  const asOf = q => !q ? '' : `・${esc(fm(q.d), 12)} 時点`
+    + (isOld(q) ? `。<b>${daysBetweenKeys(q.d, todayK)}日前の値です</b>(「金利を更新する」を押してください)` : '');
   const nx = nextCbMeeting();
-  const days = nx ? daysBetweenKeys(dkey(new Date()), nx.d) : 0;
+  const days = nx ? daysBetweenKeys(todayK, nx.d) : 0;
   const nU = Macro.us10 ? Macro.us10.points.length : 0;
   const nJ = Macro.jp10 ? Macro.jp10.points.length : 0;
   /* 差は<b>両方そろっている日</b>でしか出しません。祝日がずれるので、
@@ -14408,8 +14464,8 @@ function renderRateCard(){
   const ct = (Macro.cot && Macro.cot.points.length)
     ? Macro.cot.points[Macro.cot.points.length - 1] : null;
   box.innerHTML = '<div class="fgrid">'
-    + fundCell('米10年債', '%', u ? u.v : null, 3, '^TNX (Yahoo)')
-    + fundCell('日10年債', '%', j ? j.v : null, 3, '財務省 国債金利情報')
+    + fundCell('米10年債', '%', u ? u.v : null, 3, '^TNX (Yahoo)' + asOf(u), isOld(u))
+    + fundCell('日10年債', '%', j ? j.v : null, 3, '財務省 国債金利情報' + asOf(j), isOld(j))
     + fundCell('金利差(米−日)', '%', sp, 3,
         common ? `${fm(common)} 時点。両方そろっている日で計算しています`
                : '両方そろった日がまだありません')
@@ -29225,6 +29281,101 @@ async function runSelfTestsInner(){
     return eq(parseJgbCsv(row('99'), 10).length, 0, '99%')
         && eq(parseJgbCsv(row('-'), 10).length, 0, '空欄')
         && eq(parseJgbCsv(row('2.9'), 10).length, 1, '正常');
+  });
+  test('日10年債: 全期間のファイルを取るのは、あいだが空いているかもしれないときだけ(v81)', () => {
+    const f = (last, full, nowFirst, today, force) => Macro.jpNeedAll(last, full, nowFirst, today, force);
+    return eq(f('20261130', true, '20261201', '20261215'), true, '先月末で止まっている(月が替わった)')
+      && eq(f('20261214', true, '20261201', '20261215'), false, '今月の点を持っている')
+      && eq(f('20261127', true, '20261102', '20261201'), false, '月初で、今月のファイルがまだ先月の分')
+      && eq(f('', true, '20261201', '20261215'), true, 'まだ何も無い')
+      && eq(f('20261214', false, '20261201', '20261215'), true, '全期間をまだ取っていない')
+      && eq(f('20261214', true, '20261201', '20261215', true), true, '取り直し')
+      && eq(f('20261130', true, '', '20261215'), true, '今月のファイルが取れず、最後の点は先月')
+      && eq(f('20261214', true, '', '20261215'), false, '今月のファイルが取れず、最後の点は今月');
+  });
+  /* 実際に起きたこと(2026/12/15): 全期間のファイルは 11/30 まで、今月のファイルは 12/1〜12/14。
+     月が替わってからは全期間のファイルばかり取り直していて、画面は 11/30 の 2.710% のままでした。
+     保存(persist)は止めて試します(手元の本物の金利データを書き換えないように)。 */
+  let jpFlow = '(未完了)';
+  {
+    const keep = {j: Macro.jp10, rf: relayFetch, ps: Macro.persist};
+    const row = (y, m, d, v) => `R${y - 2018}.${m}.${d},` + Array(9).fill('1').join(',') + ',' + v + ',1,1,1,1,1';
+    const head = '国債金利情報,,,\n基準日,1年,2年\n';
+    const ALL = head + [row(2026, 10, 30, 2.9), row(2026, 11, 27, 2.75), row(2026, 11, 30, 2.71)].join('\n');
+    const NOW = head + [row(2026, 12, 1, 2.7), row(2026, 12, 11, 2.6), row(2026, 12, 14, 2.591)].join('\n');
+    const calls = [];
+    let allText = ALL, allFail = false, nowFail = false;
+    try{
+      Macro.persist = () => {};
+      relayFetch = async url => {
+        const isAll = url === JGB_ALL;
+        calls.push(isAll ? 'all' : url === JGB_NOW ? 'now' : 'other');
+        if(isAll ? allFail : nowFail) throw new Error('時間切れ');
+        return isAll ? allText : NOW;
+      };
+      const out = [];
+      const last = () => { const l = Macro.latest('jp10'); return l ? l.d + '=' + l.v : '-'; };
+      /* 1) 先月末で止まっている端末 → 今月の値まで入る */
+      Macro.jp10 = {points: parseJgbCsv(ALL, 10), at: 0, src: 't', full: true};
+      let r = await Macro.fetchJp(false, '20261215');
+      out.push(['止まっていた端末', calls.join('+'), last(), Macro.jp10.full, r.n].join(' '));
+      /* 2) 次の回は、今月のファイルだけ */
+      calls.length = 0;
+      r = await Macro.fetchJp(false, '20261215');
+      out.push(['次の回', calls.join('+'), last(), r.n].join(' '));
+      /* 3) 全期間が要るのに取れない: 今月の分は入れて、印は外す → 次の回にもう一度頼む */
+      Macro.jp10 = {points: parseJgbCsv(ALL, 10).slice(0, 2), at: 0, src: 't', full: true};
+      calls.length = 0; allFail = true;
+      r = await Macro.fetchJp(false, '20261215');
+      out.push(['全期間が取れない', calls.join('+'), last(), Macro.jp10.full].join(' '));
+      calls.length = 0; allFail = false;
+      r = await Macro.fetchJp(false, '20261215');
+      out.push(['取り直し', calls.join('+'), Macro.jp10.points.some(q => q.d === '20261130'), Macro.jp10.full].join(' '));
+      /* 4) 全期間のファイルに先月の分がまだ無い(10/30 まで)。あいだが空いたままなので、印は付けない */
+      allText = head + row(2026, 10, 30, 2.9);
+      Macro.jp10 = {points: parseJgbCsv(allText, 10), at: 0, src: 't', full: true};
+      calls.length = 0;
+      r = await Macro.fetchJp(false, '20261215');
+      out.push(['全期間が遅れている', calls.join('+'), r.hole, Macro.jp10.full].join(' '));
+      /* 5) 今月のファイルが取れない: 全期間だけでも入れる */
+      allText = ALL; nowFail = true; Macro.jp10 = null; calls.length = 0;
+      r = await Macro.fetchJp(false, '20261215');
+      out.push(['今月が取れない', calls.join('+'), last(), Macro.jp10.full].join(' '));
+      /* 6) どちらも取れない: 何も変えずに、失敗を伝える */
+      allFail = true; Macro.jp10 = null;
+      let threw = '';
+      try { await Macro.fetchJp(false, '20261215'); } catch(e){ threw = e.message; }
+      out.push(['どちらも取れない', threw, String(Macro.jp10)].join(' '));
+      jpFlow = out;
+    }catch(e){ jpFlow = 'ERR ' + (e && e.message); }
+    finally{ Macro.jp10 = keep.j; relayFetch = keep.rf; Macro.persist = keep.ps; }
+  }
+  test('日10年債: 月が替わっても、今月の値まで取る(先月末で止まらない)(v81)', () =>
+    eq(JSON.stringify(jpFlow), JSON.stringify([
+      '止まっていた端末 now+all 20261214=2.591 true 3',
+      '次の回 now 20261214=2.591 0',
+      '全期間が取れない now+all 20261214=2.591 false',
+      '取り直し now+all true true',
+      '全期間が遅れている now+all true false',
+      '今月が取れない now+all 20261130=2.71 true',
+      'どちらも取れない 時間切れ null'])));
+  test('金利のカードに、いつの値かを書く。古いままなら、そう書く(v81)', () => {
+    const keep = {u: Macro.us10, j: Macro.jp10};
+    const ago = n => { const t = new Date(); t.setDate(t.getDate() - n); return dkey(t); };
+    const fm = d => `${d.slice(0, 4)}/${d.slice(4, 6)}/${d.slice(6, 8)}`;
+    try{
+      Macro.us10 = {points: [{d: ago(1), v: 4.859}], at: 0, src: 't'};
+      Macro.jp10 = {points: [{d: ago(20), v: 2.71}], at: 0, src: 't', full: true};
+      renderRateCard();
+      const us = $$('#rateBox .fcell')[0], jp = $$('#rateBox .fcell')[1];
+      const a = us.textContent.includes(fm(ago(1)) + ' 時点') && !us.classList.contains('warn') && !/日前の値です/.test(us.textContent);
+      const b = jp.textContent.includes(fm(ago(20)) + ' 時点') && jp.classList.contains('warn') && /20日前の値です/.test(jp.textContent);
+      Macro.jp10 = {points: [{d: ago(3), v: 2.591}], at: 0, src: 't', full: true};
+      renderRateCard();
+      const jp2 = $$('#rateBox .fcell')[1];
+      const c = jp2.textContent.includes(fm(ago(3)) + ' 時点') && !jp2.classList.contains('warn') && !/日前の値です/.test(jp2.textContent);
+      return eq([a, b, c].join(), 'true,true,true');
+    } finally { Macro.us10 = keep.u; Macro.jp10 = keep.j; renderRateCard(); }
   });
   test('^TNXが10倍で届いたら直す', () =>
     eq(tnxScale(4.25), 4.25) && eq(tnxScale(42.5), 4.25) && eq(tnxScale(0.6), 0.6));
