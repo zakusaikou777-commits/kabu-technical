@@ -948,6 +948,7 @@ table.tftab td.tfv{font-weight:700;text-align:left}
 .wwarn{color:var(--critical)}
 .dvsec{margin-top:16px;padding-top:12px;border-top:1px solid var(--hairline)}
 .dvsec h3{font-size:14px;margin:0 0 6px}
+.dvbtn{margin:0 0 8px}
 .dvlist .pattxt{margin:0 0 4px}
 .dvrec{margin:0 0 6px;padding-left:1.3em;font-size:12px;color:var(--ink-2);line-height:1.6}
 .cdrec li{margin:0 0 5px}
@@ -1284,23 +1285,24 @@ table.tftab td.tfv{font-weight:700;text-align:left}
     <!-- v77: ダーバス・ボックス。高値と安値の「箱」が階段状に切り上がっていくかを見ます -->
     <div class="dvsec" id="dvSec">
       <h3>ダーバス・ボックス</h3>
+      <!-- v80: チャートに出すボタンは見出しのすぐ下に。一覧の下にあると、長い一覧の先まで送らないと見つかりませんでした -->
+      <div class="filters dvbtn">
+        <button class="chip" id="dvShow" aria-pressed="false">チャートに箱を描く</button>
+      </div>
       <p class="qsrc" style="margin:0 0 8px">高値のあと3本その高値を超えなければ「天井」、天井のあとの安値が3本割られなければ「底」として箱を作ります。
         終値で箱の上を抜けると次の箱へ(階段状に切り上がるのが上昇トレンド)、下を割ると崩れです。</p>
       <div class="dvlist" id="dvList"><p class="patnone">銘柄を読み込むと、ここに出ます。</p></div>
-      <div class="filters" style="margin:10px 0 0">
-        <button class="chip" id="dvShow" aria-pressed="false">チャートに箱を描く</button>
-      </div>
     </div>
     <!-- v79: ローソク足の形(酒田五法など)。1〜3本の足の並びから、昔からある形を探します -->
     <div class="dvsec" id="cdSec">
       <h3>ローソク足の形</h3>
+      <div class="filters dvbtn">
+        <button class="chip" id="cdShow" aria-pressed="false">チャートに印を付ける</button>
+      </div>
       <p class="qsrc" style="margin:0 0 8px">包み足・はらみ足・明けの明星・赤三兵・長いヒゲ・窓など、1〜3本の足の並びで決まる形を探します。
         <b>形だけで売買は決まりません。</b>この銘柄で実際に効いたかは、「このシグナルは効いているのか」で数えられます。
         場中は、いちばん新しい足がまだ途中です(終値が動くと、形が消えることがあります)。</p>
       <div class="dvlist" id="cdList"><p class="patnone">銘柄を読み込むと、ここに出ます。</p></div>
-      <div class="filters" style="margin:10px 0 0">
-        <button class="chip" id="cdShow" aria-pressed="false">チャートに印を付ける</button>
-      </div>
     </div>
   </div>
 
@@ -2077,7 +2079,7 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v79';
+const APP_VER = 'v80';
 const APP_DATE = '2026-12-13';
 
 /* ============================================================
@@ -3058,9 +3060,13 @@ TA.candles = function(o, h, l, c){
         && (sgn > 0 ? h[j] - c[j] : c[j] - l[j]) <= 0.5 * body(j))
         && (sgn > 0 ? c[i] > c[i - 1] && c[i - 1] > c[i - 2] && o[i] > o[i - 1] && o[i - 1] > o[i - 2]
                     : c[i] < c[i - 1] && c[i - 1] < c[i - 2] && o[i] < o[i - 1] && o[i - 1] < o[i - 2]);
+      /* 陽線(陰線)が4本、5本と続くあいだは、最初の3本でだけ数えます。
+         「前の足でも三兵だった」の印(sol・crow)は、上げのあとだからと見送った足でも進めます(v80)。
+         進めていなかったので、5本続いたとき、3本目と5本目の2回、同じ並びに印が付くことがありました
+         (「上げのあと」かどうかの物差し=ふだんの値幅が、足ごとに少しずつ変わるためです) */
       if(i >= 8 && ok(i - 3) && ok(i - 8)){
-        if(three(1) && !rose(i - 3)){ if(sol !== i - 1) add('sol3'); sol = i; }
-        if(three(-1) && !fell(i - 3)){ if(crow !== i - 1) add('crow3'); crow = i; }
+        if(three(1)){ if(!rose(i - 3) && sol !== i - 1) add('sol3'); sol = i; }
+        if(three(-1)){ if(!fell(i - 3) && crow !== i - 1) add('crow3'); crow = i; }
       }
     }
     /* --- 2本の形 --- */
@@ -3818,6 +3824,7 @@ async function fetchYahoo(sym, range, interval, trace){
   const said = owns(IV_LABEL, m.dataGranularity) ? m.dataGranularity : null;
   const seen = detectInterval(bars);
   const gran = seen || said || interval;
+  mergeSamePeriod(bars, gran);
   const topped = topUpLastBar(bars, m, gran, tz);
   return {
     bars, tz,
@@ -3876,6 +3883,26 @@ function periodKey(dayKey, gran){
   return k;
 }
 
+/* Yahoo は場中に、今日の分を、最後の足とは別の行で返すことがあります(v80)。
+   日足なら同じ日付の行が2つ、週足・月足なら、その週(月)の足のあとに今日だけの行が付きます。
+   そのまま足にすると、最後に1本余分なローソク足が立ち、「きのうと今日」を比べる指標やシグナルが
+   同じ日(同じ週)どうしを比べてしまいます。最後の2本が同じ期間なら、1本にまとめます
+   (日足: あとの行を使う。週足・月足: 始値は前の行、高値・安値は両方から、終値はあとの行、出来高は足す)。
+   まとめた数を返します。分足・時間足は触りません。 */
+function mergeSamePeriod(bars, gran){
+  if(!Array.isArray(bars) || isIntradayIv(gran)) return 0;
+  let n = 0;
+  while(bars.length > 2){
+    const a = bars[bars.length - 2], b = bars[bars.length - 1];
+    if(periodKey(barKey(a), gran) !== periodKey(barKey(b), gran)) break;
+    if(gran === '1wk' || gran === '1mo'){
+      a.h = Math.max(a.h, b.h); a.l = Math.min(a.l, b.l); a.c = b.c; a.v = (a.v || 0) + (b.v || 0);
+      bars.pop();
+    }else bars.splice(bars.length - 2, 1);
+    n++;
+  }
+  return n;
+}
 function topUpLastBar(bars, m, gran, tz){
   if(!bars.length || isIntradayIv(gran)) return null;
   const at = isNum(m.regularMarketTime) ? m.regularMarketTime * 1000 : null;
@@ -10569,8 +10596,30 @@ function setToggle(k, on){
   return true;
 }
 
+/* 判定の欄にある「チャートに描く / 消す」のボタン3つ(パターンの線・ダーバスの箱・足の形の印)の文言を、
+   いまのオンオフに合わせます(v80)。文言は判定の欄を作り直すときにしか直していなかったので、
+   作り直さない道(サンプルデータのタブを開き直したとき)では「チャートに箱を描く」のまま箱が出ていて、
+   押すと逆に箱が消えていました。オンオフが変わる道はすべて renderChipSummary を通るので、そこで合わせます */
+function syncShowButtons(){
+  /* [指標, ボタン, 切れているときの文言, 入っているときの文言]。表は関数の中に置きます
+     (読み込みの途中、この行より前から呼ばれても動くように) */
+  const B = [
+    ['pattern', '#patShow', 'チャートに線を描く', 'チャートの線を消す'],
+    ['darvas',  '#dvShow',  'チャートに箱を描く', 'チャートの箱を消す'],
+    ['candle',  '#cdShow',  'チャートに印を付ける', 'チャートの印を消す']
+  ];
+  for(const [k, sel, off, on] of B){
+    const b = $(sel);
+    if(!b) continue;
+    const v = !!state.toggles[k];
+    b.setAttribute('aria-pressed', String(v));
+    b.textContent = v ? on : off;
+  }
+}
+
 /* 「いま出しているもの」の行。閉じているときだけ出します。 */
 function renderChipSummary(){
+  syncShowButtons();
   const wrap = $('#chipAll'), more = $('#chipMore'), sum = $('#chipNow');
   if(!wrap || !more || !sum) return;
   const open = !wrap.classList.contains('hide');
@@ -16939,6 +16988,9 @@ async function mergeSync(remote){
     Store.set('alerts', Alerts.list);
     renderAlerts();
     if(typeof fillAlertForm === 'function') fillAlertForm();
+    /* ほかの端末で足した・消したアラートが届いたときも、この端末がサーバーに預けた条件を同じにします(v80)。
+       前は、PCで消したアラートが、スマホの預けた条件には残ったままでした(次にスマホでアラートをいじるまで) */
+    if(typeof pushSyncSoon === 'function') pushSyncSoon();
   }
 
   /* --- 作図: 銘柄ごとに新しいほうが勝ち(全部消したのも新しい書き換え) --- */
@@ -19767,11 +19819,7 @@ function renderPatterns(){
     note.textContent = state.raw ? patRangeNote() : '';
     note.style.color = err ? 'var(--warn)' : '';
   }
-  if(btn){
-    const on = !!state.toggles.pattern;
-    btn.setAttribute('aria-pressed', String(on));
-    btn.textContent = on ? 'チャートの線を消す' : 'チャートに線を描く';
-  }
+  if(btn) syncShowButtons();
   if(!state.raw){ box.innerHTML = '<p class="patnone">銘柄を読み込むと、ここに出ます。</p>'; return; }
   if(patCache && patCache.w && patCache.w.err){ box.innerHTML = ''; return; }
   if(!list.length){
@@ -19932,12 +19980,8 @@ function drawDarvas(g){
 
 /* 判定の欄(チャートパターンの下) */
 function renderDarvas(){
-  const box = $('#dvList'), btn = $('#dvShow');
-  if(btn){
-    const on = !!state.toggles.darvas;
-    btn.setAttribute('aria-pressed', String(on));
-    btn.textContent = on ? 'チャートの箱を消す' : 'チャートに箱を描く';
-  }
+  const box = $('#dvList');
+  syncShowButtons();
   if(!box) return;
   if(!state.raw){ box.innerHTML = '<p class="patnone">銘柄を読み込むと、ここに出ます。</p>'; return; }
   const v = dvInfo();
@@ -20022,12 +20066,8 @@ function drawCandles(g){
 
 /* 判定の欄(ダーバス・ボックスの下) */
 function renderCandles(){
-  const box = $('#cdList'), btn = $('#cdShow');
-  if(btn){
-    const on = !!state.toggles.candle;
-    btn.setAttribute('aria-pressed', String(on));
-    btn.textContent = on ? 'チャートの印を消す' : 'チャートに印を付ける';
-  }
+  const box = $('#cdList');
+  syncShowButtons();
   if(!box) return;
   if(!state.raw){ box.innerHTML = '<p class="patnone">銘柄を読み込むと、ここに出ます。</p>'; return; }
   const v = cdInfo();
@@ -20091,19 +20131,47 @@ function tfRead(c, h, l, pr){
   const word = of < 3 ? '足が足りません' : q >= 0.6 ? '上向き' : q >= 0.2 ? 'やや上向き' : q <= -0.6 ? '下向き' : q <= -0.2 ? 'やや下向き' : '中立';
   return {items: it, score, of, v, word};
 }
-const Tf = {cache: null, busy: false, msg: ''};
-/* 行の一覧。{kind('base'|'day'|'week'|'month'), label(足の名前), n(足の数), ext(別に取った10年分か), ...tfRead} */
+const Tf = {cache: null, busy: false, msg: '', msgCode: ''};
+/* 読み込んである足を、画面に出している通貨で返します(v80)。
+   いちばん上の行(表示中の足)は換算後の値で読んでいるのに、週足・月足の行は元の通貨の足を畳んでいたので、
+   米国株を円建てで出すと、行によって通貨が違っていました(為替が大きく動いた時期は、向きも変わります)。 */
+function tfShownBars(){
+  const raw = state.raw.bars, d = state.ind;
+  if(!convFac || !d || !d.c || d.c.length !== raw.length) return raw;
+  return raw.map((b, i) => Object.assign({}, b, {o: d.o[i], h: d.h[i], l: d.l[i], c: d.c[i]}));
+}
+/* 週足・月足(日足)の足を作ります。返り値 {bars, ext(別に取った10年分を使ったか), noFx(10年分を換算できず使わなかったか)}。
+   別に取った10年分は、<b>読み込んである期間より前だけ</b>に使います(v80)。読み込んである期間は、いまの足を畳みます。
+   それまでは10年分をそのまま使っていたので、取ったあとに値が動いても、週足・月足の行は取った時点のままでした。 */
+function tfBarsOf(k, shown){
+  const fold = foldToPeriod(shown, k).bars;
+  let ext = Tf.cache && Tf.cache.code === state.raw.code && Array.isArray(Tf.cache[k]) ? Tf.cache[k] : null;
+  if(!ext || !fold.length) return {bars: fold, ext: false, noFx: false};
+  if(convFac){
+    const cv = convertBars(ext, state.raw.currency, dispCur);
+    if(!cv) return {bars: fold, ext: false, noFx: true};
+    ext = cv.bars;
+  }
+  const k0 = groupKey(fold[0], k);
+  const old = ext.filter(b => groupKey(b, k) < k0);
+  /* 読み込んである最初の週(月)は、途中の日から始まっていることがあります。始値・高値・安値は10年分のほうで補います */
+  const same = ext.find(b => groupKey(b, k) === k0);
+  const first = same ? Object.assign({}, fold[0], {o: same.o, h: Math.max(same.h, fold[0].h), l: Math.min(same.l, fold[0].l)}) : fold[0];
+  return {bars: old.concat([first], fold.slice(1)), ext: old.length > 0, noFx: false};
+}
+/* 行の一覧。{kind('base'|'day'|'week'|'month'), label(足の名前), n(足の数), ext(別に取った10年分を使ったか), noFx, ...tfRead} */
 function tfRows(){
   if(!state.raw || !state.ind || !state.raw.bars.length) return [];
   const iv = state.interval, d = state.ind, rows = [];
-  rows.push(Object.assign({kind: 'base', label: IV_LABEL[iv] || '表示中の足', n: d.c.length, ext: false},
+  rows.push(Object.assign({kind: 'base', label: IV_LABEL[iv] || '表示中の足', n: d.c.length, ext: false, noFx: false},
     tfRead(d.c, d.h, d.l, {ma: P.ma, rsi: P.rsi, macd: P.macd, ich: P.ichimoku})));
   const up = owns(HTF_OF, iv) ? HTF_OF[iv] : null;
-  for(const k of up === 'day' ? ['day'] : up === 'week' ? ['week', 'month'] : up === 'month' ? ['month'] : []){
-    const ext = Tf.cache && Tf.cache.code === state.raw.code && Array.isArray(Tf.cache[k]) ? Tf.cache[k] : null;
-    const b = ext || foldToPeriod(state.raw.bars, k).bars;
-    rows.push(Object.assign({kind: k, label: HTF_LABEL[k], n: b.length, ext: !!ext},
-      tfRead(b.map(x => x.c), b.map(x => x.h), b.map(x => x.l), TF_PRESET[k])));
+  const ks = up === 'day' ? ['day'] : up === 'week' ? ['week', 'month'] : up === 'month' ? ['month'] : [];
+  const shown = ks.length ? tfShownBars() : null;
+  for(const k of ks){
+    const x = tfBarsOf(k, shown), b = x.bars;
+    rows.push(Object.assign({kind: k, label: HTF_LABEL[k], n: b.length, ext: x.ext, noFx: x.noFx},
+      tfRead(b.map(z => z.c), b.map(z => z.h), b.map(z => z.l), TF_PRESET[k])));
   }
   return rows;
 }
@@ -20121,20 +20189,28 @@ function tfSummary(rows){
   return '足によって向きが分かれています(' + ok.map(r => `${r.label}=${r.word}`).join('、') + ')。';
 }
 /* 10年分を取りに行けるか(CSV やサンプルには、取りに行く先がありません) */
+/* CSV やサンプルか(取りに行く先がなく、期間も替えられません) */
+function tfLocal(){
+  return !state.raw || /^CSV|サンプル/.test(String(state.raw.source || '')) || state.raw.code === 'DEMO' || state.raw.code === 'CSV';
+}
 function tfCanFetch(){
   if(!state.raw || ['1d', '1wk'].indexOf(state.interval) < 0) return false;
-  if(/^CSV|サンプル/.test(String(state.raw.source || '')) || state.raw.code === 'DEMO') return false;
+  if(tfLocal()) return false;
   try { return !!normalizeSymbol(state.raw.code); } catch(e){ return false; }
 }
 async function tfFetch(){
   if(Tf.busy || !tfCanFetch()) return;
   const code = state.raw.code, s = normalizeSymbol(code), got = {code};
-  Tf.busy = true; Tf.msg = '10年分を取得しています…';
+  /* 知らせる文は、どの銘柄のものかも覚えます(v80)。失敗の文が、あとで開いた別の銘柄にも出たままでした */
+  Tf.busy = true; Tf.msg = '10年分を取得しています…'; Tf.msgCode = code;
   renderTf();
   try{
     for(const k of state.interval === '1wk' ? ['month'] : ['week', 'month']){
-      const data = await fetchYahoo(s.y, '10y', k === 'week' ? '1wk' : '1mo');
+      const want = k === 'week' ? '1wk' : '1mo';
+      const data = await fetchYahoo(s.y, '10y', want);
       if(!data || !Array.isArray(data.bars) || data.bars.length < 2) throw new Error('足が返ってきませんでした');
+      /* 頼んだ足と違う足(週足を頼んで月足、など)が返ったら使いません。週足の行を月足で計算してしまいます */
+      if(data.granularity && data.granularity !== want) throw new Error(`${HTF_LABEL[k]}を頼みましたが、別の足が返ってきました`);
       got[k] = data.bars;
     }
     Tf.cache = got;
@@ -20173,15 +20249,20 @@ function renderTf(){
         : mark(r.items[k])}</td>`).join('') + '</tr>';
   const thin = rows.some(r => r.kind !== 'base' && !r.ext && r.of < TF_ITEMS.length);
   const sum = tfSummary(rows);
+  const has = !!(Tf.cache && Tf.cache.code === state.raw.code);          /* この銘柄の10年分を、もう取ってあるか */
+  const msg = Tf.msg && Tf.msgCode === state.raw.code ? Tf.msg : '';
+  /* 足りないときの一言。日足・週足(取りに行ける)はボタンで、分足・時間足は期間を長くすれば増えます。
+     CSV とサンプルは、どちらもできないので何も足しません(「期間を5年に」と書いていましたが、替えられません) */
+  const more = tfCanFetch() || tfLocal() ? '' : '(期間を長くすると増えます)';
   box.innerHTML = '<div class="tfh">足ごとの向き</div>'
     + '<div class="tscroll"><table class="tftab"><thead><tr><th scope="col">足</th><th scope="col">向き</th>'
     + TF_ITEMS.map(([, t]) => `<th scope="col">${t}</th>`).join('') + '</tr></thead><tbody>' + rows.map(tr).join('') + '</tbody></table></div>'
     + (sum ? `<p class="tfsum">${esc(sum, 200)}</p>` : '')
-    + (rows.some(r => r.ext) ? '<p class="tfnote">週足・月足は、別に取った10年分で計算しています。</p>' : '')
-    + (thin ? `<p class="tfnote">「—」は、読み込んである期間では足が足りない項目です`
-        + (tfCanFetch() ? '。' : '(期間を「5年」などにすると増えます)。') + '</p>' : '')
-    + (thin && tfCanFetch() ? `<div class="filters" style="margin:6px 0 0"><button class="chip" id="tfFetch"${Tf.busy ? ' disabled' : ''}>週足・月足を10年分取って計算する</button></div>` : '')
-    + (Tf.msg ? `<p class="tfnote" role="status">${esc(Tf.msg, 120)}</p>` : '')
+    + (rows.some(r => r.ext) ? '<p class="tfnote">週足・月足は、別に取った10年分に、いま読み込んである足をつないで計算しています。</p>' : '')
+    + (rows.some(r => r.noFx) ? '<p class="tfnote">別に取った10年分は、その期間のドル円が手元に無いため、いまの表示の通貨では使っていません(読み込んである期間だけで計算しています)。</p>' : '')
+    + (thin ? `<p class="tfnote">「—」は、読み込んである期間では足が足りない項目です${more}。</p>` : '')
+    + (thin && tfCanFetch() && !has ? `<div class="filters" style="margin:6px 0 0"><button class="chip" id="tfFetch"${Tf.busy ? ' disabled' : ''}>週足・月足を10年分取って計算する</button></div>` : '')
+    + (msg ? `<p class="tfnote" role="status">${esc(msg, 120)}</p>` : '')
     + '<details class="dhelp tfhelp"><summary>見方</summary><p class="tfnote">▲は上向き、▼は下向き、−はどちらでもない、です。'
     + '<b>並び</b>=移動平均が短期>中期>長期の順か。<b>中期線</b>=終値が中期の移動平均の上か。<b>MACD</b>=MACDがシグナルの上か。'
     + '<b>RSI</b>=55以上で上向き・45以下で下向き。<b>雲</b>=一目均衡表の雲の上か。'
@@ -20226,7 +20307,25 @@ function riskCalc(q){
 function rkNum(v){
   if(!isNum(v)) return '';
   const a = Math.abs(v);
-  return String(+v.toFixed(a >= 1000 ? 1 : a >= 10 ? 2 : 4));
+  /* 1未満は「小数4桁」ではなく、頭の0を除いて4桁ぶん出します(v80)。
+     0.00005 のような値段が「0」になって欄に入り、「0より大きくしてください」と言っていました */
+  const dg = a >= 1000 ? 1 : a >= 10 ? 2 : a >= 1 || a === 0 ? 4 : Math.min(12, 3 - Math.floor(Math.log10(a)));
+  const t = v.toFixed(dg);
+  return t.indexOf('.') >= 0 ? t.replace(/0+$/, '').replace(/\.$/, '') : t;
+}
+/* 欄に打った文字を数にします(v80)。読めないものは NaN(途中まで読んで、違う数にはしません)。
+   それまでは toNum(parseFloat)で読んでいたので、日本語入力のままの「１、１５０」が 1、「１２００。５」が 1200、
+   「3万」が 3 になり、そのまま株数を計算していました。「¥30,000」は読めず、覚えていた金額まで消していました。
+   - 全角の数字と記号は半角に。「、」は桁区切り、「。」は小数点として読みます
+   - ¥ $ 円 株 と空白は外します。「万」「億」「千」は掛けます(3万 → 30000、1.5万 → 15000) */
+function rkParse(s){
+  let t = String(s === undefined || s === null ? '' : s);
+  try { t = t.normalize('NFKC'); } catch(e){}
+  t = t.replace(/、/g, ',').replace(/。/g, '.').replace(/[\s,¥$円株]/g, '').replace(/ドル$/, '');
+  const m = /^([+-]?(?:\d+\.?\d*|\.\d+))(千|万|億)?$/.exec(t);
+  if(!m) return NaN;
+  const v = parseFloat(m[1]) * (m[2] === '億' ? 1e8 : m[2] === '万' ? 1e4 : m[2] === '千' ? 1e3 : 1);
+  return isFinite(v) ? v : NaN;
 }
 /* アプリの計算から出す候補。{last, atr, stops:[{k,t,v}], targets:[{k,t,v}]} */
 function riskCands(){
@@ -20263,8 +20362,30 @@ const Risk = {
   unitKind(){ const c = String((state.raw && state.raw.code) || ''); return isJpCode(c) || /\.T$/i.test(c) ? 'jp' : 'other'; },
   unitDefault(){ const s = this.saved(), k = this.unitKind(); return isNum(s[k]) && s[k] >= 1 ? s[k] : k === 'jp' ? 100 : 1; },
   read(){
-    const v = id => { const el = $(id); return el ? toNum(el.value) : NaN; };
+    const v = id => { const el = $(id); return el ? rkParse(el.value) : NaN; };
     return {entry: v('#rkEntry'), stop: v('#rkStop'), target: v('#rkTarget'), risk: v('#rkRisk'), unit: v('#rkUnit')};
+  },
+  /* 失ってよい金額は、通貨ごとに覚えます(v80)。1つしか覚えていなかったので、
+     円の銘柄で入れた 30000 が、ドルの銘柄で「30,000ドル」として出ていました。
+     前の版が覚えた1つ(amt)は、円の金額として扱います */
+  cur: null,                                             /* いま欄に入っている金額の通貨 */
+  amtKey(cur){ return /^[A-Z]{3}$/.test(String(cur || '')) ? String(cur) : '_'; },
+  amtFor(cur){
+    const s = this.saved(), k = this.amtKey(cur);
+    const v = s.amts && typeof s.amts === 'object' && owns(s.amts, k) ? s.amts[k] : k === 'JPY' ? s.amt : null;
+    return isNum(v) && v > 0 ? v : null;
+  },
+  amtSave(cur, v){
+    const s = this.saved(), k = this.amtKey(cur);
+    const amts = s.amts && typeof s.amts === 'object' ? Object.assign({}, s.amts) : {};
+    if(isNum(v) && v > 0) amts[k] = v; else delete amts[k];
+    if(k === 'JPY') delete s.amt;
+    Store.set('risk', Object.assign(s, {amts}));
+  },
+  /* 欄に何か入っているのに数として読めないとき、その欄の名前 */
+  unread(){
+    const F = [['#rkEntry', '買う値段'], ['#rkStop', '損切りの値段'], ['#rkTarget', '目標の値段'], ['#rkRisk', '失ってよい金額'], ['#rkUnit', '売買の単位']];
+    return F.filter(([id]) => { const el = $(id); return el && String(el.value).trim() !== '' && !isNum(rkParse(el.value)); }).map(x => x[1]);
   }
 };
 function renderRisk(){
@@ -20281,15 +20402,21 @@ function renderRisk(){
   const cur = shownCurrency(), K = riskCands(), f = v => fmtNum(v, cur);
   /* 銘柄(か表示通貨)が変わったら、値段の欄を入れ直します。同じ銘柄の更新では、入れた値を残します */
   /* CSV は、どのファイルもコードが同じ 'CSV' なので、名前も見ます(別のCSVに替えても、前の値段が残っていました) */
-  const key = `${state.raw.code}|${state.raw.name || ''}|${cur || ''}`;
+  /* 同じ名前のCSVを読み直しても中身は別物なので、CSVは足の数と最初・最後の日も見ます(v80) */
+  const rb = state.raw.bars;
+  const key = `${state.raw.code}|${state.raw.name || ''}|${cur || ''}`
+    + (state.raw.code === 'CSV' && rb.length ? `|${rb.length}|${+rb[0].t}|${+rb[rb.length - 1].t}|${rb[rb.length - 1].c}` : '');
   if(Risk.key !== key){
     Risk.key = key;
     $('#rkEntry').value = rkNum(K.last);
     $('#rkStop').value = '';
     $('#rkTarget').value = '';
     $('#rkUnit').value = String(Risk.unitDefault());
-    const s = Risk.saved();
-    if($('#rkRisk').value === '' && isNum(s.amt) && s.amt > 0) $('#rkRisk').value = String(s.amt);
+    /* 金額は、通貨が替わったら、その通貨で覚えている額に入れ替えます(無ければ空に)。同じ通貨なら、打ってある額を残します */
+    const ck = Risk.amtKey(cur), a = Risk.amtFor(cur);
+    if(Risk.cur !== ck) $('#rkRisk').value = a === null ? '' : rkNum(a);
+    else if($('#rkRisk').value === '' && a !== null) $('#rkRisk').value = rkNum(a);
+    Risk.cur = ck;
   }
   const lab = $('#rkRiskLab');
   if(lab) lab.textContent = `失ってよい金額(1回の取引${cur === 'JPY' ? '・円' : cur ? '・' + cur : ''})`;
@@ -20298,6 +20425,12 @@ function renderRisk(){
   const rr2 = isNum(q.entry) && isNum(q.stop) && q.stop < q.entry ? [{k: 'rr2', t: '損益比 1:2 の値段', v: q.entry + 2 * (q.entry - q.stop)}] : [];
   cand.innerHTML = (K.stops.length ? `<div class="rkrow"><span class="rkl">損切りの候補</span>${K.stops.map(x => chip('stop', x)).join('')}</div>` : '')
     + (K.targets.length || rr2.length ? `<div class="rkrow"><span class="rkl">目標の候補</span>${K.targets.concat(rr2).map(x => chip('target', x)).join('')}</div>` : '');
+  /* 読めない欄は、黙って「未入力」にせず、どの欄かを言います(v80) */
+  const bad = Risk.unread();
+  if(bad.length){
+    out.innerHTML = `<p class="patnone">「${esc(bad.join('」「'), 60)}」が数字として読めません。数字だけで入れてください(例: 30000、1.5万)。</p>`;
+    return;
+  }
   const r = riskCalc(q);
   if(r.err){ out.innerHTML = `<p class="patnone">${esc(r.err, 80)}</p>`; return; }
   const L = [];
@@ -21011,6 +21144,9 @@ function notifyAbility(){
 const Push = {
   st: '',                                                /* '' まだ見ていない / 'ready' / 'on' / 'old' / 'nokv' */
   msg: '', busy: false, info: null, timer: null, sent: '',
+  needKey: false,                                        /* 次に預けるとき、サーバーの鍵と合っているかを確かめる */
+  ver: 0,                                                /* 中継サーバーの worker.js の版(0 = まだ聞いていない) */
+  tries: 0,                                              /* 預けるのに続けて失敗した回数(やり直しの間隔に使います) */
   saved(){ const v = Store.get('push', null); return v && typeof v === 'object' && v.on ? v : null; }
 };
 function pushSupported(){
@@ -21030,17 +21166,30 @@ function b64uBytes(s){
   return out;
 }
 const pushErr = (code, m) => Object.assign(new Error(m || code), {code});
+/* このファイルに入っている worker.js の版(worker.js の /push/key が返す ver と同じ数)。
+   2 = v80: 送るときに鍵を作り直さない・KV に書けないときは送らない・Yahoo が遅い日も通知は送る */
+const PUSH_WORKER_VER = 2;
+/* 鍵を受け取ります。ついでに、中継サーバーの worker.js の版も覚えます */
+async function pushKey(){
+  const k = await pushCall('key');
+  Push.ver = isNum(+k.ver) && +k.ver > 0 ? +k.ver : 1;
+  return k.key;
+}
 /* 中継サーバーの /push/... を呼びます。body があれば POST。
    Content-Type は text/plain にして、事前の問い合わせ(プリフライト)を省きます */
 async function pushCall(path, body, base){
   base = base || ownRelay();
   if(!base) throw pushErr('norelay', '自分の中継サーバーが設定されていません');
   let res;
+  /* 返事が来ないまま待ち続けないよう、20秒で打ち切ります(v80)。「切る」が、返事を待って止まったままになっていました */
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch(e){} }, 20000) : null;
   try{
-    res = await fetch(base + '/push/' + path, body
+    res = await fetch(base + '/push/' + path, Object.assign(body
       ? {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(body), referrerPolicy: 'no-referrer'}
-      : {referrerPolicy: 'no-referrer'});
+      : {referrerPolicy: 'no-referrer'}, ctl ? {signal: ctl.signal} : {}));
   }catch(e){ throw pushErr('net', '中継サーバーにつながりません'); }
+  finally{ if(timer) clearTimeout(timer); }
   let j = null;
   try { j = JSON.parse(await res.text()); } catch(e){ j = null; }
   /* 古い worker.js は /push/ を知らないので、JSON ではない返事をします */
@@ -21061,6 +21210,16 @@ async function pushReg(){
   const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]);
   if(!reg || !reg.pushManager) throw pushErr('nosw', '通知の受け取り口(サービスワーカー)が動いていません。ページを開き直してください');
   return reg;
+}
+/* 中継サーバーの鍵(keyB64)で作った、この端末の通知の登録を返します。いまの登録の鍵が違えば、作り直します。
+   中継サーバーを置き直す・KV を作り直す・別の中継サーバーに替える、と鍵が変わります。古い鍵の登録には届きません */
+async function pushSubWith(reg, keyB64){
+  const want = b64uBytes(keyB64);
+  let sub = await reg.pushManager.getSubscription();
+  const had = sub && sub.options && sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+  if(sub && had && (had.length !== want.length || had.some((v, i) => v !== want[i]))){ try { await sub.unsubscribe(); } catch(e){} sub = null; }
+  if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: want});
+  return sub;
 }
 const PUSH_FAIL = {
   denied: '通知が許可されていません。ブラウザのサイト設定で通知を許可してから、もう一度押してください。',
@@ -21085,17 +21244,12 @@ async function pushEnable(){
   try{
     if(!pushSupported()) throw pushErr('unsupported', pushWhyNot());
     if(await askNotify() !== 'granted') throw pushErr('denied');
-    const k = await pushCall('key');
-    const reg = await pushReg(), want = b64uBytes(k.key);
-    let sub = await reg.pushManager.getSubscription();
-    /* 中継サーバーを置き直すと鍵が変わります。古い鍵の登録は使えないので、作り直します */
-    const had = sub && sub.options && sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
-    if(sub && had && (had.length !== want.length || had.some((v, i) => v !== want[i]))){ try { await sub.unsubscribe(); } catch(e){} sub = null; }
-    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: want});
+    const sub = await pushSubWith(await pushReg(), await pushKey());
     const alerts = pushAlerts();
     const r = await pushCall('sub', {sub: sub.toJSON(), alerts, app: location.origin + location.pathname});
     Store.set('push', {on: 1, relay: ownRelay(), ep: sub.endpoint});
     Push.sent = JSON.stringify(alerts);
+    Push.needKey = false; Push.tries = 0;
     Push.st = 'on';
     Push.msg = `入れました(アラート ${r.n}件を預けました)。「テスト通知を送る」で、届くか確かめられます。`;
     pushStatus().catch(() => {});
@@ -21115,39 +21269,73 @@ async function pushDisable(quiet){
     if(sub){ try { await sub.unsubscribe(); } catch(e){} }
   }finally{
     Store.del('push');
-    Push.st = 'ready'; Push.info = null; Push.sent = '';
+    Push.st = 'ready'; Push.info = null; Push.sent = ''; Push.ver = 0;
     Push.msg = quiet ? '' : '切りました。';
     Push.busy = false;
     renderPush();
   }
 }
-/* アラートを足した・消した・止めたとき、サーバーに預けた条件も同じにします */
+/* アラートを足した・消した・止めたとき、サーバーに預けた条件も同じにします。
+   v80 で直したこと:
+   ・サーバーに登録が無い(KV を作り直した)・中継サーバーが替わった(Googleドライブ同期で、ほかの端末から届いた)ときは、
+     サーバーの鍵と合っているかを確かめ、違えば登録を作り直します。前は、古い鍵の登録をそのまま預け直していたので、
+     画面は「入っています」のまま、どの通知も届きませんでした
+   ・ブラウザが登録(あて先)を作り直していたら、覚えているあて先も替え、前のあて先はサーバーから外します
+   ・ほかの操作の最中だった・つながらなかった、で預けられなかったときは、あとでやり直します(前は、そのままでした) */
 async function pushSync(force){
   const s = Push.saved();
-  if(!s || Push.busy || !pushSupported() || !ownRelay()) return false;
-  const alerts = pushAlerts(), sig = JSON.stringify(alerts);
-  if(!force && sig === Push.sent) return false;
+  if(!s || !pushSupported() || !ownRelay()) return false;
+  if(force) Push.needKey = true;
+  if(Push.busy){ pushSyncSoon(); return false; }
+  const alerts = pushAlerts(), sig = JSON.stringify(alerts), here = ownRelay();
+  const moved = !!s.relay && s.relay !== here;
+  if(!Push.needKey && !moved && sig === Push.sent) return false;
   try{
-    const sub = await (await pushReg()).pushManager.getSubscription();
+    const reg = await pushReg();
+    let sub = await reg.pushManager.getSubscription();
     if(!sub){
       /* ブラウザの側で登録が消えていました(サイトのデータを消した、など) */
-      Store.del('push'); Push.st = 'ready'; Push.info = null;
+      Store.del('push'); Push.st = 'ready'; Push.info = null; Push.needKey = false;
       Push.msg = 'この端末の通知の登録が消えていました。もう一度「入にする」を押してください。';
       renderPush();
       return false;
     }
+    if(Push.needKey || moved) sub = await pushSubWith(reg, await pushKey());
     const r = await pushCall('sub', {sub: sub.toJSON(), alerts, app: location.origin + location.pathname});
-    Push.sent = sig;
-    if(Push.info) Push.info.n = r.n;
+    /* 前のあて先は、預けてあったサーバーから外します(そこで鳴り続けないように) */
+    if(s.ep && (moved || s.ep !== sub.endpoint)) pushCall('unsub', {endpoint: s.ep}, s.relay || here).catch(() => {});
+    if(moved || s.ep !== sub.endpoint || !s.relay) Store.set('push', {on: 1, relay: here, ep: sub.endpoint});
+    Push.sent = sig; Push.needKey = false; Push.tries = 0;
+    if(Push.info){ Push.info.n = r.n; Push.info.registered = true; }
     Push.st = 'on';
+    if(/まだ中継サーバーに預けられていません/.test(Push.msg)) Push.msg = '';
     renderPush();
     return true;
-  }catch(e){ pushFail(e); renderPush(); return false; }
+  }catch(e){
+    pushFail(e);
+    /* つながらない・サーバーの中のエラーは、時間をおけば直ることが多いので、やり直します */
+    if(e && (e.code === 'net' || e.code === 'server')){
+      Push.msg = 'アラートの変更を、まだ中継サーバーに預けられていません(つながり次第、預け直します)。';
+      pushRetry();
+    }
+    renderPush();
+    return false;
+  }
 }
 function pushSyncSoon(){
   if(!Push.saved()) return;
   clearTimeout(Push.timer);
   Push.timer = setTimeout(() => { pushSync(false).catch(() => {}); }, 2500);
+}
+/* 30秒・1分・2分・4分・8分・16分とあけて、6回までやり直します。
+   そのあとは、アラートを変えたとき・回線が戻ったとき・開き直したときに預けます */
+const PUSH_RETRY_MS = 30000;
+function pushRetry(){
+  if(!Push.saved()) return;
+  Push.tries++;
+  if(Push.tries > 6) return;
+  clearTimeout(Push.timer);
+  Push.timer = setTimeout(() => { pushSync(false).catch(() => {}); }, PUSH_RETRY_MS * Math.pow(2, Push.tries - 1));
 }
 /* サーバーの様子(登録があるか・預けている件数・最後の見回り) */
 async function pushStatus(){
@@ -21178,8 +21366,12 @@ function pushInit(){
   const s = Push.saved();
   Push.st = s ? 'on' : 'ready';
   renderPush();
+  /* 開いたときに1度、サーバーの鍵と、この端末の登録の鍵が合っているかも確かめます(v80) */
+  if(s) Push.needKey = true;
   if(s && pushSupported() && ownRelay()) pushStatus().then(() => pushSync(false)).catch(() => {});
 }
+/* 回線が戻ったら、預けそこねた分を預けます */
+window.addEventListener('online', () => { if(Push.saved()){ Push.tries = 0; pushSyncSoon(); } });
 function renderPush(){
   const msg = $('#pushMsg'), on = $('#pushOn'), off = $('#pushOff'), test = $('#pushTest');
   if(!msg || !on || !off || !test) return;
@@ -21197,7 +21389,11 @@ function renderPush(){
       + (!i ? '' : c && isNum(c.at)
         ? `最後の見回り: ${esc(when(c.at), 20)}(${+c.syms || 0}銘柄・通知 ${+c.sent || 0}件${+c.errs ? `・失敗 ${+c.errs}件` : ''})。`
           + (Date.now() - c.at > 3600e3 ? '<b>1時間以上、見回りが動いていません。</b>Cloudflare の Cron Triggers を確かめてください。' : '')
-        : '<b>まだ見回りの記録がありません。</b>Cloudflare の Cron Triggers(<code>*/15 * * * *</code>)を設定したか確かめてください(設定してから最初の見回りまで、15分ほどかかります)。');
+        : '<b>まだ見回りの記録がありません。</b>Cloudflare の Cron Triggers(<code>*/15 * * * *</code>)を設定したか確かめてください(設定してから最初の見回りまで、15分ほどかかります)。')
+      /* 貼ってある worker.js が古いときは、そのことを言います(v80)。動きはするので、止めはしません */
+      + (Push.ver && Push.ver < PUSH_WORKER_VER
+        ? '<br><b>中継サーバーの worker.js に、新しい版があります。</b>通知が届かなくなる・同じ通知が続けて届く、という不具合を直したものです。'
+          + 'いまの版でも動きますが、下の「通信(中継サーバー)」の「worker.js を保存」で保存して、Cloudflare に貼り替えるのをおすすめします。' : '');
   }else t = '切れています。入にすると、アラートの条件を自分の中継サーバーに預けて、このページを閉じていても通知が届くようにします。';
   msg.innerHTML = t + (Push.msg ? `<br>${esc(Push.msg, 200)}` : '');
   on.classList.toggle('hide', isOn);
@@ -21500,10 +21696,20 @@ const BT_RULES = [
   {k: 'rsi',   t: () => 'RSIが30を割る / 70を超える', fn: d => ({buy: btRule('rsiLo')(d), sell: btRule('rsiHi')(d)})},
   {k: 'dv',    t: () => 'ダーバスの箱を上抜け / 損切りの線を割る', fn: dvTrail}
 ];
-const Bt = {res: null, key: '', sel: ''};
-/* 結果がどのデータのものか。銘柄・足・本数・最後の足に加えて、指標の設定(MAの期間など)も入れます
-   — 設定を変えると合図の出る足が変わるので、前の結果は出したままにしません。 */
-const btKey = () => state.raw ? `${state.raw.code}|${state.raw.name || ''}|${state.interval}|${state.raw.bars.length}|${state.raw.bars.length ? state.raw.bars[state.raw.bars.length - 1].t : 0}|${JSON.stringify(P)}` : '';
+const Bt = {res: null, key: '', data: '', sel: ''};
+/* 結果がどの銘柄・足の種類・通貨・設定のものか。指標の設定(MAの期間など)も入れます
+   — 設定を変えると合図の出る足が変わるので、前の結果は出したままにしません。
+   表示している通貨も入れます(v80)。円建て・ドル建てを切り替えると、換算した足から指標を作り直すので
+   合図の出る足が変わります。入れていなかったので、ドルで計算した結果が円の記号つきで出たままでした。 */
+const btKey = () => state.raw ? `${state.raw.code}|${state.raw.name || ''}|${state.interval}|${shownCurrency() || ''}|${JSON.stringify(P)}` : '';
+/* 足の中身(v80)。同じ銘柄・同じ設定のまま、足が1本増えた・いまの足が動いた・期間を替えた、で変わります。
+   このときは「計算し直してください」とは言わず、その場で計算し直します(5,000本で3ミリ秒ほど)。
+   それまでは本数と最後の足の時刻を上の鍵に入れていたので、自動更新で今日の足が足されるたび(場中は30秒ごとに
+   時刻が変わります)結果が消え、逆に、いまの足の値だけが動いたときは古い数字のままでした。 */
+const btData = () => {
+  const b = state.raw ? state.raw.bars : [];
+  return b.length ? `${b.length}|${+b[0].t}|${+b[b.length - 1].t}|${b[b.length - 1].c}` : '';
+};
 function runBacktest(){
   if(!state.raw) throw new Error('先に銘柄を読み込んでください');
   const d = state.ind, b = state.raw.bars, n = b.length - 1, hold = btHold(d);
@@ -21519,13 +21725,18 @@ function runBacktest(){
           iv: IV_LABEL[state.interval] || state.interval, from: fmtStamp(b[0], true), to: fmtStamp(b[n], true)};
 }
 function renderBacktest(){
-  const box = $('#btBody'), res = Bt.res;
+  const box = $('#btBody');
   if(!box) return;
-  if(!res){ box.innerHTML = ''; return; }
+  if(!Bt.res){ box.innerHTML = ''; return; }
   if(Bt.key !== btKey()){
-    box.innerHTML = '<p class="qsrc">銘柄・期間・指標の設定のどれかが変わりました。「計算する」を押すと、いまのチャートで計算し直します。</p>';
+    box.innerHTML = '<p class="qsrc">銘柄・足の種類・表示の通貨・指標の設定のどれかが変わりました。「計算する」を押すと、いまのチャートで計算し直します。</p>';
     return;
   }
+  if(Bt.data !== btData()){
+    try { Bt.res = runBacktest(); Bt.data = btData(); }
+    catch(e){ box.innerHTML = `<p class="qsrc">${esc(e.message, 90)}</p>`; return; }
+  }
+  const res = Bt.res;
   const pct = v => (isNum(v) ? (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%' : '—');
   const tone = v => !isNum(v) ? '' : v > 0 ? 'wup' : v < 0 ? 'wdn' : '';
   const cur = shownCurrency(), b = state.raw.bars, f = v => fmtNum(v, cur), day = i => fmtStamp(b[clamp(i, 0, b.length - 1)], true);
@@ -21622,7 +21833,9 @@ function favScanRows(){
 function renderFavScan(){
   const box = $('#favScan');
   if(!box) return;
-  const done = watchRows.filter(r => !r.error && !r.alertOnly && Array.isArray(r.sig)).length;
+  /* 調べた数は、いまお気に入りにある銘柄だけ(v80)。外した銘柄の行が残っているあいだ、その分も数えていました */
+  const fav = new Set(Book.favs.map(f => f.code));
+  const done = watchRows.filter(r => !r.error && !r.alertOnly && fav.has(r.code) && Array.isArray(r.sig)).length;
   box.classList.toggle('hide', !Book.favs.length || favTidy);
   if(!Book.favs.length || favTidy){ box.innerHTML = ''; return; }
   const head = n => `<div class="fsh"><span>最近シグナルが出た銘柄</span>${n === null ? '' : `<span class="fn">${n}</span>`}`
@@ -21809,6 +22022,7 @@ const MAX_PUSH = 20;              /* 1回の見回りで送る通知の数 */
 const SUBREQ_BUDGET = 48;         /* 通信と KV の読み書きを合わせた回数(50回の手前で止めます) */
 const SLOT_MS = 15 * 60 * 1000;   /* 見回りの間隔(Cron の15分おきと同じ) */
 const RUN_MS = 18000;             /* 見回り1回のうち、新しい通信を始めてよい時間(ミリ秒) */
+const FETCH_MS = 11000;           /* そのうち、株価を取りにいってよい時間。残りは、通知を送るために取っておきます */
 const PUSH_TTL = 43200;           /* 届けられなかった通知を預かってもらう時間(12時間) */
 const VAPID_SUB = 'mailto:alerts@example.com';
 
@@ -22017,9 +22231,13 @@ async function readJson(request) {
 /* この Worker の「差出人の鍵」(VAPID)。最初に使うときに1度だけ作り、
    KV に置いて、以後は同じものを使います。作り直すと、それまでに登録した
    端末には届かなくなるので、KV の vapid は消さないでください。 */
-async function vapidKeys(kv) {
+async function vapidKeys(kv, readOnly) {
   const had = await kv.get('vapid', 'json');
   if (had && typeof had.pub === 'string' && had.jwk && typeof had.jwk.d === 'string') return had;
+  /* 通知を送る側(見回り・テスト通知)では、鍵を作りません。KV は、書いた直後しばらく、ほかの場所から
+     「まだ無い」と読めることがあります。そこで新しい鍵を作って上書きすると、端末が登録に使った鍵と
+     合わなくなり、どの通知も届かなくなります(画面は「入」のまま)。作るのは /push/key だけです。 */
+  if (readOnly) return null;
   const pair = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
   const pub = b64u(await crypto.subtle.exportKey('raw', pair.publicKey));
   const j = await crypto.subtle.exportKey('jwk', pair.privateKey);
@@ -22088,7 +22306,9 @@ async function sendPush(run, rec, payload) {
     const ep = pushEndpoint(rec && rec.sub && rec.sub.endpoint);
     if (!ep) return 0;
     if (!run.key) {
-      run.vapid = await vapidKeys(run.kv);
+      if (run.noKey) return 0;
+      run.vapid = await vapidKeys(run.kv, true);
+      if (!run.vapid) { run.noKey = true; return 0; }      /* 鍵が読めない: 今回は送らず、次の見回りで試します */
       run.key = await vapidSign(run.vapid.jwk);
     }
     const app = typeof rec.app === 'string' ? rec.app : '';
@@ -22266,7 +22486,11 @@ function parseYahoo(j, sym) {
     const o = q.open && q.open[i], h = q.high && q.high[i], l = q.low && q.low[i], c = q.close && q.close[i];
     if (!isNum(o) || !isNum(h) || !isNum(l) || !isNum(c)) continue;   /* 休場などの空の足は飛ばす */
     if (!isNum(ts[i])) return null;
-    bars.push({t: ts[i], o: o, h: h, l: l, c: c, k: dayKey(ts[i], off)});
+    const k = dayKey(ts[i], off);
+    /* Yahoo は場中に、今日の分を同じ日付の行で2つ返すことがあります。あとの行(新しいほう)だけを使います。
+       2つとも足にすると、「きのうと今日」を比べる判定(クロス・箱の抜け)が、同じ日どうしを比べてしまいます。 */
+    if (bars.length && bars[bars.length - 1].k === k) bars.pop();
+    bars.push({t: ts[i], o: o, h: h, l: l, c: c, k: k});
   }
   if (bars.length < 2) return null;
   topUp(bars, m, off);
@@ -22332,11 +22556,17 @@ function payloadFor(a, why, app) {
 /* ---- 15分ごとの見回り ---- */
 
 /* 銘柄が MAX_SYMS を超えるときは、決まった順に MAX_SYMS ずつ回します。
-   何番目の組かは時刻から決めるので、KV に書く必要がありません。 */
+   何番目の組かは時刻から決めるので、KV に書く必要がありません。
+   MAX_SYMS 以下のときも、取りにいく順を1回ごとに1つずつずらします。Yahoo が遅くて時間切れになる日に、
+   いつも同じ(うしろのほうの)銘柄だけが見てもらえない、ということが無いようにです。 */
 function pickSymbols(all, when) {
-  if (all.length <= MAX_SYMS) return all;
+  const slot = Math.floor((isNum(when) ? when : Date.now()) / SLOT_MS);
+  if (all.length <= MAX_SYMS) {
+    const k = all.length ? slot % all.length : 0;
+    return all.slice(k).concat(all.slice(0, k));
+  }
   const groups = Math.ceil(all.length / MAX_SYMS);
-  const i = Math.floor((isNum(when) ? when : Date.now()) / SLOT_MS) % groups;
+  const i = slot % groups;
   return all.slice(i * MAX_SYMS, (i + 1) * MAX_SYMS);
 }
 
@@ -22406,7 +22636,9 @@ async function runCron(env, when) {
     for (const s of subs) for (const a of s.rec.alerts) if (alertOk(a)) want.add(a.y);
     const rows = new Map();
     await mapLimited(pickSymbols(Array.from(want).sort(), isNum(when) ? when : t0), 3, async sym => {
-      if (Date.now() - t0 > RUN_MS) return;
+      /* 取りにいくのは FETCH_MS まで。全部の時間を使い切ると、当たっていても通知を送る時間が残りません。
+         時間切れで見られなかった銘柄は、失敗の数に入れます(黙って飛ばしません) */
+      if (Date.now() - t0 > FETCH_MS) { stat.errs++; return; }
       used++;
       const P = await fetchBars(sym);
       if (P) { rows.set(sym, evalRow(P)); stat.syms++; } else stat.errs++;
@@ -22414,6 +22646,10 @@ async function runCron(env, when) {
 
     const run = {kv: kv, vapid: null, key: null, jwts: new Map()};
     let left = subs.length;
+    /* canWrite: KV に書けるか(0 まだ確かめていない / 1 書ける / -1 書けない)。
+       通知を送ったあとで「送った」の記録が書けないと、次の見回りでも、その次でも、同じ通知を送り続けます
+       (無料枠の1日の書き込み回数を使い切ったときなど)。最初の1通の前に1度書いてみて、だめなら今回は送りません。 */
+    let canWrite = 0;
     for (const s of subs) {
       const rec = s.rec;
       const state = rec.state && typeof rec.state === 'object' ? rec.state : {};
@@ -22437,8 +22673,14 @@ async function runCron(env, when) {
              残りの回数は、あとで必ず要る書き戻し(登録1件につき読み1+書き1、最後に cron の1)を
              取っておいたうえで数えます。 */
           if (stop || pushes >= MAX_PUSH || Date.now() - t0 > RUN_MS) continue;
-          const cost = run.key ? 1 : 3;      /* 最初の1通は、差出人の鍵を KV から読む(無ければ作る)ぶんも */
+          if (canWrite < 0) continue;
+          /* 最初の1通は、差出人の鍵を KV から読むぶんと、上の「書けるか」の1回ぶんも */
+          const cost = (run.key ? 1 : 3) + (canWrite ? 0 : 1);
           if (used + cost + 2 * left + 1 > SUBREQ_BUDGET) continue;
+          if (!canWrite) {
+            try { await kv.put('cron', JSON.stringify(Object.assign({}, stat, {at: Date.now()}))); canWrite = 1; }
+            catch (e) { canWrite = -1; stat.errs++; used += 1; continue; }
+          }
           pushes++;
           used += cost;
           const status = await sendPush(run, rec, payloadFor(a, why, rec.app));
@@ -22478,7 +22720,8 @@ async function handlePush(request, env, here, origin) {
     if (route === 'key') {
       if (request.method !== 'GET') return out({ok: false, error: 'method-not-allowed'}, 405);
       const v = await vapidKeys(kv);
-      return out({ok: true, key: v.pub, ver: 1}, 200);
+      /* ver: この worker.js の版。ツールは、古ければ「新しい版があります」と知らせます(2 = v80) */
+      return out({ok: true, key: v.pub, ver: 2}, 200);
     }
     if (route !== 'sub' && route !== 'unsub' && route !== 'status' && route !== 'test') {
       return out({ok: false, error: 'not-found'}, 404);
@@ -26582,9 +26825,14 @@ async function runSelfTestsInner(){
       box.querySelector('[data-scan="1"]').click();
       eq(codes(), '2222', '買いで絞る');
       eq(Array.from(box.querySelector('.fsitem').querySelectorAll('.fsc')).length, 4, '買いで絞ると、注目の札は出さない');
-      watchRows = [{code: '3333', name: 'C社', sig: []}];
+      /* お気に入りから外した銘柄(8888)の行が残っていても、調べた数には入れません(v80) */
+      watchRows = [{code: '3333', name: 'C社', sig: []}, {code: '8888', name: '外した銘柄', sig: []}];
       renderBook();
       eq(/買いのシグナルが出た銘柄はありません\(1銘柄を調べました\)/.test(box.textContent), true, '出ていないとき: ' + box.textContent.slice(0, 60));
+      /* 残っているのが外した銘柄の行だけなら、まだ調べていない、の案内に戻します */
+      watchRows = [{code: '8888', name: '外した銘柄', sig: []}];
+      renderBook();
+      eq(/「値を更新」を押すと/.test(box.textContent), true, '外した銘柄だけのとき: ' + box.textContent.slice(0, 60));
       favTidy = true; renderBook();
       eq(box.classList.contains('hide'), true, '整理中は出さない');
       favTidy = false; Book.favs = []; renderBook();
@@ -26645,11 +26893,11 @@ async function runSelfTestsInner(){
     } finally { patSelected = keepP; }
   });
   test('損切り: 欄に終値を入れ、候補を押すと入り、株数が出る(金額と単位は覚える・銘柄が変わると値段は入れ直す)', () => {
-    const keepS = Store.get('risk', null), keepK = Risk.key;
+    const keepS = Store.get('risk', null), keepK = Risk.key, keepC = Risk.cur;
     const ids = ['#rkEntry', '#rkStop', '#rkTarget', '#rkRisk', '#rkUnit'], keepV = ids.map(s => $(s).value);
     const type = (sel, v) => { const el = $(sel); el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); };
     try{
-      Store.del('risk'); Risk.key = ''; ids.forEach(s => { $(s).value = ''; });
+      Store.del('risk'); Risk.key = ''; Risk.cur = null; ids.forEach(s => { $(s).value = ''; });
       renderRisk();
       const K = riskCands();
       eq($('#rkEntry').value, rkNum(K.last), '買う値段に終値');
@@ -26665,7 +26913,7 @@ async function runSelfTestsInner(){
       const q = Risk.read(), r = riskCalc(q);
       eq(q.risk, 30000, '桁区切りを読む');
       eq($('#rkOut').textContent.includes(`買える株数: ${r.shares.toLocaleString('ja-JP')}株`), true, '株数: ' + $('#rkOut').textContent.slice(0, 120));
-      eq(Store.get('risk', {}).amt, 30000, '金額を覚える');
+      eq(Risk.amtFor(shownCurrency()), 30000, '金額を覚える');
       type('#rkUnit', '10');
       eq(Store.get('risk', {})[Risk.unitKind()], 10, '単位を覚える');
       type('#rkTarget', String(Math.round(K.last * 1.2)));
@@ -26691,7 +26939,7 @@ async function runSelfTestsInner(){
     } finally {
       if(keepS === null) Store.del('risk'); else Store.set('risk', keepS);
       ids.forEach((s, i) => { $(s).value = keepV[i]; });
-      Risk.key = keepK;
+      Risk.key = keepK; Risk.cur = keepC;
       renderRisk();
     }
   });
@@ -26700,6 +26948,8 @@ async function runSelfTestsInner(){
   const tfOf = (c, pr) => tfRead(c, c.map(v => v + 1), c.map(v => v - 1), pr || TF_PRESET.day);
   const TF_UP = Array.from({length: 120}, (_, i) => 100 * Math.pow(1.01, i));        /* だんだん勢いを増して上げる */
   const TF_DN = Array.from({length: 110}, (_, i) => 300 - 100 * Math.pow(1.01, i));  /* だんだん勢いを増して下げる */
+  /* 別に取った古い週足・月足(2014年から。試験の日足は2024年から始まります) */
+  const tfOld = (closes, k) => closes.map((c, i) => ({t: k === 'week' ? new Date(2014, 0, 6 + i * 7) : new Date(2014, i, 1), o: c, h: c + 1, l: c - 1, c, v: 1000}));
   test('足ごとの向き: 5項目(並び・中期線・MACD・RSI・雲)を足し合わせる。足りない項目は数えない', () => {
     const vs = r => TF_ITEMS.map(([k]) => r.items[k].v).join(',');
     const U = tfOf(TF_UP), D = tfOf(TF_DN);
@@ -26735,13 +26985,14 @@ async function runSelfTestsInner(){
       eq(rows.map(r => r.v).join(','), '1,1,1', '向き');
       eq(tfSummary(rows), '日足・週足・月足がそろって上向きです。', '一言');
       eq(rows[2].items.ich.v === null && rows[2].items.macd.v === null && rows[2].of === 3, true, '月足は足が足りない項目がある');
-      /* 別に取った10年分があれば、それで計算します(銘柄が同じときだけ) */
-      const dn = mk(TF_DN);
-      Tf.cache = {code: '8267.T', week: dn, month: dn};
+      /* 別に取った10年分は、読み込んである期間より前に使います(銘柄が同じときだけ)。読み込んである期間は、いまの足を畳みます */
+      const oldW = tfOld(TF_UP, 'week'), oldM = tfOld(TF_UP, 'month'), n1 = rows[1].n, n2 = rows[2].n;
+      Tf.cache = {code: '8267.T', week: oldW, month: oldM};
       rows = tfRows();
-      eq(rows.map(r => r.ext + ':' + r.v).join(','), 'false:1,true:-1,true:-1', '別に取った足');
-      eq(tfSummary(rows), '日足は上向きですが、週足・月足は下向きです(大きな下げの流れの中の、戻りの形)。', '戻りの形');
-      Tf.cache = {code: 'ほかの銘柄', week: dn, month: dn};
+      eq(rows.map(r => r.ext + ':' + r.n).join(','), `false:800,true:${n1 + oldW.length},true:${n2 + oldM.length}`, '別に取った足をつなぐ');
+      eq(rows[2].of, 5, '月足の足りなかった項目が埋まる');
+      eq(tfSummary([{label: '日足', v: 1}, {label: '週足', v: -1}, {label: '月足', v: -1}]), '日足は上向きですが、週足・月足は下向きです(大きな下げの流れの中の、戻りの形)。', '戻りの形');
+      Tf.cache = {code: 'ほかの銘柄', week: oldW, month: oldM};
       eq(tfRows().map(r => r.ext).join(','), 'false,false,false', 'ほかの銘柄の足を使った');
       Tf.cache = null;
       /* 依頼文に入れる行 */
@@ -26770,7 +27021,7 @@ async function runSelfTestsInner(){
   });
   let tfUi = '(未完了)';
   {
-    const keep = {raw: state.raw, ind: state.ind, iv: state.interval, cache: Tf.cache, msg: Tf.msg, P, fy: fetchYahoo};
+    const keep = {raw: state.raw, ind: state.ind, iv: state.interval, cache: Tf.cache, msg: Tf.msg, msgCode: Tf.msgCode, P, fy: fetchYahoo};
     const mk = closes => v79Bars(closes.map(c => [c, c + 1, c - 1, c]));
     try{
       setPreset('1d');
@@ -26785,24 +27036,37 @@ async function runSelfTestsInner(){
       else if(!box.querySelector('#tfFetch')) tfUi = '足りないのに、取りに行くボタンが無い';
       else if(!/足が足りない項目/.test(box.textContent)) tfUi = '足りない項目の注記が無い';
       else{
-        const dn = mk(TF_DN);
-        fetchYahoo = async (sym, range, iv) => { calls.push([sym, range, iv].join('/')); return {bars: dn}; };
+        const n0 = tfRows().map(r => r.n);
+        fetchYahoo = async (sym, range, iv) => { calls.push([sym, range, iv].join('/')); return {bars: tfOld(TF_UP, iv === '1wk' ? 'week' : 'month'), granularity: iv}; };
         await tfFetch();
         const rows = tfRows();
         if(calls.join(' ') !== '8267.T/10y/1wk 8267.T/10y/1mo') tfUi = '取りに行く先: ' + calls.join(' ');
-        else if(!Tf.cache || Tf.cache.code !== '8267.T' || rows[1].v !== -1 || !rows[1].ext) tfUi = '取った足で計算していない';
-        else if(box.querySelector('#tfFetch') || !/別に取った10年分/.test(box.textContent)) tfUi = '取ったあとの表示';
+        else if(!Tf.cache || Tf.cache.code !== '8267.T' || !rows[1].ext || rows[1].n !== n0[1] + TF_UP.length || rows[2].of !== 5) tfUi = '取った足で計算していない: ' + rows.map(r => r.n + '/' + r.of);
+        else if(box.querySelector('#tfFetch') || !/別に取った10年分/.test(box.textContent) || /足が足りない項目/.test(box.textContent)) tfUi = '取ったあとの表示';
         else{
           /* 取れなかったら、前の結果を残して、そのことを言います */
           Tf.cache = null;
           fetchYahoo = async () => { throw new Error('時間切れ'); };
           await tfFetch();
-          if(Tf.cache !== null || !/取得できませんでした\(時間切れ\)/.test(box.textContent)) tfUi = '取れなかったとき: ' + box.textContent.slice(-60);
+          /* 頼んだ足と違う足が返ったときも、使いません(v80) */
+          let wrong = '';
+          fetchYahoo = async (sym, range, iv) => ({bars: tfOld(TF_UP, 'month'), granularity: '1mo'});
+          const failed = Tf.cache === null && /取得できませんでした\(時間切れ\)/.test(box.textContent);
+          await tfFetch();
+          if(Tf.cache !== null || !/週足を頼みましたが、別の足が返ってきました/.test(box.textContent)) wrong = '月足が返ったのに週足として使った: ' + box.textContent.slice(-60);
+          /* 失敗の文は、その銘柄のときだけ出します(v80) */
+          const keepCode = state.raw.code;
+          state.raw.code = '9984.T'; renderTf();
+          if(!wrong && /取得できませんでした/.test(box.textContent)) wrong = '別の銘柄に、前の銘柄の失敗の文が出たまま';
+          state.raw.code = keepCode; renderTf();
+          if(!wrong && !/取得できませんでした/.test(box.textContent)) wrong = '元の銘柄に戻したら、失敗の文が消えた';
+          if(!failed) tfUi = '取れなかったとき: ' + box.textContent.slice(-60);
+          else if(wrong) tfUi = wrong;
           else{
-            /* CSV には取りに行く先がありません */
+            /* CSV には取りに行く先がありません。期間も替えられないので、「期間を…」とも言いません(v80) */
             state.raw.source = 'CSV: x.csv'; Tf.msg = '';
             renderTf();
-            if(tfCanFetch() || box.querySelector('#tfFetch') || !/期間を「5年」などにすると増えます/.test(box.textContent)) tfUi = 'CSVなのに取りに行くボタン';
+            if(tfCanFetch() || box.querySelector('#tfFetch') || !/足が足りない項目です。/.test(box.textContent) || /期間を/.test(box.querySelector('.tfnote').textContent)) tfUi = 'CSVなのに取りに行くボタン(か、期間を替える案内)';
             else{
               state.interval = '1mo';
               renderTf();
@@ -26814,7 +27078,7 @@ async function runSelfTestsInner(){
     }catch(e){ tfUi = (e && e.message) || String(e); }
     finally{
       fetchYahoo = keep.fy;
-      state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; Tf.cache = keep.cache; Tf.msg = keep.msg; P = keep.P;
+      state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; Tf.cache = keep.cache; Tf.msg = keep.msg; Tf.msgCode = keep.msgCode; P = keep.P;
       renderTf();
     }
   }
@@ -26871,7 +27135,7 @@ async function runSelfTestsInner(){
     return true;
   });
   test('通し成績: 7つのルールを同じ期間で比べ、行を押すと取引が出る(銘柄が変わると計算し直しを促す)', () => {
-    const keep = {res: Bt.res, key: Bt.key, sel: Bt.sel, html: $('#btBody').innerHTML};
+    const keep = {res: Bt.res, key: Bt.key, data: Bt.data, sel: Bt.sel, html: $('#btBody').innerHTML};
     try{
       $('#btBtn').click();
       const res = Bt.res, d = state.ind, box = $('#btBody');
@@ -26893,7 +27157,7 @@ async function runSelfTestsInner(){
       eq(box.querySelector('tr[data-bt="gc"]').classList.contains('btsel'), true, '選んだ行の印');
       box.querySelector('tr[data-bt="gc"]').click();
       eq(!!box.querySelector('.btd'), false, 'もう一度押すと閉じる');
-      /* 銘柄か期間が変わったら、前の結果を出したままにしません */
+      /* 銘柄が変わったら、前の結果を出したままにしません */
       Bt.key = 'ほかの銘柄';
       renderSignals();
       eq(/のどれかが変わりました/.test(box.textContent) && !box.querySelector('table'), true, '古い結果を出したまま');
@@ -26907,7 +27171,7 @@ async function runSelfTestsInner(){
         eq(!box.querySelector('table'), true, '設定を変えても、前の結果を出したまま');
       } finally { P = keepP; }
       return noInjection('#btBody', '通し成績');
-    } finally { Bt.res = keep.res; Bt.key = keep.key; Bt.sel = keep.sel; $('#btBody').innerHTML = keep.html; }
+    } finally { Bt.res = keep.res; Bt.key = keep.key; Bt.data = keep.data; Bt.sel = keep.sel; $('#btBody').innerHTML = keep.html; }
   });
 
   tgroup('閉じていても鳴るアラート(v79)');
@@ -27046,6 +27310,7 @@ async function runSelfTestsInner(){
       Store.set('relay', keep.relay);
       if(keep.push === null) Store.del('push'); else Store.set('push', keep.push);
       Alerts.list = keep.list; Push.st = keep.st; Push.msg = keep.msg; Push.info = keep.info; Push.sent = keep.sent;
+      Push.needKey = false; Push.tries = 0; Push.ver = 0; clearTimeout(Push.timer);
       renderPush();
     }
   }
@@ -27071,6 +27336,355 @@ async function runSelfTestsInner(){
     eq(WORKER_SRC.includes("tag: 'a' + a.id") && WORKER_SRC.includes("(a.name || a.code || a.y) + ': ' + KINDS[a.kind] + ' — ' + why"), true, 'worker.js の通知の形が変わった');
     return true;
   });
+  tgroup('判定の欄のボタンと、全体の点検で直したもの(v80)');
+  test('箱と足の形の「チャートに描く」ボタンは、見出しのすぐ下(一覧より上)にある', () => {
+    const first = (sec, btn, list) => {
+      const h = $(sec + ' h3'), b = $(btn), l = $(list);
+      if(!h || !b || !l) return '部品が無い: ' + sec;
+      if(!(b.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING)) return btn + ' が一覧より下';
+      if(!h.nextElementSibling || !h.nextElementSibling.contains(b)) return btn + ' が見出しのすぐ下でない';
+      return true;
+    };
+    return eq(first('#dvSec', '#dvShow', '#dvList'), true, 'ダーバス') && eq(first('#cdSec', '#cdShow', '#cdList'), true, '足の形');
+  });
+  test('判定の欄を作り直さない道でオンオフが変わっても、3つのボタンの文言が合う(押すと逆に消える、が起きない)', () => {
+    const keys = ['pattern', 'darvas', 'candle'], keep = keys.map(k => state.toggles[k]);
+    const read = () => ['#patShow', '#dvShow', '#cdShow'].map(q => $(q).textContent + '/' + $(q).getAttribute('aria-pressed')).join(' | ');
+    try{
+      keys.forEach(k => { state.toggles[k] = true; });
+      syncControls();                                  /* タブの切り替え・開き直したときの復元が通る道 */
+      const on = read();
+      keys.forEach(k => { state.toggles[k] = false; });
+      syncToggleChips();                               /* 見かた・セットが通る道 */
+      const off = read();
+      state.toggles.darvas = true;
+      renderChipSummary();
+      const one = read();
+      return eq(on, 'チャートの線を消す/true | チャートの箱を消す/true | チャートの印を消す/true', '入')
+        && eq(off, 'チャートに線を描く/false | チャートに箱を描く/false | チャートに印を付ける/false', '切')
+        && eq(one, 'チャートに線を描く/false | チャートの箱を消す/true | チャートに印を付ける/false', '箱だけ');
+    } finally { keys.forEach((k, i) => { state.toggles[k] = keep[i]; }); syncControls(); renderSignals(); redraw(); }
+  });
+  test('通し成績: 表示の通貨(円建て・ドル建て)を切り替えたら、前の通貨で計算した結果を出したままにしない', () => {
+    const keep = {res: Bt.res, key: Bt.key, data: Bt.data, sel: Bt.sel, html: $('#btBody').innerHTML, cur: dispCur};
+    try{
+      $('#btBtn').click();
+      const box = $('#btBody');
+      eq(!!box.querySelector('table'), true, '計算しても表が出ない');
+      dispCur = shownCurrency() === 'USD' ? 'JPY' : 'USD';
+      renderBacktest();
+      eq(/表示の通貨/.test(box.textContent) && !box.querySelector('table'), true, '通貨を替えても、前の結果を出したまま');
+      dispCur = keep.cur;
+      renderBacktest();
+      return eq(!!box.querySelector('table'), true, '元の通貨に戻したら、結果は出る');
+    } finally { dispCur = keep.cur; Bt.res = keep.res; Bt.key = keep.key; Bt.data = keep.data; Bt.sel = keep.sel; $('#btBody').innerHTML = keep.html; }
+  });
+  test('通し成績: 自動更新で足が増えた・いまの足が動いたときは、結果を消さず、その場で計算し直す(古い数字も残さない)', () => {
+    const keep = {res: Bt.res, key: Bt.key, data: Bt.data, sel: Bt.sel, html: $('#btBody').innerHTML};
+    const box = $('#btBody'), bars = state.raw.bars, n = bars.length;
+    /* 銘柄の名前とコードはそのまま、足だけ差し替えます */
+    const bandAs = (b, ind, fn) => {
+      const k = {raw: state.raw, ind: state.ind};
+      try { state.raw = Object.assign({}, state.raw, {bars: b}); state.ind = ind; return fn(); }
+      finally { state.raw = k.raw; state.ind = k.ind; }
+    };
+    try{
+      $('#btBtn').click();
+      box.querySelector('tr[data-bt="gc"]').click();
+      const before = Bt.res;
+      /* 1) いまの足の値だけが動いた(本数も時刻も同じ) */
+      const moved = bars.slice(0, n - 1).concat([Object.assign({}, bars[n - 1], {c: bars[n - 1].c * 1.2, h: bars[n - 1].h * 1.25})]);
+      const r1 = bandAs(moved, computeAll(moved, state.toggles, state.interval), () => { renderSignals(); return {res: Bt.res, tab: !!box.querySelector('table'), sel: !!box.querySelector('.btd')}; });
+      eq(r1.tab && r1.sel, true, '値が動いただけで結果が消えた(選んだ行も残す)');
+      eq(r1.res !== before && Math.abs(r1.res.hold.total - before.hold.total) > 1, true, 'いまの足が動いたのに、前の数字のまま');
+      /* 2) 最後の足の時刻だけが変わった(場中の自動更新が、今日の足を足し直すとき) */
+      const stamped = bars.slice(0, n - 1).concat([Object.assign({}, bars[n - 1], {t: new Date(+bars[n - 1].t + 60000)})]);
+      const r2 = bandAs(stamped, state.ind, () => { renderSignals(); return !!box.querySelector('table') && !/変わりました/.test(box.textContent); });
+      eq(r2, true, '最後の足の時刻が変わっただけで結果が消えた');
+      /* 3) 足が1本減った(期間を替えた)ときも、その本数で計算し直す */
+      const cut = bars.slice(0, n - 1);
+      const r3 = bandAs(cut, computeAll(cut, state.toggles, state.interval), () => { renderSignals(); return box.textContent.includes(`${n - 1}本`) && Bt.res.bars === n - 1; });
+      eq(r3, true, '足の数が変わっても、前の本数のまま');
+      /* 元の足に戻れば、元の数字 */
+      renderSignals();
+      return eq(Bt.res.bars + '|' + Bt.res.hold.total, n + '|' + before.hold.total, '元に戻したとき');
+    } finally { Bt.res = keep.res; Bt.key = keep.key; Bt.data = keep.data; Bt.sel = keep.sel; $('#btBody').innerHTML = keep.html; }
+  });
+  test('損切り: 日本語入力のままの数字(１、１５０・１２００。５・3万・¥30,000)を、途中で切らずに読む。読めないものは数にしない', () => {
+    const T = [['１、１５０', 1150], ['１２００。５', 1200.5], ['3万', 30000], ['1.5万', 15000], ['３万円', 30000], ['¥30,000', 30000], ['￥３０，０００円', 30000],
+      ['$1,234.5', 1234.5], ['300ドル', 300], ['100株', 100], ['2億', 2e8], ['5千', 5000], [' 1 200 ', 1200], ['.5', 0.5], ['5.', 5], ['-5', -5], ['0', 0]];
+    for(const [t, v] of T) if(eq(rkParse(t), v, '読み: ' + t) !== true) return false;
+    for(const t of ['', ' ', 'abc', '12abc', '3万5千', '1.2.3', '万', '1e5', '--5', null, undefined])
+      if(eq(isNum(rkParse(t)), false, '数にしてはいけない: ' + t) !== true) return false;
+    /* 欄に入れ直す文字。1未満は、頭の0を除いて4桁(0.00005 が 0 にならない) */
+    return eq([0.00005, 0.000123456, 0.35, 0.123456, 1, 7.5, 12.5, 100, 1500, 1234.56, 0].map(rkNum).join(' '),
+      '0.00005 0.0001235 0.35 0.1235 1 7.5 12.5 100 1500 1234.6 0', '欄に入れる文字');
+  });
+  test('損切り: 読めない欄は名前を言う(覚えた金額は消さない)。失ってよい金額は通貨ごとに覚える(円の額がドルの額にならない)', () => {
+    const keepS = Store.get('risk', null), keepK = Risk.key, keepC = Risk.cur, keepD = dispCur;
+    const ids = ['#rkEntry', '#rkStop', '#rkTarget', '#rkRisk', '#rkUnit'], keepV = ids.map(s => $(s).value);
+    const type = (sel, v) => { const el = $(sel); el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); };
+    const out = () => $('#rkOut').textContent;
+    try{
+      /* 前の版が覚えた額(amt)は、円の額として読みます */
+      Store.set('risk', {amt: 20000}); Risk.key = ''; Risk.cur = null; ids.forEach(s => { $(s).value = ''; });
+      dispCur = 'JPY'; renderRisk();
+      eq($('#rkRisk').value, '20000', '前の版の額(円)');
+      $('#rkCand [data-rk="stop"]').click();
+      type('#rkRisk', '３万');
+      eq(Risk.read().risk, 30000, '3万');
+      eq(/買える株数/.test(out()), true, '3万で株数が出る: ' + out().slice(0, 80));
+      eq(Risk.amtFor('JPY'), 30000, '円の額を覚える');
+      type('#rkRisk', '3ま');
+      eq(/「失ってよい金額」が数字として読めません/.test(out()) && !/買える株数/.test(out()), true, '読めないとき: ' + out().slice(0, 80));
+      eq(Risk.amtFor('JPY'), 30000, '読めない文字で、覚えた額を消した');
+      type('#rkStop', '12abc');
+      eq(/「損切りの値段」「失ってよい金額」が数字として読めません/.test(out()), true, '2つ読めないとき: ' + out().slice(0, 80));
+      /* ドル建てに替える: 円の額は出さない(覚えていなければ空) */
+      dispCur = 'USD'; renderRisk();
+      eq($('#rkRisk').value, '', '円の額がドルの欄に出た');
+      eq(/・USD\)/.test($('#rkRiskLab').textContent), true, '欄の名前: ' + $('#rkRiskLab').textContent);
+      type('#rkRisk', '$300');
+      eq(Risk.amtFor('USD') + '|' + Risk.amtFor('JPY'), '300|30000', '通貨ごとに覚える');
+      dispCur = 'JPY'; renderRisk();
+      eq($('#rkRisk').value, '30000', '円に戻したら円の額');
+      dispCur = 'USD'; renderRisk();
+      eq($('#rkRisk').value, '300', 'ドルに戻したらドルの額');
+      /* 空にしたら、その通貨の額だけ忘れます */
+      type('#rkRisk', '');
+      eq(Risk.amtFor('USD') + '|' + Risk.amtFor('JPY'), 'null|30000', '空にしたとき');
+      /* 同じ名前のCSVでも、中身(足の数・最後の日)が違えば、値段を入れ直します */
+      const asCsv = (bars, fn) => bandAs(bars, state.ind, () => { state.raw.code = 'CSV'; state.raw.name = 'a.csv'; renderRisk(); return fn ? fn() : null; });
+      asCsv(state.raw.bars, () => type('#rkStop', '5'));
+      asCsv(state.raw.bars);
+      eq($('#rkStop').value, '5', '同じCSVの描き直しで値が消えた');
+      asCsv(state.raw.bars.slice(0, -1));
+      return eq($('#rkStop').value, '', '同じ名前の別のCSVに替えても、前の損切りの値段が残った');
+    } finally {
+      dispCur = keepD;
+      if(keepS === null) Store.del('risk'); else Store.set('risk', keepS);
+      ids.forEach((s, i) => { $(s).value = keepV[i]; });
+      Risk.key = keepK; Risk.cur = keepC;
+      renderRisk();
+    }
+  });
+  test('足ごとの向き: 別に取った10年分は読み込んである期間より前だけに使う(いまの足が動けば、週足の行も動く)', () => {
+    const keep = {raw: state.raw, ind: state.ind, iv: state.interval, cache: Tf.cache};
+    try{
+      /* 読み込んである足: 2024/1/3(水)から30日。最初の週は水曜から始まっています */
+      const bars = Array.from({length: 30}, (_, i) => ({t: new Date(2024, 0, 3 + i), o: 100 + i, h: 101 + i, l: 99 + i, c: 100 + i, v: 1000}));
+      state.raw = {bars, name: 'x', code: '8267.T', currency: 'JPY', source: 'Yahoo Finance'};
+      state.interval = '1d'; state.ind = computeAll(bars, {}, '1d');
+      const wk = (y, m, d, o, h, l, c) => ({t: new Date(y, m, d), o, h, l, c, v: 1});
+      /* 別に取った週足: 12/18の週・12/25の週・1/1の週(読み込んである最初の週と同じ)・1/8の週(取った時点の古い値) */
+      Tf.cache = {code: '8267.T', week: [wk(2023, 11, 18, 50, 55, 45, 52), wk(2023, 11, 25, 52, 60, 50, 58), wk(2024, 0, 1, 70, 120, 60, 90), wk(2024, 0, 8, 1, 1, 1, 1)]};
+      const fold = foldToPeriod(bars, 'week').bars, x = tfBarsOf('week', bars), B = x.bars;
+      eq(x.ext + '|' + B.length, 'true|' + (2 + fold.length), '前の2週をつなぐ');
+      eq(B[0].c + ',' + B[1].c, '52,58', '前の週は別に取った足');
+      /* 境目の週: 始値・高値・安値は10年分で補い、終値は読み込んである足 */
+      eq([B[2].o, B[2].h, B[2].l, B[2].c].join(','), [70, 120, 60, fold[0].c].join(','), '境目の週');
+      eq(B[3].c, fold[1].c, '読み込んである週に、取った時点の古い値を使った');
+      eq(B[B.length - 1].c, bars[29].c, 'いちばん新しい週の終値');
+      /* いまの足が動いたら、週足の行も動く */
+      const moved = bars.slice(0, 29).concat([Object.assign({}, bars[29], {c: 500, h: 501})]);
+      eq(tfBarsOf('week', moved).bars.slice(-1)[0].c, 500, 'いまの足が動いても、週足が取った時点のまま');
+      /* 読み込んである期間のほうが古いときは、10年分を使いません */
+      Tf.cache = {code: '8267.T', week: [wk(2024, 0, 8, 1, 1, 1, 1), wk(2024, 0, 15, 1, 1, 1, 1)]};
+      const y = tfBarsOf('week', bars);
+      return eq(y.ext + '|' + y.bars.length, 'false|' + fold.length, '読み込んである期間より新しい足をつないだ');
+    } finally { state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; Tf.cache = keep.cache; }
+  });
+  test('足ごとの向き: 円建て・ドル建てで出しているときは、週足・月足の行も同じ通貨の足で読む', () => {
+    const keep = {raw: state.raw, ind: state.ind, iv: state.interval, cache: Tf.cache, fac: convFac, cur: dispCur, fx: Macro.fx};
+    try{
+      const key = t => `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`;
+      const bars = Array.from({length: 60}, (_, i) => ({t: new Date(2024, 0, 3 + i), o: 10 + i, h: 11 + i, l: 9 + i, c: 10 + i, v: 1000}));
+      /* 1ドル = 100円から、毎日1円ずつ円安に */
+      const fac = bars.map((_, i) => 100 + i), conv = bars.map((b, i) => Object.assign({}, b, {o: b.o * fac[i], h: b.h * fac[i], l: b.l * fac[i], c: b.c * fac[i]}));
+      state.raw = {bars, name: 'x', code: 'AAPL', currency: 'USD', source: 'Yahoo Finance'};
+      state.interval = '1d'; state.ind = computeAll(conv, {}, '1d'); convFac = fac; dispCur = 'JPY'; Tf.cache = null;
+      eq(tfShownBars()[59].c, bars[59].c * fac[59], '読み込んである足(円)');
+      eq(tfBarsOf('week', tfShownBars()).bars.slice(-1)[0].c, bars[59].c * fac[59], '週足の終値がドルのまま');
+      eq(state.raw.bars[59].c, 69, '元の足を書き換えた');
+      /* 別に取った10年分も、同じ通貨に直してからつなぎます。レートが無ければ使わず、そのことを言います */
+      const old = [{t: new Date(2023, 11, 18), o: 5, h: 6, l: 4, c: 5, v: 1}, {t: new Date(2023, 11, 25), o: 5, h: 7, l: 5, c: 6, v: 1}];
+      Tf.cache = {code: 'AAPL', week: old, month: old.slice(0, 1)};
+      Macro.fx = {points: [], at: 1, src: 't'};
+      let rows = tfRows();
+      eq(rows.map(r => r.ext + '/' + r.noFx).join(','), 'false/false,false/true,false/true', 'レートが無いとき');
+      renderTf();
+      eq(/ドル円が手元に無いため/.test($('#tfBox').textContent) && !$('#tfFetch'), true, 'レートが無いときの表示: ' + $('#tfBox').textContent.slice(0, 200));
+      Macro.fx = {points: old.map(b => ({d: key(b.t), v: 90})), at: 1, src: 't'};
+      const x = tfBarsOf('week', tfShownBars());
+      eq(x.ext + '|' + x.bars[0].c + ',' + x.bars[1].c, 'true|450,540', '10年分を円に直してつなぐ');
+      /* 換算していないときは、元の足のまま */
+      convFac = null; dispCur = null;
+      return eq(tfShownBars() === state.raw.bars, true, '換算していないのに写しを作った');
+    } finally {
+      state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; Tf.cache = keep.cache; convFac = keep.fac; dispCur = keep.cur; Macro.fx = keep.fx;
+      renderTf();
+    }
+  });
+  test('足ごとの向き: 足りないときの案内は、できることだけ言う(分足は期間を長く・CSVとサンプルは何も足さない)', () => {
+    const keep = {raw: state.raw, ind: state.ind, iv: state.interval, cache: Tf.cache, msg: Tf.msg};
+    try{
+      const bars = Array.from({length: 120}, (_, i) => ({t: new Date(2024, 0, 3, 9, i * 15), o: 100, h: 101, l: 99, c: 100 + i * 0.1, v: 1000}));
+      const note = src => {
+        state.raw = {bars, name: 'x', code: src === 'サンプルデータ' ? 'DEMO' : '8267.T', currency: 'JPY', source: src};
+        state.interval = '15m'; state.ind = computeAll(bars, {}, '15m'); Tf.cache = null; Tf.msg = '';
+        renderTf();
+        const el = Array.from($$('#tfBox .tfnote')).find(n => /足が足りない項目/.test(n.textContent));
+        return el ? el.textContent : '(注記なし)';
+      };
+      eq(note('Yahoo Finance'), '「—」は、読み込んである期間では足が足りない項目です(期間を長くすると増えます)。', '分足');
+      eq(note('CSV: a.csv'), '「—」は、読み込んである期間では足が足りない項目です。', 'CSV');
+      return eq(note('サンプルデータ'), '「—」は、読み込んである期間では足が足りない項目です。', 'サンプル');
+    } finally { state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; Tf.cache = keep.cache; Tf.msg = keep.msg; renderTf(); }
+  });
+  test('ローソク足: 陽線(陰線)が5本続いても、赤三兵(黒三兵)の印は最初の3本の1回だけ', () => {
+    /* 横ばい → 1本だけ深く下げて戻す → 陽線が5本(20〜24本目)。3本目(22)で赤三兵。
+       4本目は「上げのあと」に当たって見送り、5本目は当たらない、という並びです(前は、5本目にもう一度印が付きました) */
+    const C = Array.from({length: 20}, () => 100);
+    C[15] = 97; C[16] = 101;
+    const rows = C.map((c, i) => { const o = i ? C[i - 1] : 100; return [o, Math.max(o, c) + 0.3, Math.min(o, c) - 0.3, c]; });
+    for(let k = 0; k < 5; k++) rows.push([100 + k, 101.05 + k, 99.95 + k, 101 + k]);
+    const run = R => { const o = R.map(r => r[0]), h = R.map(r => r[1]), l = R.map(r => r[2]), c = R.map(r => r[3]);
+      return TA.candles(o, h, l, c).filter(x => x.k === 'sol3' || x.k === 'crow3').map(x => x.k + '@' + x.i).join(' '); };
+    eq(run(rows), 'sol3@22', '赤三兵');
+    /* 上下を逆さにすると黒三兵 */
+    return eq(run(rows.map(r => [200 - r[0], 200 - r[2], 200 - r[1], 200 - r[3]])), 'crow3@22', '黒三兵');
+  });
+  let pushHeal = '(未完了)';
+  {
+    const keep = {sup: pushSupported, call: pushCall, reg: pushReg, soon: pushSyncSoon, retry: pushRetry, relay: Store.get('relay', ''), push: Store.get('push', null),
+      list: Alerts.list, tomb: Alerts.tomb, st: Push.st, msg: Push.msg, info: Push.info, sent: Push.sent, sa: Store.get('alerts', null), sd: Store.get('alertdel', null)};
+    try{
+      const R1 = 'https://old-relay.example.workers.dev', R2 = 'https://ta-relay.example.workers.dev', calls = [];
+      let subd = null, n = 0, fail = null, soon = 0, retried = 0;
+      const mkSub = key => ({endpoint: 'https://fcm.googleapis.com/fcm/send/ep' + (++n), options: {applicationServerKey: new Uint8Array(key).buffer},
+        toJSON(){ return {endpoint: this.endpoint, keys: {p256dh: 'p', auth: 'a'}}; }, unsubscribe: async () => { calls.push('browser-unsub'); subd = null; return true; }});
+      pushSupported = () => true;
+      pushReg = async () => ({pushManager: {getSubscription: async () => subd,
+        subscribe: async o => { calls.push('subscribe:' + Array.from(o.applicationServerKey).join('.')); subd = mkSub(Array.from(o.applicationServerKey)); return subd; }}});
+      /* サーバーの鍵は 1.2.3(= AQID) */
+      pushCall = async (path, body, base) => {
+        const ep = body && body.sub ? body.sub.endpoint : body && body.endpoint;
+        calls.push(path + (ep ? ':' + ep.slice(-3) : '') + (base ? '@' + (base === R1 ? 'R1' : base === R2 ? 'R2' : '?') : ''));
+        if(fail === path) throw pushErr('net', 'x');
+        return path === 'key' ? {ok: true, key: 'AQID'} : path === 'sub' ? {ok: true, n: body.alerts.length}
+          : path === 'status' ? {ok: true, registered: true, n: 1, cron: null} : {ok: true};
+      };
+      pushSyncSoon = () => { soon++; };
+      pushRetry = () => { retried++; };
+      Alerts.list = [{id: 990031, code: '7203', kind: 'gc', v: null, on: true, hit: 0, at: 1}];
+      /* この端末の登録(あて先 ep1)を key の鍵で作ってあり、relay に預けたと覚えている、という状態にします */
+      const reset = (key, relay, ep) => {
+        calls.length = 0; n = 0; subd = mkSub(key); fail = null; soon = 0; retried = 0;
+        Store.set('relay', R2); Store.set('push', {on: 1, relay, ep: ep || subd.endpoint});
+        Push.st = 'on'; Push.msg = ''; Push.info = {registered: false, n: 0, cron: null}; Push.sent = JSON.stringify(pushAlerts()); Push.needKey = false; Push.tries = 0; Push.busy = false;
+      };
+      const R = [];
+      /* 1) サーバーに登録が無い(KV を作り直した)。鍵が違うので、登録を作り直してから預け、前のあて先は外す */
+      reset([9, 9, 9], R2);
+      R.push([await pushSync(true), calls.join(' '), Push.saved().ep.slice(-3), Push.info.registered].join('|'));
+      /* 2) 鍵が同じなら、作り直さずに預け直すだけ */
+      reset([1, 2, 3], R2);
+      R.push([await pushSync(true), calls.join(' '), Push.saved().ep.slice(-3)].join('|'));
+      /* 3) 中継サーバーが替わっていた(同期で届いた)。新しいほうの鍵で作り直して預け、前のサーバーからは外す */
+      reset([9, 9, 9], R1);
+      R.push([await pushSync(false), calls.join(' '), Push.saved().relay === R2, Push.saved().ep.slice(-3)].join('|'));
+      /* 4) ブラウザがあて先を作り直していた。覚えているあて先を替え、前のあて先は外す */
+      reset([1, 2, 3], R2, 'https://fcm.googleapis.com/fcm/send/old');
+      Push.sent = '';
+      R.push([await pushSync(false), calls.join(' '), Push.saved().ep.slice(-3)].join('|'));
+      /* 5) 変わっていなければ、何も送らない */
+      reset([1, 2, 3], R2);
+      R.push([await pushSync(false), calls.join(' ')].join('|'));
+      /* 6) ほかの操作の最中なら、あとでやり直す(やめてしまわない) */
+      reset([1, 2, 3], R2);
+      Push.sent = ''; Push.busy = true;
+      R.push([await pushSync(false), calls.join(' '), soon].join('|'));
+      Push.busy = false;
+      /* 7) つながらなかったら、預けたことにせず、やり直しを予約して、そのことを言う。つながれば預かり、文は消える */
+      reset([1, 2, 3], R2);
+      Push.sent = ''; fail = 'sub';
+      const bad = await pushSync(false), badMsg = /まだ中継サーバーに預けられていません/.test(Push.msg), badSent = Push.sent;
+      fail = null;
+      R.push([bad, badMsg, badSent === '', retried, await pushSync(false), Push.msg === '', Push.sent !== ''].join('|'));
+      /* 8) 開いたときに1度、鍵が合っているかを確かめる */
+      reset([1, 2, 3], R2);
+      pushInit();
+      await new Promise(r => setTimeout(r, 30));
+      R.push(calls.join(' '));
+      /* 9) やり直しは、間をあけて6回まで */
+      Push.tries = 0; clearTimeout(Push.timer); Push.timer = null;
+      keep.retry();
+      const t1 = Push.tries === 1 && !!Push.timer;
+      clearTimeout(Push.timer); Push.timer = null; Push.tries = 6;
+      keep.retry();
+      R.push([t1, Push.tries, Push.timer === null].join('|'));
+      /* 10) 同期で、ほかの端末が消したアラートが届いたら、サーバーに預けた条件も直す */
+      soon = 0;
+      await mergeSync({kind: 'ta-tool-sync', v: 1, at: Date.now(), favs: {}, hist: {}, alerts: {990031: {at: Date.now() - 1000, d: 1}}});
+      R.push([Alerts.list.some(a => a.id === 990031), soon].join('|'));
+      /* 11) 貼ってある worker.js が古い版(ver 1)なら、新しい版があると知らせる。同じ版なら言わない */
+      const verNote = () => /worker\.js に、新しい版があります/.test($('#pushMsg').textContent);
+      reset([1, 2, 3], R2);
+      await pushSync(true);
+      const oldVer = Push.ver + '/' + verNote();
+      const keepCall = pushCall;
+      pushCall = async (path, body, base) => (path === 'key' ? {ok: true, key: 'AQID', ver: PUSH_WORKER_VER} : keepCall(path, body, base));
+      reset([1, 2, 3], R2);
+      await pushSync(true);
+      R.push(oldVer + '|' + Push.ver + '/' + verNote());
+      pushCall = keepCall;
+      const want = [
+        'true|key browser-unsub subscribe:1.2.3 sub:ep2 unsub:ep1@R2|ep2|true',
+        'true|key sub:ep1|ep1',
+        'true|key browser-unsub subscribe:1.2.3 sub:ep2 unsub:ep1@R1|true|ep2',
+        'true|sub:ep1 unsub:old@R2|ep1',
+        'false|',
+        'false||1',
+        'false|true|true|1|true|true|true',
+        'status:ep1 key sub:ep1',
+        'true|7|true',
+        'false|1',
+        '1/true|' + PUSH_WORKER_VER + '/false'];
+      const i = R.findIndex((x, k) => x !== want[k]);
+      pushHeal = i < 0 && R.length === want.length ? true : `${i + 1}番目: ${R[i]}(正しくは ${want[i]})`;
+    }catch(e){ pushHeal = (e && e.message) || String(e); }
+    finally{
+      pushSupported = keep.sup; pushCall = keep.call; pushReg = keep.reg; pushSyncSoon = keep.soon; pushRetry = keep.retry;
+      Store.set('relay', keep.relay);
+      if(keep.push === null) Store.del('push'); else Store.set('push', keep.push);
+      Alerts.list = keep.list; Alerts.tomb = keep.tomb; delete Alerts.tomb['990031'];
+      if(keep.sa === null) Store.del('alerts'); else Store.set('alerts', keep.sa);
+      if(keep.sd === null) Store.del('alertdel'); else Store.set('alertdel', keep.sd);
+      Push.st = keep.st; Push.msg = keep.msg; Push.info = keep.info; Push.sent = keep.sent; Push.needKey = false; Push.tries = 0; Push.busy = false; Push.ver = 0;
+      clearTimeout(Push.timer); Push.timer = null;
+      renderAlerts(); renderPush();
+    }
+  }
+  test('プッシュ: 鍵が変わった・中継サーバーが替わった・あて先が替わったときは登録を作り直す。預けそこねたら、あとでやり直す', () => pushHeal);
+  test('株価: Yahoo が今日の分を別の行で返しても、最後に余分な足を立てない(日足は同じ日、週足・月足は同じ週・月をまとめる)', () => {
+    const bar = (y, mo, d, o, h, l, c, v) => ({t: new Date(y, mo - 1, d, 9), o, h, l, c, v, y, mo, d, hh: 9, mi: 0, k: `${y}${String(mo).padStart(2, '0')}${String(d).padStart(2, '0')}`});
+    const show = B => B.map(b => `${b.k}:${b.o}/${b.h}/${b.l}/${b.c}/${b.v}`).join(' ');
+    /* 日足: 12/10 の行が2つ。あとの行(出来高の多いほう)を使います */
+    const D = [bar(2026, 12, 8, 1, 2, 0, 1, 10), bar(2026, 12, 9, 2, 3, 1, 2, 10), bar(2026, 12, 10, 3, 4, 2, 3, 10), bar(2026, 12, 10, 3, 5, 2, 4, 12)];
+    eq(mergeSamePeriod(D, '1d') + '|' + show(D), '1|20261208:1/2/0/1/10 20261209:2/3/1/2/10 20261210:3/5/2/4/12', '日足');
+    /* 週足: 12/7(月)の週の足のあとに、12/10(木)だけの行 */
+    const W = [bar(2026, 11, 23, 1, 2, 0, 1, 10), bar(2026, 11, 30, 2, 3, 1, 2, 10), bar(2026, 12, 7, 3, 4, 2, 3, 10), bar(2026, 12, 10, 3.5, 6, 1.5, 5, 4)];
+    eq(mergeSamePeriod(W, '1wk') + '|' + show(W), '1|20261123:1/2/0/1/10 20261130:2/3/1/2/10 20261207:3/6/1.5/5/14', '週足');
+    /* 月足: 12/1 の足のあとに、12/10 だけの行 */
+    const M = [bar(2026, 10, 1, 1, 2, 0, 1, 10), bar(2026, 11, 2, 2, 3, 1, 2, 10), bar(2026, 12, 1, 3, 4, 2, 3, 10), bar(2026, 12, 10, 3, 3.5, 2.5, 3.2, 1)];
+    eq(mergeSamePeriod(M, '1mo') + '|' + show(M), '1|20261001:1/2/0/1/10 20261102:2/3/1/2/10 20261201:3/4/2/3.2/11', '月足');
+    /* ふつうの並び・分足は触りません */
+    const N = [bar(2026, 12, 8, 1, 2, 0, 1, 10), bar(2026, 12, 9, 2, 3, 1, 2, 10), bar(2026, 12, 10, 3, 4, 2, 3, 10)];
+    eq(mergeSamePeriod(N, '1d') + '|' + N.length, '0|3', 'ふつうの日足');
+    const I = [bar(2026, 12, 10, 1, 2, 0, 1, 10), bar(2026, 12, 10, 2, 3, 1, 2, 10), bar(2026, 12, 10, 3, 4, 2, 3, 10)];
+    return eq(mergeSamePeriod(I, '5m') + '|' + I.length, '0|3', '分足');
+  });
+
   tgroup('チャートパターン(v71)');
   /* 判定の範囲は「自動」で試します(使っている人が選んだ範囲は、v72 の試験のあとで戻します) */
   var patSpanKeep = patSpan, patRangeKeep = patRange;
@@ -32780,7 +33394,7 @@ $('#histBtn').addEventListener('click', () => {
 
 /* 売買ルールの通し成績(v79) */
 $('#btBtn').addEventListener('click', () => {
-  try { Bt.res = runBacktest(); Bt.key = btKey(); Bt.sel = ''; renderBacktest(); }
+  try { Bt.res = runBacktest(); Bt.key = btKey(); Bt.data = btData(); Bt.sel = ''; renderBacktest(); }
   catch(e){ Bt.res = null; $('#btBody').innerHTML = `<p class="qsrc">${esc(e.message, 90)}</p>`; }
 });
 const btPick = e => {
@@ -32814,12 +33428,13 @@ $('#relaySave').addEventListener('click', async () => {
   try{
     await testRelay(v);
     /* 中継サーバーを替えたら、前のサーバーに預けたアラートは外します(前のサーバーが鳴らし続けないように) */
-    const ps = Push.saved();
-    if(ps && ps.relay && ps.relay !== v) await pushDisable(true).catch(() => {});
+    const ps = Push.saved(), offPush = !!(ps && ps.relay && ps.relay !== v);
+    if(offPush) await pushDisable(true).catch(() => {});
     Store.set('relay', v);
     markPref('relay');
     relayStatus('つながりました。これ以降、株価・ニュース・空売り・信用の取得はここを通ります。'
-      + 'Googleドライブ同期を使っていれば、もう一方の端末にもこの設定が届きます。', 'ok');
+      + 'Googleドライブ同期を使っていれば、もう一方の端末にもこの設定が届きます。'
+      + (offPush ? '<br>中継サーバーが替わったので、「閉じていても通知する」は切りました。使うときは、もう一度「入にする」を押してください。' : ''), 'ok');
   }catch(e){
     relayStatus('つながりませんでした(' + esc(e.message, 60) + ')。'
       + 'デプロイ直後は数十秒かかることがあります。保存はしていません。', 'err');
@@ -32961,7 +33576,8 @@ $('#riskCard').addEventListener('input', e => {
   if(!e.target.closest('input')) return;
   const q = Risk.read(), s = Risk.saved();
   /* 失ってよい金額と売買の単位は、次に開いたときも同じにします */
-  if(e.target.id === 'rkRisk') Store.set('risk', Object.assign(s, {amt: isNum(q.risk) && q.risk > 0 ? q.risk : null}));
+  /* 空にしたら忘れます。読めない文字の途中(「3ま」など)では、覚えている額を消しません */
+  if(e.target.id === 'rkRisk' && (isNum(q.risk) || String(e.target.value).trim() === '')) Risk.amtSave(shownCurrency(), q.risk);
   if(e.target.id === 'rkUnit' && isNum(q.unit) && q.unit >= 1) Store.set('risk', Object.assign(s, {[Risk.unitKind()]: Math.floor(q.unit)}));
   renderRisk();
 });

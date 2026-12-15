@@ -110,6 +110,14 @@ const dataOf = v => ({json: () => { if (typeof v === 'string') return JSON.parse
     const noAt = boot({has: [{tag: 'a11', data: null}]});
     await noAt.fire('push', {data: dataOf({b: 'x', tag: 'a11'})});
     eq(noAt.shown[0].o.renotify, true, '時刻の分からない通知');
+    /* テスト通知(印 test)と、印の無い通知(push)は、続けて届いても鳴らす。
+       鳴らさないと、2回目のテスト通知が音もなく入れ替わり、届いていないように見えます */
+    const again = boot({has: [{tag: 'test', data: {at: now - 60 * 1000}}]});
+    await again.fire('push', {data: dataOf({b: 'テスト', tag: 'test'})});
+    eq(again.shown[0].o.renotify, true, '2回目のテスト通知');
+    const plain = boot({has: [{tag: 'push', data: {at: now - 60 * 1000}}]});
+    await plain.fire('push', {data: dataOf({b: 'x'})});
+    eq(plain.shown[0].o.renotify, true, '印の無い通知');
   });
 
   await test('プッシュ: 出ている通知を調べられない端末でも、通知は出す', async () => {
