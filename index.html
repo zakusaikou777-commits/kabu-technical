@@ -1230,6 +1230,7 @@ table.tftab td.tfv{font-weight:700;text-align:left}
         棒をダブルタップするとそのパネルだけ元に戻ります。ここでの設定は端末ごとに保存されます。</p>
     </details>
     <p class="hint"><b>指で左右になぞると時間軸が動きます</b>(上下は画面のスクロール)。
+      <b>右端まで来てから、もう一度左へなぞると、最新の足を画面の真ん中まで持ってこられます</b>(▶ をもう一度押しても同じ)。
       指を止めるとその日の値を表示。<b>2本指を横に広げると期間、縦に広げると価格の幅、
       斜めに広げると両方</b>が変わります(指を置いた場所を中心に広がります)。
       ダブルタップで元に戻ります。
@@ -2081,7 +2082,7 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v83';
+const APP_VER = 'v84';
 const APP_DATE = '2026-12-21';
 
 /* ============================================================
@@ -4745,6 +4746,24 @@ function viewAbout(u, frac, nn){
 /* 表示できる本数の上限(clampView と同じ) */
 const maxBarCount = () => state.raw.bars.length + futureSlots();
 
+/* ---- 右の空き ----------------------------------------------------------
+   「一番右端のを、見やすいように真ん中に持っていって拡大したい」。
+   最新の足は、いつも右端に張り付いていました(一目の雲・決算の印のぶんを除く)。
+   右端の足は画面の縁にあって見づらく、そこで広げると、指より右の足は外へ
+   出ていきます。最新の足を幅の真ん中まで引いてこられるように、右に空きを
+   作れるようにします。空きは最大で幅の半分(最新の足が真ん中)までです。 */
+/* n 本ぶんの幅で、最新の足の右に空けてよい枠の数 */
+const rightRoomCap = n => Math.floor(n / 2);
+/* いま最新の足の右にある枠の数(雲・決算の印のぶんも数えます) */
+const rightRoom = () => Math.max(0, state.i1 - (state.raw.bars.length - 1));
+/* 最新の足が右端に着いている(これより右へ動かすと空きができる)かどうか */
+const atRightEdge = () => state.i1 >= state.raw.bars.length - 1 + futureSlots();
+/* 拡大縮小では、空きを広げません。最新の足(の中心)が、いまより左へ行かないところまでです。
+   rightShare … 最新の足の中心より右が、幅に占める割合。空きが無ければ 0
+   zoomRoom   … その割合のまま nn 本にしたときに、空けてよい枠の数 */
+const rightShare = () => state.i1 > state.raw.bars.length - 1 + futureSlots() ? (rightRoom() + 0.5) / barCount() : 0;
+const zoomRoom = (share, nn) => share > 0 ? Math.max(0, Math.floor(nn * share - 0.5 + 1e-9)) : 0;
+
 /* 価格の軸は、値幅の上下に 6% ずつ余白を取ります */
 const Y_PAD = 0.06;
 /* 縦の拡大の中心をずらせる幅。拡大した窓が、拡大していないときの表示
@@ -7109,6 +7128,9 @@ function showTip(i, X, Y){
     });
   }
 
+  /* 最新の足より右(空き)で、出す値が何も無いときは、吹き出しを出しません。
+     「先行(12本先)」とだけ書いた空の箱が出ていました(十字の線は残します) */
+  if(!b && !extra.length){ hideTip(); return; }
   const dateStr = b ? fmtStamp(b)
                     : '先行(' + (i - state.raw.bars.length + 1) + '本先)';
   tip.innerHTML = `<div class="tdate">${dateStr}</div><div class="twrap">${rows.join('')}`
@@ -29725,6 +29747,325 @@ async function runSelfTestsInner(){
       } finally { backView(v); }
     });
   }
+  /* ---- v84: 右の空き(最新の足を、画面の真ん中まで持ってこられる) ---- */
+  {
+    const keepView = () => ({i0: state.i0, i1: state.i1, yz: state.yZoom, yp: state.yPan, hv: state.hover});
+    const quiet = () => { drag = null; endTouchDrag(); pinch = null; wheelZoom = null; wheelPan = null; wheelPanAcc = 0; };
+    const show = () => { renderBase(); paint(); renderNavPos(); };
+    const backView = v => {
+      state.i0 = v.i0; state.i1 = v.i1; state.yZoom = v.yz; state.yPan = v.yp; state.hover = v.hv;
+      quiet(); clampView(); show();
+    };
+    const nbOf = () => state.raw.bars.length;
+    const gapNow = () => state.i1 - (nbOf() - 1);                        /* 最新の足の右にある枠の数 */
+    const lastAt = () => (nbOf() - 1 - state.i0 + 0.5) / barCount();     /* 最新の足の中心の横位置(0〜1) */
+    const pct = () => (lastAt() * 100).toFixed(1) + '%';
+    /* 右端に着いている(空きが無い) */
+    const isPinned = () => state.i1 === nbOf() - 1 + futureSlots();
+    /* 空けられるだけ空けた(最新の足が真ん中) */
+    const capNow = () => Math.max(futureSlots(), rightRoomCap(barCount()));
+    const isCentred = () => { const n = barCount(), a = lastAt(); return gapNow() === capNow() && a >= 0.5 - 0.5 / n - 1e-9 && a <= 0.5 + 1e-9; };
+    /* 最新の足が右端に着いた、ふつうの表示(n 本) */
+    const pinnedView = n => {
+      state.yZoom = 1; state.yPan = 0; state.hover = -1; quiet();
+      state.i1 = nbOf() - 1; state.i0 = state.i1 - n + 1; clampView(0);
+      state.i1 = nbOf() - 1 + futureSlots(); state.i0 = state.i1 - n + 1; clampView(0);
+      show();
+    };
+    /* 右端から back 本だけ昔を見ている表示 */
+    const histView = (n, back) => {
+      state.yZoom = 1; state.yPan = 0; state.hover = -1; quiet();
+      state.i1 = nbOf() - 1 - back; state.i0 = state.i1 - n + 1; clampView(0);
+      show();
+    };
+    /* 右端から、さらに k 枠ぶん左へ引いた表示(k を省くと、引けるだけ) */
+    const gapView = (n, k) => { pinnedView(n); const d = k === undefined ? n : k; state.i0 += d; state.i1 += d; clampView(); show(); };
+    const snap = (x, y) => { const r = cv.getBoundingClientRect(); return [Math.round(r.left + x) - r.left, Math.round(r.top + y) - r.top]; };
+    const wheelAt = (x, y, dy, more) => {
+      const r = cv.getBoundingClientRect();
+      cv.dispatchEvent(new WheelEvent('wheel', Object.assign({deltaX: 0, deltaY: dy, clientX: r.left + x,
+        clientY: r.top + y, bubbles: true, cancelable: true}, more || {})));
+    };
+    /* 横に並べた2本の指。真ん中が (x, y)、間隔が d */
+    const fingers = (x, y, d) => {
+      const r = cv.getBoundingClientRect(), X = r.left + x, Y = r.top + y;
+      return [{clientX: X - d / 2, clientY: Y}, {clientX: X + d / 2, clientY: Y}];
+    };
+    /* マウスや指の通知。番号は、本物のマウス・指とぶつからないものにします
+       (本物の番号だと、キャンバスがそのポインタをつかんだままになります) */
+    const ptr = (type, x, y, kind) => {
+      const r = cv.getBoundingClientRect();
+      cv.dispatchEvent(new PointerEvent(type, {clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true,
+        pointerId: kind === 'mouse' ? 7001 : 7002, pointerType: kind, isPrimary: true, button: 0,
+        buttons: type === 'pointerup' ? 0 : 1}));
+    };
+    /* 横へ dx だけ引いて離す(mouse = ドラッグ、touch = 指1本でなぞる)。左へ引くなら dx は負 */
+    const pull = (kind, dx) => {
+      const p = panel('main'), y = p.y + p.h * 0.5, x0 = p.x + p.w * (dx < 0 ? 0.95 : 0.05);
+      ptr('pointerdown', x0, y, kind);
+      for(let k = 1; k <= 12; k++) ptr('pointermove', x0 + dx * k / 12, y, kind);
+      ptr('pointerup', x0 + dx, y, kind);
+      drag = null; endTouchDrag();
+    };
+
+    test('最新の足を、幅の真ん中まで持ってこられる(それより左へは行かない)', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        for(const n of [20, 21, 61, 120, 200]){
+          pinnedView(n);
+          if(!isPinned() || barCount() !== n) errs.push(`${n}本: はじめの表示が右端に着いていない`);
+          /* 幅いっぱいぶん左へ引く */
+          state.i0 += n; state.i1 += n; clampView();
+          if(barCount() !== n) errs.push(`${n}本: 本数が ${barCount()} になった`);
+          if(!isCentred()) errs.push(`${n}本: 最新の足が ${pct()}(右の枠 ${gapNow()})`);
+          /* いまある空きは、描き直し(何も指定しない呼び方)では変わらない */
+          const g = gapNow();
+          clampView(); clampView();
+          if(gapNow() !== g || barCount() !== n) errs.push(`${n}本: 呼び直しただけで右の枠が ${g} → ${gapNow()}`);
+          /* 空きを作らない指定なら、右端へ戻る */
+          clampView(0);
+          if(!isPinned() || barCount() !== n) errs.push(`${n}本: 空きなしの指定で右端へ戻らない(右の枠 ${gapNow()})`);
+          /* 数を渡したら、その数まで */
+          state.i0 += n; state.i1 += n; clampView(7);
+          if(gapNow() !== Math.max(futureSlots(), 7)) errs.push(`${n}本: 7枠までの指定で右の枠 ${gapNow()}`);
+          /* 空きの途中にいるときも、そのまま残る */
+          clampView();
+          if(gapNow() !== Math.max(futureSlots(), 7)) errs.push(`${n}本: 途中の空きが残らない(${gapNow()})`);
+        }
+        if(rightRoomCap(40) !== 20 || rightRoomCap(41) !== 20) errs.push('空けてよい枠の数が、幅の半分ではない');
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    for(const [kind, label] of [['mouse', 'ドラッグ'], ['touch', '指1本でなぞる']]){
+      test(label + ': 途中の足から引くと右端で止まり、右端からもう一度引くと空きへ入る', () => {
+        const v = keepView();
+        try{
+          const errs = [];
+          histView(120, 30);
+          const w = panel('main').w;
+          pull(kind, -w * 0.9);                  /* 右端まで(30本ぶん)より、ずっと長く引く */
+          if(!isPinned()) errs.push(`1回目: 右端で止まっていない(右の枠 ${gapNow()})`);
+          if(barCount() !== 120) errs.push(`1回目: 本数が ${barCount()} になった`);
+          pull(kind, -w * 0.25);                 /* もう一度。幅の25% = 30本ぶん */
+          const g2 = gapNow() - futureSlots();
+          if(!(g2 >= 20 && g2 <= 40)) errs.push(`2回目: 空きが ${g2}枠(30枠ぶん引いた)`);
+          pull(kind, -w * 0.9);
+          if(!isCentred()) errs.push(`3回目: 真ん中で止まっていない(${pct()}、右の枠 ${gapNow()})`);
+          if(barCount() !== 120) errs.push(`3回目: 本数が ${barCount()} になった`);
+          pull(kind, w * 0.25);                  /* 右へ引くと、空きが詰まる */
+          const g4 = gapNow() - futureSlots();
+          if(!(g4 >= 20 && g4 <= 40)) errs.push(`右へ戻した: 空きが ${g4}枠`);
+          pull(kind, w * 0.9);                   /* さらに右へ: 昔の足へ */
+          if(!(gapNow() < 0)) errs.push(`右へ引いても昔の足へ行かない(右の枠 ${gapNow()})`);
+          return eq(errs.join(' / '), '');
+        } finally { backView(v); }
+      });
+    }
+    test('▶ は右端で止まり、もう一度押すと最新の足が真ん中に来る。そこで押せなくなる', () => {
+      const v = keepView();
+      try{
+        const errs = [], nx = $('#navNext'), pv = $('#navPrev');
+        histView(120, 30);
+        nx.click();
+        if(!isPinned()) errs.push(`1回目: 右端で止まっていない(右の枠 ${gapNow()})`);
+        if(nx.disabled) errs.push('右端に着いただけで ▶ が押せなくなった');
+        nx.click();
+        if(!isCentred()) errs.push(`2回目: 最新の足が ${pct()}(右の枠 ${gapNow()})`);
+        if(!nx.disabled) errs.push('真ん中まで来たのに ▶ が押せる');
+        if(barCount() !== 120) errs.push(`本数が ${barCount()} になった`);
+        pv.click();
+        if(!isPinned()) errs.push(`◀ で右端へ戻らない(右の枠 ${gapNow()})`);
+        if(nx.disabled) errs.push('右端へ戻ったのに ▶ が押せない');
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('横スクロールも、ひと続きは右端で止まり、間を空けてもう一度で空きへ入る', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        histView(120, 30);
+        const p = panel('main'), [x, y] = snap(p.x + p.w * 0.5, p.y + p.h * 0.5), bw = barW(p);
+        for(let k = 0; k < 40; k++) wheelAt(x, y, 0, {deltaX: bw * 2});        /* 80本ぶん、続けて */
+        if(!isPinned()) errs.push(`続けて送った: 右端で止まっていない(右の枠 ${gapNow()})`);
+        wheelPan.t -= 1000;                                                    /* 1秒あいた */
+        for(let k = 0; k < 10; k++) wheelAt(x, y, 0, {deltaX: bw * 2});        /* 20本ぶん */
+        const g = gapNow() - futureSlots();
+        if(!(g >= 18 && g <= 22)) errs.push(`間を空けてもう一度: 空きが ${g}枠(20枠ぶん送った)`);
+        for(let k = 0; k < 40; k++) wheelAt(x, y, 0, {deltaX: bw * 2});
+        if(!isCentred()) errs.push(`送りきった: ${pct()}(右の枠 ${gapNow()})`);
+        if(barCount() !== 120) errs.push(`本数が ${barCount()} になった`);
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('拡大縮小では、右に空きはできない(ホイール・2本指・キー)', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        const key = k => cv.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
+        /* 右端に着いたまま、真ん中にカーソルを置いて縮小 */
+        pinnedView(80);
+        const p = panel('main'), [x, y] = snap(p.x + p.w * 0.5, p.y + p.h * 0.5);
+        for(let k = 0; k < 5; k++) wheelAt(x, y, 100);
+        if(!(barCount() > 80)) errs.push('ホイール: 縮小していない');
+        if(!isPinned()) errs.push(`ホイールで縮小: 右の枠 ${gapNow()}`);
+        /* 2本指でつまんで縮める */
+        pinnedView(80);
+        pinchStart(fingers(x, y, 180)); pinchMove(fingers(x, y, 120)); pinchMove(fingers(x, y, 60)); pinch = null;
+        if(!(barCount() > 80)) errs.push('2本指: 縮小していない');
+        if(!isPinned()) errs.push(`2本指で縮小: 右の枠 ${gapNow()}`);
+        /* 2本指のまま左へずらす(右端からは動かない)、右へずらす(昔の足へ動く) */
+        pinnedView(80);
+        const i0 = state.i0;
+        pinchStart(fingers(x, y, 60)); pinchMove(fingers(x - 40, y, 60)); pinchMove(fingers(x - 100, y, 60)); pinch = null;
+        if(!isPinned() || state.i0 !== i0) errs.push(`2本指で左へ: 右の枠 ${gapNow()}`);
+        pinchStart(fingers(x, y, 60)); pinchMove(fingers(x + 60, y, 60)); pinch = null;
+        if(!(state.i0 < i0)) errs.push('2本指で右へずらしても動かない');
+        /* キー */
+        pinnedView(80);
+        key('-');
+        if(!(barCount() > 80)) errs.push('キー「-」: 縮小していない');
+        if(!isPinned()) errs.push(`キー「-」: 右の枠 ${gapNow()}`);
+        pinnedView(80);
+        key('ArrowRight');
+        if(!isPinned()) errs.push(`キー「→」: 右の枠 ${gapNow()}`);
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('真ん中に置いた最新の足は、その上で拡大・縮小しても、そこに残る(ホイール・2本指)', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        /* 最新の足が、はじめの位置 a0 から足1本半ぶんより動いていないか(幅の広いほうの足で数えます) */
+        const moved = (a0, n0) => Math.abs(lastAt() - a0) > 1.5 / Math.min(n0, barCount()) + 1e-9;
+        const lastX = () => { const p = panel('main'); return snap(xAt(p, nbOf() - 1), p.y + p.h * 0.5); };
+        /* ホイール */
+        gapView(120);
+        let a0 = lastAt(), [x, y] = lastX();
+        for(let k = 0; k < 6; k++) wheelAt(x, y, -100);
+        if(!(barCount() < 120)) errs.push('ホイール: 拡大していない');
+        if(moved(a0, 120)) errs.push(`ホイールで拡大: ${(a0 * 100).toFixed(1)}% → ${pct()}(${barCount()}本)`);
+        wheelZoom = null;
+        let n1 = barCount(); a0 = lastAt(); [x, y] = lastX();
+        for(let k = 0; k < 10; k++) wheelAt(x, y, 100);
+        if(!(barCount() > 120)) errs.push('ホイール: 縮小していない');
+        if(moved(a0, n1)) errs.push(`ホイールで縮小: ${(a0 * 100).toFixed(1)}% → ${pct()}(${barCount()}本)`);
+        /* 2本指 */
+        gapView(120);
+        a0 = lastAt(); [x, y] = lastX();
+        pinchStart(fingers(x, y, 60)); pinchMove(fingers(x, y, 120)); pinchMove(fingers(x, y, 180)); pinch = null;
+        if(!(barCount() < 120)) errs.push('2本指: 拡大していない');
+        if(moved(a0, 120)) errs.push(`2本指で拡大: ${(a0 * 100).toFixed(1)}% → ${pct()}(${barCount()}本)`);
+        n1 = barCount(); a0 = lastAt(); [x, y] = lastX();
+        pinchStart(fingers(x, y, 180)); pinchMove(fingers(x, y, 120)); pinchMove(fingers(x, y, 45)); pinch = null;
+        if(!(barCount() > 120)) errs.push('2本指: 縮小していない');
+        if(moved(a0, n1)) errs.push(`2本指で縮小: ${(a0 * 100).toFixed(1)}% → ${pct()}(${barCount()}本)`);
+        /* 空きの上(最新の足より右)にカーソルや指を置いて拡大しても、最新の足は左へ行かない
+           = 空きは、拡大では広がらない */
+        for(const how of ['wheel', 'pinch']){
+          gapView(120, 30);
+          const p = panel('main'), b0 = lastAt(), [gx, gy] = snap(p.x + p.w * 0.92, p.y + p.h * 0.5);
+          if(how === 'wheel') for(let k = 0; k < 4; k++) wheelAt(gx, gy, -100);
+          else { pinchStart(fingers(gx, gy, 60)); pinchMove(fingers(gx, gy, 120)); pinchMove(fingers(gx, gy, 150)); pinch = null; }
+          if(!(barCount() < 120)) errs.push(`空きの上(${how}): 拡大していない`);
+          if(lastAt() < b0 - 1e-9) errs.push(`空きの上で拡大(${how}): 最新の足が ${(b0 * 100).toFixed(1)}% → ${pct()} へ動いて、空きが広がった`);
+          if(lastAt() > b0 + 1.5 / barCount()) errs.push(`空きの上で拡大(${how}): 最新の足が ${(b0 * 100).toFixed(1)}% → ${pct()} へ離れた`);
+        }
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('データを取り直して足が減っても右に空きはできず、足が増えても空きはそのまま残る', () => {
+      const v = keepView(), raw0 = state.raw;
+      try{
+        const errs = [], nb = raw0.bars.length;
+        /* 右端に着いた表示のまま、足が30本減って返ってきた(分足で古い日が落ちたとき) */
+        pinnedView(100);
+        let keep = {i0: state.i0, i1: state.i1, grew: -30, room: rightRoom()};
+        state.raw = Object.assign({}, raw0, {bars: raw0.bars.slice(30)});
+        keepViewAfterReload(keep);
+        if(!isPinned()) errs.push(`足が減った: 右の枠 ${gapNow()}`);
+        if(barCount() !== 100) errs.push(`足が減った: ${barCount()}本になった`);
+        /* 10枠の空きがある表示で、足が3本増えて返ってきた */
+        state.raw = Object.assign({}, raw0, {bars: raw0.bars.slice(0, nb - 3)});
+        state.i1 = nbOf() - 1 + futureSlots() + 10; state.i0 = state.i1 - 99; clampView();
+        const g0 = gapNow(), first = state.raw.bars[state.i0];
+        keep = {i0: state.i0, i1: state.i1, grew: 3, room: rightRoom()};
+        state.raw = raw0;
+        keepViewAfterReload(keep);
+        if(gapNow() !== g0) errs.push(`足が増えた: 右の枠 ${g0} → ${gapNow()}`);
+        if(state.raw.bars[state.i0] === first) errs.push('足が増えた: 新しい足のぶんだけ右へずれていない');
+        if(barCount() !== 100) errs.push(`足が増えた: ${barCount()}本になった`);
+        return eq(errs.join(' / '), '');
+      } finally { state.raw = raw0; backView(v); }
+    });
+    test('右の空きは、描き直し・タブでは消えず、「最新」・ダブルタップで右端へ戻る', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        gapView(120);
+        const g = gapNow();
+        redraw();
+        if(gapNow() !== g || barCount() !== 120) errs.push(`描き直し: 右の枠 ${g} → ${gapNow()}`);
+        const keepL = Tabs.list, keepA = Tabs.active;
+        try{
+          Tabs.list = [{id: 1, label: 'A', symbol: 'A', interval: '1d', range: '1y', i0: 0, i1: 0, toggles: {}, compare: []}];
+          Tabs.active = 0;
+          Tabs.snapshot();
+          const t = Tabs.list[0];
+          if(t.i0 !== state.i0 || t.i1 !== state.i1) errs.push(`タブに覚えていない(${t.i0}〜${t.i1})`);
+        } finally { Tabs.list = keepL; Tabs.active = keepA; }
+        /* 空きの上に十字線を置いたとき、出す値が無ければ吹き出しは出さない(最新の足の上では出す) */
+        if(!state.toggles.vprofile && !state.toggles.ichimoku && !Compare.active.length && !Draw.open && !Draw.act){
+          state.hover = nbOf() + 5; paint();
+          if(tip.style.opacity !== '0') errs.push(`空きの上で、空の吹き出しが出た(${tip.textContent.trim().slice(0, 20)})`);
+          state.hover = nbOf() - 1; paint();
+          if(tip.style.opacity !== '1') errs.push('最新の足の上で、吹き出しが出ない');
+          state.hover = -1; paint();
+        }
+        $('#navEnd').click();
+        if(gapNow() > futureSlots()) errs.push(`「最新」: 右の枠 ${gapNow()}`);
+        gapView(120);
+        visibleDefault(); redraw();
+        if(!isPinned()) errs.push(`ダブルタップ: 右の枠 ${gapNow()}`);
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('一目の雲を出しているときは、雲のぶんより狭くならない(空きを作らない指定でも)', () => {
+      const v = keepView(), keepT = state.toggles.ichimoku;
+      try{
+        const errs = [], n = 120;
+        state.toggles.ichimoku = true;                 /* 描きません(枠の数だけを確かめます) */
+        state.i1 = nbOf() - 1 + 30; state.i0 = state.i1 - n + 1;
+        clampView(0);
+        const f = futureSlots();
+        if(!(f > 0)) errs.push('雲のぶんの枠が無い');
+        if(gapNow() !== f) errs.push(`空きを作らない指定: 右の枠 ${gapNow()}(雲のぶん ${f})`);
+        state.i0 += 80; state.i1 += 80; clampView();
+        if(gapNow() !== Math.max(futureSlots(), rightRoomCap(n))) errs.push(`引けるだけ引いた: 右の枠 ${gapNow()}`);
+        if(barCount() !== n) errs.push(`本数が ${barCount()} になった`);
+        return eq(errs.join(' / '), '');
+      } finally { state.toggles.ichimoku = keepT; backView(v); }
+    });
+    test('空きのある表示を、指標を全部出して描ける。空きの上に十字線を置いても落ちない', () => {
+      const v = keepView(), keepT = Object.assign({}, state.toggles), keepInd = state.ind;
+      try{
+        const errs = [];
+        Object.keys(state.toggles).forEach(k => state.toggles[k] = true);
+        state.ind = recompute();
+        const nb = nbOf();
+        state.i1 = nb - 1 + 40; state.i0 = state.i1 - 79;
+        redraw();
+        if(gapNow() !== 40 || barCount() !== 80) errs.push(`表示が ${barCount()}本、右の枠 ${gapNow()}`);
+        for(const h of [nb - 1, nb, nb + 20, state.i1]){ state.hover = h; paint(); }
+        state.hover = -1; paint();
+        return eq(errs.join(' / '), '');
+      } finally {
+        Object.assign(state.toggles, keepT); state.ind = keepInd;
+        state.i0 = v.i0; state.i1 = v.i1; state.hover = v.hv; quiet();
+        redraw(); renderNavPos();
+      }
+    });
+  }
   test('右クリックでパンを始めない', () => {
     const keep = drag;
     try{
@@ -31394,22 +31735,31 @@ function resolveFit(){
   state.i1 = nb - 1 + future;
   state.i0 = Math.max(0, nb - n);
 }
-function clampView(){
+/* room: 最新の足の右に空けてよい枠の数。
+     省略 … 幅の半分まで(いまある空きは、そのまま残します)
+     0    … 空きを作らない(右端で止める。v83 までの動き)
+     数   … その数まで(「空きを、いまより広げない」ときに使います)
+   どれも、雲・決算の印のぶん(futureSlots)より狭くはなりません。
+   空きを広げてよいのは、右端からもう一度引いたとき(なぞる・ドラッグ・▶)だけです。
+   拡大縮小や、データの取り直しでは広げません(呼ぶ側が room を渡します) */
+function clampView(room){
   const nb = state.raw.bars.length;
   const future = futureSlots();
-  const maxI = nb - 1 + future;
+  const stdI = nb - 1 + future;           /* 空きを作らないときの右端 */
   /* A reversed window means nothing anywhere, and clamp() only ever fixed the
      width — leaving i0 > i1, which made the Fibonacci scan find no bars and
      hand NaN to the canvas. The self-test only checked that nothing threw. */
   if(state.i1 < state.i0){ const t = state.i0; state.i0 = state.i1; state.i1 = t; }
-  let n = clamp(state.i1 - state.i0 + 1, 20, maxI + 1);
+  let n = clamp(state.i1 - state.i0 + 1, 20, stdI + 1);
+  const cap = Math.max(future, rightRoomCap(n));
+  const maxI = nb - 1 + (room === undefined ? cap : clamp(Math.round(+room || 0), future, cap));
   if(state.i1 > maxI){ state.i1 = maxI; state.i0 = state.i1 - n + 1; }
   if(state.i0 < 0){ state.i0 = 0; state.i1 = Math.min(maxI, n - 1); }
   /* keep at least a few real bars on screen: panning into the projected
      cloud until the price panel was empty served no purpose */
   if(state.i0 > nb - 5){
     state.i0 = Math.max(0, nb - 5);
-    state.i1 = Math.min(maxI, state.i0 + n - 1);
+    state.i1 = Math.min(stdI, state.i0 + n - 1);
   }
 }
 
@@ -31825,7 +32175,7 @@ function onMove(e){
     if(shift !== 0){
       const n = state.i1 - state.i0;
       state.i0 += shift; state.i1 += shift;
-      clampView();
+      clampView(drag.free ? undefined : 0);
       if(state.i1 - state.i0 !== n){ /* hit an edge */ }
       drag.x = x;
       /* the ◀▶ buttons and the range readout are part of the view too —
@@ -31889,7 +32239,10 @@ cv.addEventListener('pointerdown', e => {
      離した通知がメニューに吸われるので、ボタンを押していないマウスの動きで
      チャートが流れ続けていました */
   if(e.button !== 0) return;
-  drag = {x: localX(e), active: true};
+  /* free: 右端に着いた状態から引きはじめたか。そのときだけ、右に空きを作れます。
+     途中の足から引いてきたときは、これまでどおり右端で止まります(止まらないと、
+     最新へ戻るたびに空きまで行き過ぎます)。もう一度引くと、空きへ入れます */
+  drag = {x: localX(e), active: true, free: !!state.raw && atRightEdge()};
   grabPointer(e.pointerId);
 });
 
@@ -31906,6 +32259,7 @@ cv.addEventListener('pointermove', e => {
       if(dx < TOUCH_SLOP && dy < TOUCH_SLOP) return;      /* not yet a direction */
       if(dx > dy){
         tdrag.mode = 'pan';
+        tdrag.free = atRightEdge();       /* マウスのドラッグと同じ(右端から引いたときだけ空きへ) */
         if(tholdTimer){ clearTimeout(tholdTimer); tholdTimer = null; }
         state.hover = -1; paint();
       } else {
@@ -31921,7 +32275,7 @@ cv.addEventListener('pointermove', e => {
       const shift = Math.round(-(x - tdrag.x) / barW(p));
       if(shift !== 0){
         state.i0 += shift; state.i1 += shift;
-        clampView();
+        clampView(tdrag.free ? undefined : 0);
         tdrag.x = x;
         renderBase(); paint(); renderNavPos();
       }
@@ -31971,6 +32325,7 @@ let wheelPanAcc = 0;
 const WHEEL_ZOOM_K = Math.log(1.18) / 100;
 const WHEEL_ANCHOR_MS = 400;      /* これより間が空いたら、起点を測り直します */
 let wheelZoom = null;             /* 続きの計算用: 端数つきの本数と、起点の足 */
+let wheelPan = null;              /* ひと続きの横スクロール: {t, free} */
 function wheelPx(e){
   let d = e.deltaY;
   /* 行単位・ページ単位で届くブラウザがあります(Firefox は1目盛りが3行) */
@@ -31987,12 +32342,19 @@ cv.addEventListener('wheel', e => {
      deltaY が 0 です。それを「縮小ではない = 拡大」と読んでいたので、
      左右どちらに払っても拡大していました。横は左右への移動にします */
   if(Math.abs(e.deltaX) > Math.abs(e.deltaY)){
+    /* ひと続きの横スクロール(間が 0.4秒より空かない)は、ドラッグ1回と同じに扱います。
+       途中の足から来たなら右端で止め、右端から始めたときだけ空きへ入れます。
+       タッチパッドは指を離したあとも惰性の通知が続くので、区切らないと、
+       最新へ戻るたびに空きまで滑っていきます */
+    const now = performance.now();
+    if(!wheelPan || now - wheelPan.t > WHEEL_ANCHOR_MS) wheelPan = {free: atRightEdge()};
+    wheelPan.t = now;
     wheelPanAcc += e.deltaX;
     const bw = barW(p), shift = Math.trunc(wheelPanAcc / bw);
     if(shift !== 0){
       wheelPanAcc -= shift * bw;
       state.i0 += shift; state.i1 += shift;
-      clampView(); renderBase(); paint(); renderNavPos();
+      clampView(wheelPan.free ? undefined : 0); renderBase(); paint(); renderNavPos();
     }
     return;
   }
@@ -32019,16 +32381,19 @@ cv.addEventListener('wheel', e => {
      (横だけを広げる操作なので)。拡大していなければ、縦はおまかせのまま */
   const P = held ? wheelZoom.P : (y >= p.y && y <= p.y + p.h ? drawPriceAt(y) : NaN);
   const sy = held ? wheelZoom.sy : ((state.yZoom || 1) > 1 + 1e-6 ? yPxPer() : NaN);
+  /* 右の空きの割合も、ひと続きのあいだは最初の値を使います(1回ごとに測り直すと、
+     四捨五入のぶんだけ少しずつ変わります) */
+  const sh = held ? wheelZoom.sh : rightShare();
   let want = clamp(nf * Math.exp(dy * WHEEL_ZOOM_K), 20, maxBarCount());
   const nn = Math.round(want);
   if(nn !== n){
     viewAbout(u, frac, nn);
-    clampView();
+    clampView(zoomRoom(sh, nn));
     if(barCount() !== nn) want = barCount();      /* 端で止まった */
     if(state.hover >= 0) state.hover = clamp(iAtX(p, x), state.i0, state.i1);
     renderAnchored(P, y, sy); paint(); renderNavPos();
   }
-  wheelZoom = {n: want, u, P, sy, x, y, t: now, i0: state.i0, i1: state.i1};
+  wheelZoom = {n: want, u, P, sy, sh, x, y, t: now, i0: state.i0, i1: state.i1};
 }, {passive:false});
 
 /* pinch zoom */
@@ -32051,7 +32416,8 @@ function pinchStart(tt){
        置いたままにします。価格のパネルの外でつまんだときは、値段は決めません */
     u: idxAtFrac(plotFrac(p, mx)),
     P: my >= p.y && my <= p.y + p.h ? drawPriceAt(my) : NaN,
-    s0: yPxPer()                         /* つまんだときの縦の刻み(値段1あたりの px) */
+    s0: yPxPer(),                        /* つまんだときの縦の刻み(値段1あたりの px) */
+    sh: rightShare()                     /* つまんだときの右の空きの割合(2本指では広げません) */
   };
   drag = null; endTouchDrag(); state.hover = -1; paint();
 }
@@ -32094,7 +32460,7 @@ function pinchMove(tt){
     const nn = mode ? clamp(Math.round(pinch.n / rx), 20, maxBarCount()) : pinch.n;
     /* 起点は指の真ん中。真ん中が動けば足も付いてきます(2本指でなぞると移動) */
     viewAbout(pinch.u, plotFrac(p, mx), nn);
-    clampView();
+    clampView(zoomRoom(pinch.sh, nn));
     if(mode === 'xy'){
       /* 縦の刻みも、指の比のぶんだけ変えます(つまんだときの刻み × 比)。
          見えている足が減ると、縦はおまかせでも勝手に伸びます。その上に比を
@@ -32183,8 +32549,9 @@ cv.addEventListener('keydown', e => {
     const want = start + dir;
     if(want < state.i0 || want > state.i1){
       /* scroll the window so a keyboard user can reach the whole series */
+      const room = rightRoom();           /* 右の空きは、いまより広げません */
       state.i0 += dir; state.i1 += dir;
-      clampView();
+      clampView(room);
       state.hover = clamp(want, state.i0, state.i1);
       renderBase(); paint(); renderNavPos();
       return;
@@ -32196,9 +32563,9 @@ cv.addEventListener('keydown', e => {
     e.preventDefault();
     const n = state.i1 - state.i0 + 1;
     const nn = clamp(Math.round(n * (e.key === '-' ? 1.25 : 0.8)), 20, state.raw.bars.length + 40);
-    const mid = (state.i0 + state.i1) / 2;
+    const mid = (state.i0 + state.i1) / 2, sh = rightShare();
     state.i0 = Math.round(mid - nn/2); state.i1 = state.i0 + nn - 1;
-    clampView(); renderBase(); paint(); renderNavPos();
+    clampView(zoomRoom(sh, nn)); renderBase(); paint(); renderNavPos();
   }
   if(e.key === 'Escape'){ state.hover = -1; paint(); }
 });
@@ -32796,6 +33163,16 @@ function stopLive(){
    ran. These counters are what makes the difference visible. */
 let pollCount = 0, pollChanged = 0;
 
+/* データを取り直したあとの表示範囲。足が増えたぶんだけ右へずらして、同じ足を見せます。
+   keep = {i0, i1, grew(増えた本数), room(取り直す前の、最新の足の右の枠の数)}
+   足が減って返ってきたとき(分足で古い日が落ちたとき)は、番号をそのままにして
+   clampView に右端へ寄せさせています。空きを残す決まりにしたので、そのままだと
+   減ったぶんが右の空きになります。空きは、取り直す前より広げません */
+function keepViewAfterReload(keep){
+  state.i0 = keep.i0 + Math.max(0, keep.grew);
+  state.i1 = keep.i1 + Math.max(0, keep.grew);
+  clampView(keep.room);
+}
 async function refreshQuietly(){
   if(!state.raw || state.raw.code === 'DEMO' || state.raw.code === 'CSV') return;
   /* the symbol ON THE CHART, not whatever half-typed text is in the box:
@@ -32807,7 +33184,7 @@ async function refreshQuietly(){
   try{
     const data = await loadSymbol(sym, state.range, state.interval);
     if(!opValid(op) || !state.raw || state.raw.code !== sym) return;
-    const keep = {i0: state.i0, i1: state.i1, grew: data.bars.length - state.raw.bars.length};
+    const keep = {i0: state.i0, i1: state.i1, grew: data.bars.length - state.raw.bars.length, room: rightRoom()};
     const heavy = state.ind;
     /* One new bar does not justify rebuilding the kNN: 510ms on a 5,000-bar
        series here, over two seconds on a mid-range phone — every 30 seconds,
@@ -32829,8 +33206,7 @@ async function refreshQuietly(){
     if(alignsWith)
       for(const k of ['lorentz','osgfc','sizeflow'])
         if(state.toggles[k] && heavy && heavy[k]) state.ind[k] = heavy[k];
-    state.i0 = keep.i0 + Math.max(0, keep.grew);
-    state.i1 = keep.i1 + Math.max(0, keep.grew);
+    keepViewAfterReload(keep);
     redraw(); applyQuoteStrip(); renderSignals(); renderTable();
     pollCount++;
     const now = data.bars[data.bars.length - 1].c;
@@ -33800,8 +34176,11 @@ function panBars(dir){
   if(!state.raw || !LAY) return;
   const n = state.i1 - state.i0 + 1;
   const step = Math.max(1, Math.round(n / 2)) * dir;
+  /* ▶ は、まず右端で止まります。右端でもう一度押すと、半画面ぶん空きができて、
+     最新の足が真ん中に来ます(ドラッグと同じ決まり) */
+  const free = dir < 0 || atRightEdge();
   state.i0 += step; state.i1 += step;
-  clampView();
+  clampView(free ? undefined : 0);
   state.hover = -1;
   renderBase(); paint(); renderNavPos();
   saveWorkspaceSoon();
@@ -33827,8 +34206,10 @@ function renderNavPos(){
   const atStart = state.i0 <= 0;
   /* clampView caps i1 at nb-1+future, so "nb-1+40" was never true and ▶ was
      never disabled — it just stopped doing anything, which reads as broken. */
+  /* 右端に着いたあとも、▶ で最新の足を真ん中まで持ってこられます。
+     そこまで行ったら、押しても動かないので押せなくします */
   const future = futureSlots();
-  const atEnd = state.i1 >= nb - 1 + future;
+  const atEnd = state.i1 >= nb - 1 + Math.max(future, rightRoomCap(state.i1 - state.i0 + 1));
   if($('#navPrev')) $('#navPrev').disabled = atStart;
   if($('#navNext')) $('#navNext').disabled = atEnd;
 }
