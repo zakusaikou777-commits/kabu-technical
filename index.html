@@ -2082,7 +2082,7 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v84';
+const APP_VER = 'v85';
 const APP_DATE = '2026-12-21';
 
 /* ============================================================
@@ -4744,7 +4744,9 @@ function viewAbout(u, frac, nn){
   state.i1 = state.i0 + nn - 1;
 }
 /* 表示できる本数の上限(clampView と同じ) */
-const maxBarCount = () => state.raw.bars.length + futureSlots();
+const maxBarCount = () => state.raw.bars.length + futureSlots(state.raw.bars.length);
+/* 拡大縮小で選べる本数に収めます(20本から全部まで。足が20本無い銘柄では、いつも全部) */
+const fitBars = v => clamp(v, Math.min(20, maxBarCount()), maxBarCount());
 
 /* ---- 右の空き ----------------------------------------------------------
    「一番右端のを、見やすいように真ん中に持っていって拡大したい」。
@@ -4752,16 +4754,36 @@ const maxBarCount = () => state.raw.bars.length + futureSlots();
    右端の足は画面の縁にあって見づらく、そこで広げると、指より右の足は外へ
    出ていきます。最新の足を幅の真ん中まで引いてこられるように、右に空きを
    作れるようにします。空きは最大で幅の半分(最新の足が真ん中)までです。 */
-/* n 本ぶんの幅で、最新の足の右に空けてよい枠の数 */
-const rightRoomCap = n => Math.floor(n / 2);
+/* n 本ぶんの幅で、最新の足の右に空けてよい枠の数。本物の足は5本以上残します
+   (上場したばかりで足が数本しかない銘柄では、半分だと足が残りません) */
+const rightRoomCap = n => Math.max(0, Math.min(Math.floor(n / 2), n - Math.min(5, state.raw.bars.length)));
+/* n 本ぶんの幅で、右端に着いたときに最新の足の右にある枠の数(雲・決算の印のぶん)。
+   雲の枠は「映っている本物の足」の数で決まるので、動かした先の位置で数えると、
+   行き過ぎたぶんだけ足が減り、枠まで減っていました(▶ を押しても動かない・
+   動かしただけで本数が変わる、の原因)。位置ではなく幅だけから決めます */
+function rightEdge(n = barCount()){
+  const nb = state.raw.bars.length;
+  let s = futureSlots(Math.min(n, nb));
+  while(s > 0 && s > futureSlots(clamp(n - s, 1, nb))) s--;
+  return Math.max(0, Math.min(s, n - Math.min(5, nb)));
+}
 /* いま最新の足の右にある枠の数(雲・決算の印のぶんも数えます) */
 const rightRoom = () => Math.max(0, state.i1 - (state.raw.bars.length - 1));
 /* 最新の足が右端に着いている(これより右へ動かすと空きができる)かどうか */
-const atRightEdge = () => state.i1 >= state.raw.bars.length - 1 + futureSlots();
+const atRightEdge = () => state.i1 >= state.raw.bars.length - 1 + rightEdge();
+/* 利用者が自分で作った空きがあるか(雲・決算の印のぶんは、空きに数えません) */
+const userRoom = () => state.i1 > state.raw.bars.length - 1 + rightEdge();
+/* 雲や決算の印を入れたり切ったりする前に呼び、変えたあとで返り値を呼びます。
+   空きを自分で作っていなければ、右端に着いた表示のままにします(雲を切ったあとに
+   雲のぶんの25枠が、何も無い空きとして残っていました) */
+function edgeKeeper(){
+  const own = !state.raw || userRoom();
+  return () => { if(own || !state.raw) return; clampView(0); extendForEarnings(); };
+}
 /* 拡大縮小では、空きを広げません。最新の足(の中心)が、いまより左へ行かないところまでです。
    rightShare … 最新の足の中心より右が、幅に占める割合。空きが無ければ 0
    zoomRoom   … その割合のまま nn 本にしたときに、空けてよい枠の数 */
-const rightShare = () => state.i1 > state.raw.bars.length - 1 + futureSlots() ? (rightRoom() + 0.5) / barCount() : 0;
+const rightShare = () => userRoom() ? (rightRoom() + 0.5) / barCount() : 0;
 const zoomRoom = (share, nn) => share > 0 ? Math.max(0, Math.floor(nn * share - 0.5 + 1e-9)) : 0;
 
 /* 価格の軸は、値幅の上下に 6% ずつ余白を取ります */
@@ -6946,10 +6968,10 @@ function drawEvents(g){
          warning — so there is no bar carrying that key and the line was never
          drawn. nextEarning() only ever returns today or later, so the normal
          case drew nothing at all while the card said 「あと5日」.
-         Count market days forward and use the same forward slots the cloud
-         is drawn in. */
-      const n = marketDaysAhead(barKey(bars[bars.length - 1]), earnings.next.d);
-      if(n > 0) i = bars.length - 1 + n;
+         Count forward in BARS of the chart on screen (days, weeks, months)
+         and use the same forward slots the cloud is drawn in. */
+      const n = earningsAhead();
+      if(n >= 0) i = bars.length - 1 + n;
     }
     if(i !== undefined && i >= state.i0 && i <= state.i1){
       const x = Math.round(xAt(p, i)) + 0.5;
@@ -8317,6 +8339,7 @@ const Tabs = {
     }
     t.raw = state.raw; t.ind = state.ind; t.indCur = dispCur;
     t.i0 = state.i0; t.i1 = state.i1;
+    t.room = userRoom();             /* 右の空きは、利用者が作ったものか(雲・決算の印のぶんは false) */
     t.yZoom = state.yZoom || 1;      /* the price scale is part of the view */
     t.yPan = state.yPan || 0;        /* 縦に拡大した場所も */
     t.label = state.raw.code && state.raw.code !== 'DEMO' ? state.raw.code : (t.symbol || '新規');
@@ -8358,13 +8381,16 @@ const Tabs = {
       state.yZoom = isNum(t.yZoom) ? t.yZoom : 1;
       state.yPan = isNum(t.yPan) ? t.yPan : 0;
       setTickTz(t.raw.tz);
+      /* 決算の印のぶんの枠が決まってから描きます */
+      resetEarnings();
+      if(t.room === false) clampView(0);
       redraw(); applyQuoteStrip(); renderSignals(); renderTable();
       renderNews(t.news || null);
       updateExternalLinks();
       /* the short-selling / margin caches are per stock: reload them for THIS
          tab instead of leaving the previous tab's numbers under the chart */
       const mine = t;
-      resetEarnings(); renderShina(null); resetPaste();
+      renderShina(null); resetPaste();
       renderExtStatus(); renderShorts(null); renderMarginStatus(null); renderFundCard();
       Ext.loadCache().then(() => {
         if(this.list[this.active] !== mine) return;
@@ -10483,7 +10509,7 @@ let setMsg = '';
 /* 重い指標(と、それを抱えたままの上位足)は計算し直しが要ります。
    チップを押したときと同じく、待っている表示を出してから計算します。 */
 function applyToggleSet(keys){
-  const want = new Set(keys), changed = [];
+  const want = new Set(keys), changed = [], fitEdge = edgeKeeper();
   for(const k of setKeys()){
     if(!owns(state.toggles, k)) continue;
     const v = want.has(k);
@@ -10495,6 +10521,7 @@ function applyToggleSet(keys){
   const finish = () => {
     if(changed.indexOf('ichimoku') >= 0 && state.toggles.ichimoku && state.raw
        && state.i1 >= state.raw.bars.length - 1) visibleDefault();
+    else if(changed.indexOf('ichimoku') >= 0 || changed.indexOf('events') >= 0) fitEdge();
     renderFundCard(); renderRateCard(); renderKenri(); renderSectorCard();
     redraw(); renderSignals();
   };
@@ -15633,6 +15660,7 @@ function renderAutoExtStatus(){
    --------------------------------------------------------------------- */
 function autoExtOn(){ return Store.get('autoExt', 1) === 1; }
 
+let kessanTriedAt = 0;
 async function autoFetchExt(){
   if(!autoExtOn()) return;
   const code = Ext.codeKey();
@@ -15640,7 +15668,12 @@ async function autoFetchExt(){
   if(navigator.onLine === false) return;
   const today = dkey(new Date());
   const mark = 'autoExt.' + code;
-  if(Store.get(mark, '') === today) return;        /* already succeeded today */
+  if(Store.get(mark, '') === today){               /* already succeeded today */
+    /* 決算予定だけは銘柄ごとの記録ではないので、手元に新しいものが無ければ取り直します。
+       取れなかったときは、続けて頼まないように10分空けます */
+    if(!kessanFresh() && Date.now() - kessanTriedAt > 10 * 60e3){ kessanTriedAt = Date.now(); await loadEarnings(); }
+    return;
+  }
   if(shortBusy) return;                            /* a manual crawl is running */
 
   let worked = false;
@@ -16226,6 +16259,7 @@ function snapshotWorkspace(){
       symbol: cleanText(t.symbol, 24),
       interval: t.interval, range: t.range,
       i0: Math.max(0, (t.i0 | 0) - cut), i1: Math.max(0, (t.i1 | 0) - cut),
+      room: t.room !== false,
       toggles: Object.assign({}, t.toggles),
       compare: (t.compare || []).slice(0, 4).map(a => ({
         sym: cleanSymbol(a.sym), label: cleanText(a.label, 24),
@@ -16309,7 +16343,7 @@ async function restoreWorkspace(){
         symbol: t.symbol || '',
         interval: owns(IV_RANGES, t.interval) ? t.interval : '1d',
         range: t.range || '1y',
-        i0: t.i0 | 0, i1: t.i1 | 0,
+        i0: t.i0 | 0, i1: t.i1 | 0, room: t.room !== false,
         toggles: Object.assign({}, state.toggles, t.toggles || {}),
         compare: (t.compare || []).map(a => ({
           sym: a.sym, label: a.label,
@@ -16344,6 +16378,8 @@ async function restoreWorkspace(){
       try { applyViewLayout(t.raw.code); } catch(e){}
       state.ind = recompute(t.raw.bars);
       state.i0 = t.i0; state.i1 = t.i1;
+      resetEarnings();                       /* 端末に残してある予定表から(読み込みは済んでいます) */
+      if(t.room === false) clampView(0);     /* 前に開いたときの決算が過ぎていたら、印のぶんの空きを消します */
       redraw(); applyQuoteStrip(); renderSignals(); renderTable(); renderCompareStats();
       updateExternalLinks();
       await Ext.loadCache();
@@ -18491,12 +18527,17 @@ function buildReport(opts){
     $('#rptChart').innerHTML = chart.img
       ? `<img alt="${esc(name, 80)} のチャート" src="${esc(chart.img, 12000000)}">`
       : '<p class="rnote">チャート画像を取り込めませんでした。</p>';
+    /* さかのぼった表示で PDF を作っても「右端が最新の足です」「最新の値」と書いていました。
+       帯の値は、図の右端の足のものです(drawPanelHead) */
+    const past = v1 < b.length - 1;
+    const edgeNote = past ? `<b>さかのぼって見ている範囲</b>です。最新の足(${esc(fmtStamp(b[b.length - 1]), 20)})は、この図には入っていません。`
+      : state.i1 > v1 ? '最新の足より右は、まだ足の無い先の部分です。' : '右端が最新の足です。';
     const lg = ['<div class="rh">図の見方</div>',
-      `<div class="rl">図の範囲: ${esc(fmtStamp(b[v0]), 20)} 〜 ${esc(fmtStamp(b[v1]), 20)}(${v1 - v0 + 1}本・${esc(IV_LABEL[state.interval] || '', 8)})。右端が最新の足です。</div>`,
+      `<div class="rl">図の範囲: ${esc(fmtStamp(b[v0]), 20)} 〜 ${esc(fmtStamp(b[v1]), 20)}(${v1 - v0 + 1}本・${esc(IV_LABEL[state.interval] || '', 8)})。${edgeNote}</div>`,
       `<div class="rl">いちばん上(価格のパネル): ${esc(legend.main.join(' / '), 900)}</div>`];
     if(legend.subs.length) lg.push(`<div class="rl">その下のパネル(上から順に): ${esc(legend.subs.join(' / '), 600)}。`
       + '線の色の決まり: 主役=黒の実線、シグナル・平均=橙の破線、3本目=青緑の破線。'
-      + '各パネルの上の帯に、最新の値と状態(買われすぎ など)を書いてあります。</div>');
+      + `各パネルの上の帯に、${past ? '図の右端の足の' : '最新の'}値と状態(買われすぎ など)を書いてあります。</div>`);
     lg.push('<div class="rl">2ページ目以降は、AIへの依頼文と、分析に使うデータ(文字)です。'
       + '「AIに分析を頼む」の「依頼文つきでコピー」と同じ中身です。</div>');
     $('#rptLegend').innerHTML = lg.join('');
@@ -23136,6 +23177,39 @@ const JPX_KESSAN_INDEX =
 
 let kessanCache = null;      /* {map: Map(code -> [{d, kind}]), at} */
 const KESSAN_TTL = 12 * 3600 * 1000;
+/* 予定表は端末にも残します(v85)。画面を開いているあいだしか覚えていなかったのに、
+   「この銘柄は今日もう自動で取った」の印だけは残るので、同じ日に開き直すと、
+   決算の警告もチャートの印も、その日はもう出ませんでした。
+   取り直すかどうかは kessanFresh(12時間)で決めます。取り直すまでのあいだは、
+   1週間以内のものなら出します(予定日が過ぎたものは nextEarning が落とします) */
+const KESSAN_KEY = 'kessan', KESSAN_KEEP = 7 * 86400 * 1000;
+function kessanUsable(){
+  return !!(kessanCache && kessanCache.map) && Date.now() - kessanCache.at < KESSAN_KEEP;
+}
+function kessanSave(){
+  if(!kessanCache) return;
+  const rec = {at: kessanCache.at, stats: kessanCache.stats, rows: [...kessanCache.map]};
+  withKey(KESSAN_KEY, async () => { try { await DB.set(KESSAN_KEY, rec); } catch(e){} });
+}
+/* 保存してある記録 → kessanCache の形。形が違えば null */
+function kessanUnpack(rec){
+  if(!rec || !isNum(rec.at) || rec.at > Date.now() + 3600e3 || !Array.isArray(rec.rows)) return null;
+  const map = new Map();
+  for(const row of rec.rows){
+    if(!Array.isArray(row) || !Array.isArray(row[1])) continue;
+    const list = row[1].filter(x => x && /^\d{8}$/.test(String(x.d))).map(x => ({d: String(x.d), kind: cleanText(x.kind, 20)}));
+    if(list.length) map.set(String(row[0]), list);
+  }
+  if(!map.size) return null;
+  const st = rec.stats || {}, n = v => isNum(v) ? v : 0;
+  return {map, at: rec.at, stats: {links: n(st.links), fetched: n(st.fetched), parsed: n(st.parsed), companies: map.size}};
+}
+async function kessanLoad(){
+  if(kessanCache) return;
+  let rec = null;
+  try { rec = await DB.get(KESSAN_KEY); } catch(e){}
+  if(!kessanCache) kessanCache = kessanUnpack(rec);
+}
 function kessanFresh(){
   if(!kessanCache || !kessanCache.map) return false;
   const st = kessanCache.stats;
@@ -23319,6 +23393,7 @@ async function fetchKessan(){
   for(const arr of merged.values()) arr.sort((a, b) => a.d.localeCompare(b.d));
   st.companies = merged.size;
   kessanCache = {map: merged, at: Date.now(), stats: st};
+  kessanSave();
   return merged;
 }
 
@@ -23354,11 +23429,17 @@ async function loadEarnings(){
     renderEarnings(earnings);
     extendForEarnings();
     redraw();
+    /* 判定の一覧の「決算発表まで あと3日」も出し直します。印だけ描いて、
+       いちばん先に読んでほしい警告は、次に何かを押すまで出ていませんでした */
+    renderSignals();
   }catch(e){
     /* a failure on one stock must not delete the marker another tab is
        showing */
-    if(Ext.codeKey() === code) earnings = null;
-    renderEarnings({error: cleanText(e.message, 90)});
+    if(Ext.codeKey() !== code) return;
+    /* 端末に残してある予定があれば、印と警告はそのまま使います */
+    const kept = !!earnings && earnings.code === code && kessanUsable();
+    if(!kept) earnings = null;
+    renderEarnings({error: cleanText(e.message, 90) + (kept ? '(前に取った予定は、そのまま使っています)' : '')});
   }
 }
 
@@ -23408,6 +23489,48 @@ function marketDaysAhead(fromKey, targetKey){
   return 0;
 }
 
+/* ある日(YYYYMMDD)が、最新の足から何本先の足に当たるか。0 は最新の足の中、-1 は過ぎた日。
+   いつも営業日の数で数えていたので、日足のほかでは位置が合いませんでした。4週間先の
+   発表が、週足では約20週先、月足では約20か月先に描かれていました */
+function barsAhead(bars, target, iv){
+  const last = bars && bars.length ? barKey(bars[bars.length - 1]) : '';
+  target = String(target || '');
+  if(!/^\d{8}$/.test(last) || !/^\d{8}$/.test(target) || target < last) return -1;
+  if(target === last) return 0;
+  if(iv === '1mo') return (target.slice(0, 4) - last.slice(0, 4)) * 12 + (target.slice(4, 6) - last.slice(4, 6));
+  if(iv === '1wk'){
+    const monday = k => { const t = new Date(+k.slice(0,4), +k.slice(4,6) - 1, +k.slice(6,8)); t.setDate(t.getDate() - (t.getDay() + 6) % 7); return t; };
+    return Math.round((monday(target) - monday(last)) / (7 * 86400000));
+  }
+  const days = marketDaysAhead(last, target);
+  if(!isIntradayIv(iv)) return days;
+  /* 分足・時間足: 1日の本数を、直近の何日かの、いちばん多い日から取ります */
+  let per = 0, today = 0, run = 0, seen = 0;
+  for(let i = bars.length - 1; i >= 0 && seen < 6; i--){
+    run++;
+    if(i === 0 || barKey(bars[i - 1]) !== barKey(bars[i])){ if(!seen) today = run; per = Math.max(per, run); run = 0; seen++; }
+  }
+  return (per - today) + (days - 1) * per + 1;
+}
+/* 次の決算発表が、最新の足から何本先か。予定が無ければ -1 */
+let earnAheadMemo = {k: '', v: -1};
+function earningsAhead(){
+  const bars = state.raw && state.raw.bars;
+  if(!bars || !bars.length || typeof earnings === 'undefined' || !earnings || !earnings.next
+     || Ext.codeKey() !== earnings.code) return -1;
+  const k = [state.interval, bars.length, barKey(bars[bars.length - 1]), earnings.code, earnings.next.d].join();
+  if(earnAheadMemo.k !== k) earnAheadMemo = {k, v: barsAhead(bars, earnings.next.d, state.interval)};
+  return earnAheadMemo.v;
+}
+/* 決算の印のために空けておく枠。印を出さない(切っている・遠すぎる)なら空けません。
+   40本より先の発表でも40枠を空けていたので、印の無い、ただの空きができていました */
+const EARN_SLOTS_MAX = 40;
+function earnSlots(){
+  if(!state.toggles.events) return 0;
+  const n = earningsAhead();
+  return n > 0 && n <= EARN_SLOTS_MAX ? n : 0;
+}
+
 function extendForEarnings(){
   if(!state.raw || !state.raw.bars) return;
   const nb = state.raw.bars.length;
@@ -23415,7 +23538,8 @@ function extendForEarnings(){
   if(state.i1 >= nb - 1 && state.i1 < want) state.i1 = want;
 }
 
-function futureSlots(){
+/* real … 映っている本物の足の数。省くと、いまの表示の数 */
+function futureSlots(real){
   let cloud = state.toggles.ichimoku ? Math.max(0, P.ichimoku[3] - 1) : 0;
   /* The cloud reaches 25 bars ahead (26th day counting today). On a long series that is a sliver; on a
      three-month FX chart it is nearly half the width, and the candles end up
@@ -23425,15 +23549,9 @@ function futureSlots(){
      region, so measuring those would make this function depend on its own
      previous answer and drift by a slot or two each redraw. */
   const nb = state.raw && state.raw.bars ? state.raw.bars.length : 0;
-  const realShown = Math.max(1, Math.min(nb - 1, state.i1) - state.i0 + 1);
+  const realShown = Math.max(1, isNum(real) ? real : Math.min(nb - 1, state.i1) - state.i0 + 1);
   cloud = Math.min(cloud, Math.max(4, Math.floor(realShown / 2)));
-  let earn = 0;
-  const bars = state.raw && state.raw.bars;
-  if(bars && bars.length && typeof earnings !== 'undefined' && earnings && earnings.next
-     && Ext.codeKey() === earnings.code){
-    earn = clamp(marketDaysAhead(barKey(bars[bars.length-1]), earnings.next.d), 0, 40);
-  }
-  return Math.max(cloud, earn);
+  return Math.max(cloud, earnSlots());
 }
 
 /* Called whenever the chart changes stock. The card is per-stock state and
@@ -23446,7 +23564,7 @@ function resetEarnings(){
      one item deliberately placed at the top of the verdict list — vanished
      silently on a tab switch and did not come back until the user pressed
      分析 again. */
-  if(kessanFresh() && isJpCode(code)){
+  if(kessanUsable() && isJpCode(code)){
     const list = kessanCache.map.get(code) || [];
     earnings = {code, list, next: nextEarning(list)};
     renderEarnings(earnings);
@@ -30066,6 +30184,250 @@ async function runSelfTestsInner(){
       }
     });
   }
+  /* ---- v85: 全体のバグチェックで見つけたもの ---- */
+  {
+    const nbOf = () => state.raw.bars.length;
+    const gapNow = () => state.i1 - (nbOf() - 1);
+    const realNow = () => Math.min(nbOf() - 1, state.i1) - state.i0 + 1;
+    const setView = (i0, i1) => { state.i0 = i0; state.i1 = i1; };
+    /* いまの足・指標・表示・決算予定を覚えて、終わったら全部戻します */
+    const guarded = fn => {
+      const k = {raw: state.raw, ind: state.ind, iv: state.interval, T: Object.assign({}, state.toggles), i0: state.i0, i1: state.i1,
+                 yz: state.yZoom, yp: state.yPan, hv: state.hover, e: earnings, kc: kessanCache, tabs: Tabs.list, act: Tabs.active};
+      try { return fn(); }
+      finally {
+        state.raw = k.raw; state.ind = k.ind; state.interval = k.iv; setPreset(k.iv); Object.assign(state.toggles, k.T); syncToggleChips();
+        earnings = k.e; kessanCache = k.kc; renderEarnings(k.e); Tabs.list = k.tabs; Tabs.active = k.act;
+        state._fit = false; state.i0 = k.i0; state.i1 = k.i1; state.yZoom = k.yz; state.yPan = k.yp; state.hover = k.hv;
+        drag = null; endTouchDrag(); pinch = null; wheelZoom = null; wheelPan = null;
+        redraw(); renderSignals(); renderNavPos();
+      }
+    };
+    /* 平日だけの日足(最後の足が last)を n 本 */
+    const daily = (n, last) => {
+      const bars = [], d = new Date(+last.slice(0, 4), +last.slice(4, 6) - 1, +last.slice(6, 8), 12);
+      while(bars.length < n){
+        if(!isJpxShut(d)) bars.unshift({t: new Date(d), k: dkey(d), y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(), hh: 0, mi: 0});
+        d.setDate(d.getDate() - 1);
+      }
+      bars.forEach((b, i) => Object.assign(b, {o: 100 + i, h: 103 + i, l: 99 + i, c: 102 + i, v: 1000}));
+      return bars;
+    };
+    const jpRaw = (code, bars) => ({bars, name: 'テスト', code: code + '.T', tz: 'Asia/Tokyo', currency: 'JPY', source: 'x', events: []});
+
+    test('足が20本に満たない銘柄でも、動かしたとき本数が変わらず、本物の足が残る(v85)', () => guarded(() => {
+      const errs = [], all = state.raw;
+      state.toggles.ichimoku = false; earnings = null;
+      for(const n of [3, 6, 8, 12, 18]){
+        state.raw = Object.assign({}, all, {bars: all.bars.slice(-n)}); state.ind = recompute();
+        visibleDefault(); redraw();
+        if(barCount() !== n || gapNow() !== 0) errs.push(`${n}本: はじめの表示が ${state.i0}〜${state.i1}`);
+        for(let k = 0; k < 4; k++) if(!$('#navNext').disabled) $('#navNext').click();
+        if(!$('#navNext').disabled) errs.push(`${n}本: ▶ が押せるままになっている`);
+        if(barCount() !== n) errs.push(`${n}本: ▶ で ${barCount()}本になった`);
+        if(realNow() < Math.min(5, n)) errs.push(`${n}本: ▶ で本物の足が ${realNow()}本`);
+        visibleDefault(); redraw();
+        for(let k = 0; k < 12; k++){ state.i0++; state.i1++; clampView(); if(barCount() !== n || realNow() < Math.min(5, n)) errs.push(`${n}本: ${k + 1}本引いたら ${state.i0}〜${state.i1}`); }
+        const g = gapNow();
+        for(const key of ['+', '-']) cv.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
+        if(gapNow() > g || barCount() !== n) errs.push(`${n}本: 拡大縮小のキーで ${state.i0}〜${state.i1}`);
+        /* 途中まで引いたところで「+」(全部の足が映っているので、空きが増えてはいけない) */
+        for(const by of [1, 2, 4]){
+          visibleDefault(); redraw(); state.i0 += by; state.i1 += by; clampView();
+          const h = gapNow();
+          cv.dispatchEvent(new KeyboardEvent('keydown', {key: '+', bubbles: true, cancelable: true}));
+          if(gapNow() > h || barCount() !== n) errs.push(`${n}本: 空き${h}で「+」を押したら、空き${gapNow()}・${barCount()}本`);
+        }
+      }
+      return eq(errs.slice(0, 4).join(' / '), '');
+    }));
+    test('雲を出した短いチャートで、▶ は必ず動くか、押せないか。本数は変わらない(v85)', () => guarded(() => {
+      const errs = [], all = state.raw;
+      state.toggles.ichimoku = true; earnings = null;
+      for(const n of [25, 45, 60]){
+        state.raw = Object.assign({}, all, {bars: all.bars.slice(-n)}); state.ind = recompute();
+        for(let w = 20; w <= maxBarCount(); w++){
+          const s = rightEdge(w);
+          if(s > 0 && s > futureSlots(clamp(w - s, 1, n))) errs.push(`${n}本/幅${w}: 右端の枠 ${s} が、映る足 ${w - s}本の雲より広い`);
+        }
+        for(let w = 20; w <= maxBarCount(); w += 3) for(let e = Math.min(w - 1, n - 1); e <= n + 30; e += 4){
+          setView(e - w + 1, e); clampView(0); renderNavPos();
+          const b = [state.i0, state.i1], cnt = barCount();
+          if(state.i0 < 0 || realNow() < 5) errs.push(`${n}本/幅${w}: ${b.join('〜')}`);
+          if($('#navNext').disabled) continue;
+          $('#navNext').click();
+          if(state.i1 <= b[1]) errs.push(`${n}本/幅${w}: ▶ が押せるのに ${b.join('〜')} から動かない`);
+          if(barCount() !== cnt) errs.push(`${n}本/幅${w}: ▶ で ${cnt} → ${barCount()}本`);
+        }
+      }
+      return eq(errs.slice(0, 4).join(' / ') + (errs.length > 4 ? ` ほか${errs.length - 4}件` : ''), '');
+    }));
+    test('セットの切り替えで雲を切ったら、雲のぶんの空きも消える。自分で作った空きは残る(v85)', () => guarded(() => {
+      const errs = [];
+      earnings = null;
+      applyToggleSet(['ma', 'vol', 'ichimoku']); visibleDefault(); redraw();
+      if(gapNow() !== 25) errs.push(`雲を出した: 右の枠 ${gapNow()}`);
+      const n = barCount();
+      applyToggleSet(['ma', 'vol']);
+      if(gapNow() !== 0) errs.push(`雲を切った: 右の枠 ${gapNow()}`);
+      if(barCount() !== n) errs.push(`雲を切った: ${n} → ${barCount()}本`);
+      applyToggleSet(['ma', 'vol', 'ichimoku']); visibleDefault(); redraw();
+      $('#navNext').click();
+      const g = gapNow();
+      applyToggleSet(['ma', 'vol']);
+      if(!(g > 25) || gapNow() !== g) errs.push(`自分で作った空き: ${g} → ${gapNow()}`);
+      return eq(errs.join(' / '), '');
+    }));
+    test('「最新へ」と「全体」は、雲の先の部分まで出す(v85)', () => guarded(() => {
+      const errs = [];
+      state.toggles.ichimoku = true; earnings = null;
+      setView(nbOf() - 200, nbOf() - 101); redraw();
+      $('#navEnd').click();
+      if(gapNow() !== 25 || barCount() !== 100) errs.push(`最新へ: 右の枠 ${gapNow()}、${barCount()}本`);
+      $('#navAll').click();
+      if(state.i0 !== 0 || gapNow() !== 25) errs.push(`全体: ${state.i0} から、右の枠 ${gapNow()}`);
+      state.toggles.ichimoku = false;
+      $('#navEnd').click();
+      if(gapNow() !== 0) errs.push(`雲なしの「最新へ」: 右の枠 ${gapNow()}`);
+      return eq(errs.join(' / '), '');
+    }));
+    test('矢印キーは、右に空きがあっても、最新の足から読みはじめる(v85)', () => guarded(() => {
+      const press = key => { state.hover = -1; cv.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true})); return state.hover; };
+      state.toggles.ichimoku = false; earnings = null;
+      visibleDefault(); redraw(); $('#navNext').click();
+      if(!(gapNow() > 5)) return '空きを作れていない';
+      const a = press('ArrowLeft');
+      setView(nbOf() - 130, nbOf() - 31); clampView(0);
+      return eq(a, nbOf() - 2, '空きがあるとき') && eq(press('ArrowLeft'), nbOf() - 32, 'さかのぼっているとき');
+    }));
+
+    test('決算の印の位置は、日足なら日、週足なら週、月足なら月で数える(v85)', () => {
+      const one = k => [{k: '20200101'}, {k}];
+      const day5 = [];                                   /* 5分足のまね: 1日4本が3日、今日はまだ2本 */
+      for(const [k, c] of [['20261216', 4], ['20261217', 4], ['20261218', 4], ['20261221', 2]]) for(let i = 0; i < c; i++) day5.push({k});
+      return eq(barsAhead(one('20261221'), '20270108', '1d'), 12, '日足')
+        && eq(barsAhead(one('20261221'), '20270118', '1wk'), 4, '週足: 4週間先')
+        && eq(barsAhead(one('20261221'), '20261225', '1wk'), 0, '週足: 今週')
+        && eq(barsAhead(one('20261225'), '20261228', '1wk'), 1, '週足: 金曜の足から翌週の月曜')
+        && eq(barsAhead(one('20261201'), '20270212', '1mo'), 2, '月足: 年をまたいで2か月先')
+        && eq(barsAhead(one('20261201'), '20261228', '1mo'), 0, '月足: 今月')
+        && eq(barsAhead(day5, '20261222', '5m'), 3, '分足: あす(今日の残り2本 + 1)')
+        && eq(barsAhead(day5, '20261223', '5m'), 7, '分足: あさって')
+        && eq(barsAhead(day5, '20261221', '5m'), 0, '分足: 今日')
+        && eq(barsAhead(one('20261221'), '20261218', '1d'), -1, '過ぎた日')
+        && eq(barsAhead(one('20261221'), '', '1d'), -1, '予定なし') && eq(barsAhead([], '20261221', '1d'), -1, '足なし');
+    });
+    test('決算の印のための空きは、印を描くときだけ作る(遠すぎる・切っているときは作らない)(v85)', () => guarded(() => {
+      const errs = [];
+      state.toggles.ichimoku = false; state.toggles.events = true;
+      state.interval = '1d'; state.raw = jpRaw('7203', daily(200, '20261221')); state.ind = recompute();
+      const at = d => { earnings = {code: '7203', list: [], next: {d, kind: ''}}; visibleDefault(); redraw(); return gapNow(); };
+      if(at('20270108') !== 12) errs.push(`12日先: ${gapNow()}枠`);
+      if(at('20270315') !== 0) errs.push(`50日より先: ${gapNow()}枠(印は出ないのに空いている)`);
+      state.interval = '1wk';
+      if(earnSlots() !== 12) errs.push(`週足にすると12週先: ${earnSlots()}枠`);
+      state.interval = '1d';
+      if(at('20270108') !== 12) errs.push('日足へ戻した');
+      const chip = document.querySelector('.chip[data-t="events"]');
+      chip.setAttribute('aria-pressed', 'true');
+      chip.click();
+      if(state.toggles.events || gapNow() !== 0) errs.push(`印を切った: ${gapNow()}枠`);
+      chip.click();
+      if(!state.toggles.events || gapNow() !== 12) errs.push(`印を入れた: ${gapNow()}枠`);
+      return eq(errs.join(' / '), '');
+    }));
+    test('PDF の「図の見方」は、さかのぼった表示を「右端が最新の足」と書かない(v85)', () => guarded(() => {
+      const text = () => { buildReport(); return $('#rptLegend').textContent; };
+      earnings = null; state.toggles.ichimoku = false;
+      visibleDefault(); redraw();
+      const a = text();
+      $('#navNext').click();
+      const b = text();
+      setView(nbOf() - 160, nbOf() - 61); clampView(0); redraw();
+      const c = text(), last = fmtStamp(state.raw.bars[nbOf() - 1]);
+      return eq(/右端が最新の足です/.test(a) && !/さかのぼって/.test(a), true, '右端に着いた表示: ' + a.slice(0, 90))
+        && eq(/最新の足より右は、まだ足の無い先の部分です/.test(b) && !/右端が最新の足です/.test(b), true, '空きのある表示: ' + b.slice(0, 90))
+        && eq(/さかのぼって見ている範囲/.test(c) && c.includes(`最新の足(${last})`) && !/右端が最新の足です/.test(c), true, 'さかのぼった表示: ' + c.slice(0, 110))
+        && eq(/最新の値と状態/.test(c), false, 'さかのぼった表示の、帯の説明');
+    }));
+    test('裏のタブで別の銘柄を読み終えたら、前の銘柄の縦の拡大とニュースを残さない(v85)', () => guarded(() => {
+      const news = Object.assign([{title: 'x', link: '', date: null, source: ''}], {code: '7203'});
+      const mk = () => ({id: 99, symbol: '6758', interval: '1d', range: '1y', toggles: Object.assign({}, state.toggles), compare: [], yZoom: 2, yPan: .3, room: true, news});
+      const a = mk(), b = mk();
+      fillTab(a, jpRaw('6758', daily(60, '20261221')));
+      fillTab(b, jpRaw('7203', daily(60, '20261221')));
+      return eq([a.yZoom, a.yPan, a.room, a.news].join(), '1,0,false,', '別の銘柄') && eq(b.news === news, true, '同じ銘柄のニュースは残す');
+    }));
+    test('タブは、右の空きを自分で作ったかどうかも覚える(v85)', () => guarded(() => {
+      Tabs.list = [{id: 1, label: 'A', symbol: 'A', interval: '1d', range: '1y', toggles: {}, compare: []}]; Tabs.active = 0;
+      state.toggles.ichimoku = true; earnings = null;
+      visibleDefault(); redraw(); Tabs.snapshot();
+      const a = [Tabs.list[0].room, snapshotWorkspace().tabs[0].room].join();
+      $('#navNext').click(); Tabs.snapshot();
+      return eq(a, 'false,false', '雲のぶんだけ') && eq([Tabs.list[0].room, snapshotWorkspace().tabs[0].room].join(), 'true,true', '自分で作った空き');
+    }));
+    test('端末に残した決算予定は、1週間以内なら開き直しても使う(v85)', () => guarded(() => {
+      const next = dkey(bizStep(new Date(), 3)), rows = [['7203', [{d: next, kind: '第3四半期'}, {d: 'こわれた日付'}]], 'x', ['9999', null]];
+      const rec = days => ({at: Date.now() - days * 86400e3, stats: {links: 2, fetched: 2, parsed: 2}, rows});
+      state.raw = jpRaw('7203', daily(60, dkey(bizOnOrBefore(new Date())))); state.ind = recompute();
+      const show = days => { kessanCache = kessanUnpack(rec(days)); earnings = null; resetEarnings(); return earnings && earnings.next ? earnings.next.d : 'なし'; };
+      const a = show(0), fresh = kessanFresh(), b = show(3), stale = kessanFresh(), c = show(8);
+      return eq(a, next, 'きょう取ったもの') && eq(b, next, '3日前のもの') && eq(c, 'なし', '8日前のもの')
+        && eq([fresh, stale].join(), 'true,false', '取り直すかどうか')
+        && eq(kessanUnpack(rec(0)).map.get('7203').length, 1, 'こわれた行は捨てる')
+        && eq([kessanUnpack(null), kessanUnpack({at: 1}), kessanUnpack({at: Date.now(), rows: []}), kessanUnpack({at: Date.now() + 9e7, rows})].every(x => x === null), true, '形の違う記録');
+    }));
+    /* 取得から保存・警告までの流れ。通信と保存は止めて試します */
+    let earnFlow = '(未完了)';
+    {
+      const keep = {f: fetchKessan, x: loadXLSX, ff: findKessanFiles, rb: relayFetchBinary, ps: parseKessanSheet, g: DB.get, s: DB.set, kc: kessanCache, e: earnings, raw: state.raw, ind: state.ind, iv: state.interval, i0: state.i0, i1: state.i1,
+                    tried: kessanTriedAt, le: loadEarnings, mark: Store.get('autoExt.7203', ''), on: Store.get('autoExt', 1), busy: shortBusy, T: Object.assign({}, state.toggles)};
+      const out = [], saved = new Map();
+      try{
+        DB.set = async (k, v) => { saved.set(k, v); return k; };
+        DB.get = async k => saved.get(k);
+        const next = dkey(bizStep(new Date(), 3));
+        state.interval = '1d'; setPreset('1d'); state.raw = jpRaw('7203', daily(60, dkey(bizOnOrBefore(new Date())))); state.ind = recompute();
+        earnings = null; kessanCache = null; renderSignals();
+        const warned = () => /決算発表まで/.test(buildSignals().items.map(x => x.ttl).join()) + '/' + /決算発表まで/.test($('#signals') ? $('#signals').textContent : document.body.textContent);
+        /* 1) 取った直後に、判定の一覧にも警告が出る */
+        loadXLSX = async () => ({}); findKessanFiles = async () => ['a.xlsx']; relayFetchBinary = async () => new ArrayBuffer(8);
+        parseKessanSheet = () => new Map([['7203', [{d: next, kind: ''}]]]);
+        await loadEarnings();
+        out.push('取得 ' + warned());
+        /* 2) 保存され、読み直せる */
+        await withKey(KESSAN_KEY, async () => {});
+        kessanCache = null; await kessanLoad();
+        out.push('保存 ' + (kessanCache && kessanCache.map.get('7203')[0].d === next));
+        /* 3) 取り直せなくても、残してある予定は消さない */
+        fetchKessan = async () => { throw new Error('時間切れ'); };
+        await loadEarnings();
+        out.push('失敗 ' + !!(earnings && earnings.next) + '/' + /そのまま使っています/.test($('#earnBox').textContent));
+        /* 4) 今日もう自動で取った銘柄でも、予定が手元に無ければ取りにいく。続けては頼まない */
+        let calls = 0;
+        loadEarnings = async () => { calls++; };
+        Store.set('autoExt', 1); Store.set('autoExt.7203', dkey(new Date())); shortBusy = false; kessanTriedAt = 0;
+        if(navigator.onLine !== false){
+          await autoFetchExt(); const a = calls;                      /* 手元に新しいものがある */
+          kessanCache = null; await autoFetchExt(); const b = calls;  /* 無い */
+          await autoFetchExt();
+          out.push('自動 ' + [a, b, calls].join());
+        } else out.push('自動 0,1,1');
+        earnFlow = out.join(' | ');
+      }catch(e){ earnFlow = 'ERR ' + (e && e.message) + ' … ' + out.join(' | '); }
+      finally{
+        fetchKessan = keep.f; loadXLSX = keep.x; findKessanFiles = keep.ff; relayFetchBinary = keep.rb; parseKessanSheet = keep.ps; loadEarnings = keep.le; DB.get = keep.g; DB.set = keep.s; kessanTriedAt = keep.tried; shortBusy = keep.busy;
+        if(keep.mark) Store.set('autoExt.7203', keep.mark); else Store.del('autoExt.7203');
+        Store.set('autoExt', keep.on);
+        Object.assign(state.toggles, keep.T);
+        kessanCache = keep.kc; earnings = keep.e; renderEarnings(keep.e);
+        state.raw = keep.raw; state.ind = keep.ind; state.interval = keep.iv; setPreset(keep.iv); state.i0 = keep.i0; state.i1 = keep.i1;
+        redraw(); renderSignals();
+      }
+    }
+    test('決算予定: 取った直後に警告が出て、端末に残り、同じ日に開き直しても出る(v85)', () =>
+      eq(earnFlow, '取得 true/true | 保存 true | 失敗 true/true | 自動 0,1,1'));
+  }
   test('右クリックでパンを始めない', () => {
     const keep = drag;
     try{
@@ -31729,38 +32091,32 @@ function resolveFit(){
   if(!state._fit || !LAY) return;
   state._fit = false;
   const nb = state.raw.bars.length;
-  const future = futureSlots();
   const fits = Math.floor(LAY.panels[0].w / 3.0);
   const n = clamp(Math.min(nb, fits), 40, nb);
-  state.i1 = nb - 1 + future;
+  state.i1 = nb - 1 + futureSlots(Math.min(n, nb));
   state.i0 = Math.max(0, nb - n);
 }
 /* room: 最新の足の右に空けてよい枠の数。
      省略 … 幅の半分まで(いまある空きは、そのまま残します)
      0    … 空きを作らない(右端で止める。v83 までの動き)
      数   … その数まで(「空きを、いまより広げない」ときに使います)
-   どれも、雲・決算の印のぶん(futureSlots)より狭くはなりません。
+   どれも、雲・決算の印のぶん(rightEdge)より狭くはなりません。
    空きを広げてよいのは、右端からもう一度引いたとき(なぞる・ドラッグ・▶)だけです。
    拡大縮小や、データの取り直しでは広げません(呼ぶ側が room を渡します) */
 function clampView(room){
   const nb = state.raw.bars.length;
-  const future = futureSlots();
-  const stdI = nb - 1 + future;           /* 空きを作らないときの右端 */
   /* A reversed window means nothing anywhere, and clamp() only ever fixed the
      width — leaving i0 > i1, which made the Fibonacci scan find no bars and
      hand NaN to the canvas. The self-test only checked that nothing threw. */
   if(state.i1 < state.i0){ const t = state.i0; state.i0 = state.i1; state.i1 = t; }
-  let n = clamp(state.i1 - state.i0 + 1, 20, stdI + 1);
-  const cap = Math.max(future, rightRoomCap(n));
-  const maxI = nb - 1 + (room === undefined ? cap : clamp(Math.round(+room || 0), future, cap));
-  if(state.i1 > maxI){ state.i1 = maxI; state.i0 = state.i1 - n + 1; }
-  if(state.i0 < 0){ state.i0 = 0; state.i1 = Math.min(maxI, n - 1); }
-  /* keep at least a few real bars on screen: panning into the projected
-     cloud until the price panel was empty served no purpose */
-  if(state.i0 > nb - 5){
-    state.i0 = Math.max(0, nb - 5);
-    state.i1 = Math.min(stdI, state.i0 + n - 1);
-  }
+  const most = maxBarCount();             /* 全部の足 + 雲・決算の印のぶん */
+  const n = clamp(state.i1 - state.i0 + 1, Math.min(20, most), most);
+  /* rightEdge も rightRoomCap も、本物の足を5本は残します(値段のパネルが空に
+     なるまで先へ動かせても、役に立ちません) */
+  const edge = rightEdge(n), cap = Math.max(edge, rightRoomCap(n));
+  state.i1 = Math.min(state.i1, nb - 1 + (room === undefined ? cap : clamp(Math.round(+room || 0), edge, cap)));
+  state.i0 = state.i1 - n + 1;
+  if(state.i0 < 0){ state.i0 = 0; state.i1 = n - 1; }
 }
 
 let cmpStatsTimer = null;
@@ -31850,6 +32206,11 @@ function fillTab(tab, data){
   const fits = Math.max(40, Math.min(data.bars.length, 320));
   tab.i1 = Math.max(0, data.bars.length - 1);
   tab.i0 = Math.max(0, data.bars.length - fits);
+  /* 縦の拡大とニュースは、前の銘柄のものです。表に出ている読み込み(apply)では
+     戻していましたが、裏で終わったときは残っていて、タブに戻ると、別の銘柄が
+     縦に拡大されたまま、前の銘柄のニュースと一緒に出ていました */
+  tab.yZoom = 1; tab.yPan = 0; tab.room = false;
+  if(tab.news && tab.news.code !== String(data.code || '').replace(/\.T$/, '')) tab.news = null;
   Tabs.render();
   saveWorkspaceSoon();
 }
@@ -32384,7 +32745,7 @@ cv.addEventListener('wheel', e => {
   /* 右の空きの割合も、ひと続きのあいだは最初の値を使います(1回ごとに測り直すと、
      四捨五入のぶんだけ少しずつ変わります) */
   const sh = held ? wheelZoom.sh : rightShare();
-  let want = clamp(nf * Math.exp(dy * WHEEL_ZOOM_K), 20, maxBarCount());
+  let want = fitBars(nf * Math.exp(dy * WHEEL_ZOOM_K));
   const nn = Math.round(want);
   if(nn !== n){
     viewAbout(u, frac, nn);
@@ -32457,7 +32818,7 @@ function pinchMove(tt){
     /* 本数も下限つきの比で決めます。縦に並べた指(横の間隔 5→8px)が動かない
        うちから、生の間隔の比(1.6倍)で時間軸が縮んでいました。
        向きが決まる前は、本数は変えずに移動だけします */
-    const nn = mode ? clamp(Math.round(pinch.n / rx), 20, maxBarCount()) : pinch.n;
+    const nn = mode ? fitBars(Math.round(pinch.n / rx)) : pinch.n;
     /* 起点は指の真ん中。真ん中が動けば足も付いてきます(2本指でなぞると移動) */
     viewAbout(pinch.u, plotFrac(p, mx), nn);
     clampView(zoomRoom(pinch.sh, nn));
@@ -32545,7 +32906,9 @@ cv.addEventListener('keydown', e => {
     e.preventDefault();
     const step = e.shiftKey ? 10 : 1;
     const dir = e.key === 'ArrowRight' ? step : -step;
-    const start = state.hover < 0 ? state.i1 : state.hover;
+    /* 右に空きがあるときは、画面の右端ではなく最新の足から始めます
+       (何も無い空きの上から始まって、足に届くまで何十回も押すことになっていました) */
+    const start = state.hover < 0 ? Math.min(state.i1, state.raw.bars.length - 1) : state.hover;
     const want = start + dir;
     if(want < state.i0 || want > state.i1){
       /* scroll the window so a keyboard user can reach the whole series */
@@ -32562,7 +32925,7 @@ cv.addEventListener('keydown', e => {
   if(e.key === '+' || e.key === '-' || e.key === '='){
     e.preventDefault();
     const n = state.i1 - state.i0 + 1;
-    const nn = clamp(Math.round(n * (e.key === '-' ? 1.25 : 0.8)), 20, state.raw.bars.length + 40);
+    const nn = fitBars(Math.round(n * (e.key === '-' ? 1.25 : 0.8)));
     const mid = (state.i0 + state.i1) / 2, sh = rightShare();
     state.i0 = Math.round(mid - nn/2); state.i1 = state.i0 + nn - 1;
     clampView(zoomRoom(sh, nn)); renderBase(); paint(); renderNavPos();
@@ -32853,6 +33216,7 @@ $$('.chip[data-t]').forEach(btn => {
     const k = btn.dataset.t;
     const on = btn.getAttribute('aria-pressed') !== 'true';
     btn.setAttribute('aria-pressed', String(on));
+    const fitEdge = edgeKeeper();
     state.toggles[k] = on;
     /* 下に「重い指標は別経路で return」する枝があるので、行の作り直しは
        枝に入る<b>前</b>に。あとに置いていたので、OSGFCなどを×で消しても
@@ -32863,6 +33227,7 @@ $$('.chip[data-t]').forEach(btn => {
        cloud is a standard way to read a chart, so any combination is allowed
        and the drawing simply gets lighter as more of them pile on. */
     if(k === 'ichimoku' && state.i1 >= state.raw.bars.length - 1) visibleDefault();
+    if(k === 'events') fitEdge();          /* 決算の印を切ったら、印のぶんの空きも消します */
 
     /* `mtf` itself only folds bars, but recompute() rebuilds EVERY study — so
        with the kNN switched on this branch was 2.1 seconds of frozen main
@@ -33184,7 +33549,7 @@ async function refreshQuietly(){
   try{
     const data = await loadSymbol(sym, state.range, state.interval);
     if(!opValid(op) || !state.raw || state.raw.code !== sym) return;
-    const keep = {i0: state.i0, i1: state.i1, grew: data.bars.length - state.raw.bars.length, room: rightRoom()};
+    const keep = {i0: state.i0, i1: state.i1, grew: data.bars.length - state.raw.bars.length, room: userRoom() ? rightRoom() : 0};
     const heavy = state.ind;
     /* One new bar does not justify rebuilding the kNN: 510ms on a 5,000-bar
        series here, over two seconds on a mid-range phone — every 30 seconds,
@@ -33648,6 +34013,9 @@ function apply(data){
   state.raw = data;
   state.ind = recompute(data.bars);
   state.hover = -1;
+  /* 描く前に。印のぶんの枠と、判定の一覧の「決算発表まで」が、この1回で入ります
+     (あとに置いていたので、同じ日に2回目に開いた銘柄では、警告が出ないままでした) */
+  resetEarnings();
   visibleDefault();
   redraw();
   applyQuoteStrip();
@@ -33658,7 +34026,7 @@ function apply(data){
   /* 逆日歩 is a Japanese lending charge and the pasted table belongs to the
      stock it was pasted on; neither had any reset path at all, so both
      followed the user onto the next stock — including onto US charts. */
-  resetEarnings(); renderShina(null); resetPaste();
+  renderShina(null); resetPaste();
   /* カードも先に空にします。読み込みが返るまでの数十ミリ秒、前の銘柄の
      PERやBPSが新しい銘柄の名前で出たままになっていました。 */
   renderExtStatus(); renderShorts(null); renderMarginStatus(null); renderFundCard();
@@ -34208,8 +34576,8 @@ function renderNavPos(){
      never disabled — it just stopped doing anything, which reads as broken. */
   /* 右端に着いたあとも、▶ で最新の足を真ん中まで持ってこられます。
      そこまで行ったら、押しても動かないので押せなくします */
-  const future = futureSlots();
-  const atEnd = state.i1 >= nb - 1 + Math.max(future, rightRoomCap(state.i1 - state.i0 + 1));
+  const n = barCount();
+  const atEnd = state.i1 >= nb - 1 + Math.max(rightEdge(n), rightRoomCap(n));
   if($('#navPrev')) $('#navPrev').disabled = atStart;
   if($('#navNext')) $('#navNext').disabled = atEnd;
 }
@@ -34219,9 +34587,11 @@ $('#navNext').addEventListener('click', () => panBars(1));
 $('#navEnd').addEventListener('click', () => {
   if(!state.raw) return;
   const n = state.i1 - state.i0 + 1;
-  state.i1 = state.raw.bars.length - 1;
+  /* 右端 = 雲・決算の印のぶんまで。最新の足ぴったりで止めていたので、
+     押すと、雲の先の部分と決算の印が画面から切れていました */
+  state.i1 = state.raw.bars.length - 1 + rightEdge(n);
   state.i0 = state.i1 - n + 1;
-  clampView(); renderBase(); paint(); renderNavPos(); saveWorkspaceSoon();
+  clampView(0); renderBase(); paint(); renderNavPos(); saveWorkspaceSoon();
 });
 $('#navYReset').addEventListener('click', () => {
   state.yZoom = 1; state.yPan = 0;
@@ -34229,8 +34599,8 @@ $('#navYReset').addEventListener('click', () => {
 });
 $('#navAll').addEventListener('click', () => {
   if(!state.raw) return;
-  state.i0 = 0; state.i1 = state.raw.bars.length - 1;
-  clampView(); redraw();
+  state.i0 = 0; state.i1 = maxBarCount() - 1;      /* 「全体」も、雲・決算の印まで入れます */
+  clampView(0); redraw();
 });
 
 /* ---- panel heights, without a drag ------------------------------------
@@ -34928,6 +35298,7 @@ $('#updBarX').addEventListener('click', () => Upd.dismiss());
       if(state.raw) state.ind = recompute();
       renderSectorCard(); renderFundCard(); redraw();
     } catch(e){}
+    try { await kessanLoad(); } catch(e){}
     let restored = false;
     try { restored = await restoreWorkspace(); }
     catch(e){ restored = false; }
