@@ -1230,9 +1230,11 @@ table.tftab td.tfv{font-weight:700;text-align:left}
         棒をダブルタップするとそのパネルだけ元に戻ります。ここでの設定は端末ごとに保存されます。</p>
     </details>
     <p class="hint"><b>指で左右になぞると時間軸が動きます</b>(上下は画面のスクロール)。
-      指を止めるとその日の値を表示。<b>2本指を横に広げると期間、縦に広げると価格の幅</b>が変わります。
-      ダブルタップで両方とも元に戻ります。
-      PCではドラッグで移動、ホイールで拡大縮小できます。</p>
+      指を止めるとその日の値を表示。<b>2本指を横に広げると期間、縦に広げると価格の幅、
+      斜めに広げると両方</b>が変わります(指を置いた場所を中心に広がります)。
+      ダブルタップで元に戻ります。
+      PCではドラッグで移動、ホイールで拡大縮小できます(カーソルを置いた足が中心)。
+      右の価格の目盛りの上でホイールを回すと、価格の幅が変わります。</p>
   </div>
 
   <details class="tv">
@@ -2079,8 +2081,8 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v82';
-const APP_DATE = '2026-12-15';
+const APP_VER = 'v83';
+const APP_DATE = '2026-12-21';
 
 /* ============================================================
    1. Small helpers
@@ -4725,6 +4727,73 @@ const barW = p => p.w / barCount();
 const xAt = (p, i) => p.x + (i - state.i0 + 0.5) * barW(p);
 const iAtX = (p, px) => Math.round((px - p.x) / barW(p) - 0.5) + state.i0;
 
+/* ---- 拡大・縮小の起点 --------------------------------------------------
+   「ピンポイントで拡大ができん。ズレたところが拡大される」。
+   2本指は、指を置いた場所ではなく画面の中央を起点に拡大していました。
+   右端の新しい足をつまんで広げると、その足は右へ出ていって見えなくなります。
+   横も縦も、指(カーソル)の下にあったものが、拡大したあとも同じ場所に
+   あるようにします。 */
+/* キャンバスの横位置 → 描く幅のうちのどこか(0〜1) */
+const plotFrac = (p, px) => clamp((px - p.x) / p.w, 0, 1);
+/* その位置にある足の番号。足の途中も区別するので小数です */
+const idxAtFrac = frac => state.i0 + frac * barCount() - 0.5;
+/* 足 u が幅の frac の位置に来るように、nn 本を表示します(xAt の逆) */
+function viewAbout(u, frac, nn){
+  state.i0 = Math.round(u + 0.5 - frac * nn);
+  state.i1 = state.i0 + nn - 1;
+}
+/* 表示できる本数の上限(clampView と同じ) */
+const maxBarCount = () => state.raw.bars.length + futureSlots();
+
+/* 価格の軸は、値幅の上下に 6% ずつ余白を取ります */
+const Y_PAD = 0.06;
+/* 縦の拡大の中心をずらせる幅。拡大した窓が、拡大していないときの表示
+   (値幅＋余白)からはみ出さないところまでです。縮小(1倍未満)は中央のまま */
+function yPanLimit(yz){ return yz > 1 ? (1 + 2 * Y_PAD) * (1 - 1 / yz) : 0; }
+function yPanClamp(pan, yz){ const lim = yPanLimit(yz); return clamp(+pan || 0, -lim, lim); }
+/* 縦の拡大。値段 P が、キャンバスの縦位置 Y に来るように、倍率と中心を決めます。
+   物差しは直線なので、いま描いてある物差し(state._mainY)から、窓の中心の
+   位置と 1円あたりの px が戻せます。P が分からないときは、いまの中心のまま
+   拡大します(下のパネルの上でつまんだときなど) */
+function zoomYAbout(yz, P, Y){
+  const cur = clamp(+(state.yZoom || 1), 0.5, 4);
+  yz = clamp(+yz || 1, 0.5, 4);
+  if(Math.abs(yz - 1) < 1e-6) yz = 1;             /* 「縦の拡大を戻す」は、ちょうど1倍で消えます */
+  const a = state._autoY, f = state._mainY;
+  state.yZoom = yz;
+  if(!a || !(a.half > 0) || typeof f !== 'function' || !isNum(P) || !isNum(Y)){
+    state.yPan = yPanClamp(state.yPan, yz);
+    return;
+  }
+  const panNow = Math.abs(cur - 1) > 1e-6 ? yPanClamp(state.yPan, cur) : 0;
+  const yMid = f(a.mid + panNow * a.half);        /* 窓の中心が描かれる縦位置(倍率では動かない) */
+  const pxPer = (f(0) - f(1)) * yz / cur;         /* 拡大したあとの、値段1あたりの px */
+  if(!(pxPer > 0) || !isNum(yMid)){ state.yPan = yPanClamp(state.yPan, yz); return; }
+  const c = P + (Y - yMid) / pxPer;               /* P を Y に置くための、窓の中心の値段 */
+  state.yPan = yPanClamp((c - a.mid) / a.half, yz);
+}
+/* いまの縦の刻み(値段1あたりの px) */
+function yPxPer(){
+  const f = state._mainY;
+  return typeof f === 'function' ? f(0) - f(1) : NaN;
+}
+/* 横の表示(見えている足)を変えたあとの描き直し。
+   値幅は見えている足に合わせて決まり直すので、縦に拡大してあると、そのままでは
+   縦の刻みも、指の下の値段も変わってしまいます(横だけ広げたのに縦も伸びる)。
+   刻みを pxPer に、値段 P を縦位置 Y に保つように、倍率と中心を置き直します。
+   pxPer が無ければ何もしません(縦は、見えている足に合わせるおまかせのまま)。
+   倍率は yzMin〜yzMax の中で。ふつうは 1倍(足が全部収まる倍率)が下限で、
+   それより小さくはしません。新しい値幅は描いてみないと分からないので、
+   置き直しが要るときだけ2回描きます */
+function renderAnchored(P, Y, pxPer, yzMin = 1, yzMax = 4){
+  renderBase();
+  const now = yPxPer();
+  if(!isNum(pxPer) || !(pxPer > 0) || !(now > 0)) return;
+  const cur = clamp(+(state.yZoom || 1), 0.5, 4), pan = yPanClamp(state.yPan, cur);
+  zoomYAbout(clamp(cur * pxPer / now, yzMin, yzMax), P, Y);
+  if(Math.abs(state.yZoom - cur) > 1e-9 || Math.abs(yPanClamp(state.yPan, state.yZoom) - pan) > 1e-4) renderBase();
+}
+
 function makeY(p, min, max, padTop = 8, padBot = 8){
   if(!(max > min)){ max = min + 1; min -= 1; }
   /* 各パネルの padTop(12〜14px)は、題名を線の上に書いていたころの逃げです。
@@ -5536,12 +5605,19 @@ function drawMain(g){
      the middle with empty space above and below, and no obvious way back.
      Half to quadruple is still a wide range and every value stays legible. */
   const yz = clamp(+(state.yZoom || 1), 0.5, 4);
+  /* 拡大していないときの値幅。拡大の起点(指やカーソルの下の値段)を決めるのに
+     zoomYAbout が使います */
+  state._autoY = {mid: (min + max) / 2, half: (max - min) / 2};
   if(Math.abs(yz - 1) > 1e-6){
-    const mid = (min + max) / 2, half = (max - min) / 2 / yz;
+    /* 中央が起点だと、上のほうの足をつまんで広げても真ん中が大きくなり、
+       狙った足は画面の外へ出ていきました(「ズレたところが拡大される」)。
+       yPan は窓の中心を値幅の半分の何倍ずらすか。0 が中央です */
+    const H = (max - min) / 2;
+    const mid = (min + max) / 2 + yPanClamp(state.yPan, yz) * H, half = H / yz;
     min = mid - half; max = mid + half;
   }
   /* 横ばい(幅が値段の丸めの誤差しかない)なら、値段の1%を上下に空けます */
-  const pad = max - min > Math.abs(max) * 1e-9 ? (max - min) * 0.06 : (Math.abs(max) * 0.01 || 1);
+  const pad = max - min > Math.abs(max) * 1e-9 ? (max - min) * Y_PAD : (Math.abs(max) * 0.01 || 1);
   resetSlots(); resetAxisSlots();
 
   let y, yIdx = null;
@@ -8220,6 +8296,7 @@ const Tabs = {
     t.raw = state.raw; t.ind = state.ind; t.indCur = dispCur;
     t.i0 = state.i0; t.i1 = state.i1;
     t.yZoom = state.yZoom || 1;      /* the price scale is part of the view */
+    t.yPan = state.yPan || 0;        /* 縦に拡大した場所も */
     t.label = state.raw.code && state.raw.code !== 'DEMO' ? state.raw.code : (t.symbol || '新規');
     t.code = state.raw.code;
   },
@@ -8257,6 +8334,7 @@ const Tabs = {
       t.ind = state.ind; t.indCur = dispCur;
       state.i0 = t.i0; state.i1 = t.i1;
       state.yZoom = isNum(t.yZoom) ? t.yZoom : 1;
+      state.yPan = isNum(t.yPan) ? t.yPan : 0;
       setTickTz(t.raw.tz);
       redraw(); applyQuoteStrip(); renderSignals(); renderTable();
       renderNews(t.news || null);
@@ -29306,6 +29384,347 @@ async function runSelfTestsInner(){
       state.i0 = k0; state.i1 = k1; clampView(); renderBase(); paint();
     }
   });
+  /* ---- v83: 拡大の起点(指やカーソルの下にあるものが、拡大してもそこに残る) ---- */
+  {
+    const keepView = () => ({i0: state.i0, i1: state.i1, yz: state.yZoom, yp: state.yPan, hv: state.hover});
+    const backView = v => {
+      state.i0 = v.i0; state.i1 = v.i1; state.yZoom = v.yz; state.yPan = v.yp; state.hover = v.hv;
+      pinch = null; wheelZoom = null;
+      clampView(); renderBase(); paint(); renderNavPos();
+    };
+    /* 最新の n 本を、縦の拡大なしで表示します */
+    const setView = n => {
+      const nb = state.raw.bars.length;
+      state.yZoom = 1; state.yPan = 0; state.hover = -1;
+      state.i1 = nb - 1; state.i0 = Math.max(0, nb - n);
+      pinch = null; wheelZoom = null;
+      clampView(); renderBase(); paint();
+    };
+    /* マウスの通知は、位置が整数の px に丸められて届きます。確かめる位置も、先に整数にそろえます
+       (スマホ幅では足1本が 1.6px しかなく、丸めの 0.8px が足の半分に当たります) */
+    const snap = (x, y) => { const r = cv.getBoundingClientRect(); return [Math.round(r.left + x) - r.left, Math.round(r.top + y) - r.top]; };
+    const wheelAt = (x, y, dy, more) => {
+      const r = cv.getBoundingClientRect();
+      cv.dispatchEvent(new WheelEvent('wheel', Object.assign({deltaX: 0, deltaY: dy, clientX: r.left + x,
+        clientY: r.top + y, bubbles: true, cancelable: true}, more || {})));
+    };
+    /* 2本の指。真ん中が (x, y)、横の間隔が dx、縦の間隔が dy */
+    const two = (x, y, dx, dy) => {
+      const r = cv.getBoundingClientRect(), X = r.left + x, Y = r.top + y;
+      return [{clientX: X - dx / 2, clientY: Y - dy / 2}, {clientX: X + dx / 2, clientY: Y + dy / 2}];
+    };
+    const fingers = (x, y, d, vertical) => vertical ? two(x, y, 0, d) : two(x, y, d, 0);
+    /* 縦の倍率も中心も、端に当たって止まっていないか(止まっていると、起点は保てません) */
+    const yFree = () => state.yZoom > 1 + 1e-6 && state.yZoom < 4 - 1e-6
+      && Math.abs(state.yPan || 0) < yPanLimit(state.yZoom) - 1e-6;
+    /* 縦の刻み(値段1あたりの px)が want と合っているか */
+    const offS = want => Math.abs(yPxPer() / want - 1) <= 0.01 ? '' : `縦の刻みが ${(yPxPer() / want).toFixed(3)}倍になった`;
+    /* 足 u(小数)がいま描かれている横位置と、狙った横位置 x とのずれ。足の幅の半分までは四捨五入のぶんです */
+    const offX = (u, x) => {
+      const p = panel('main'), bw = barW(p), d = p.x + (u - state.i0 + 0.5) * bw - x;
+      return Math.abs(d) <= bw * 0.51 ? '' : `${Math.round(d)}px ずれた(足の幅 ${bw.toFixed(1)}px)`;
+    };
+    /* 値段 P がいま描かれている縦位置と、狙った縦位置 y とのずれ */
+    const offY = (P, y) => {
+      const d = state._mainY(P) - y;
+      return Math.abs(d) <= 1.5 ? '' : `縦に ${Math.round(d)}px ずれた`;
+    };
+
+    test('ホイールで拡大しても、カーソルを置いた足はカーソルの下に残る(左寄り・右寄り)', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        for(const f of [0.15, 0.85]){
+          setView(200);
+          const p = panel('main'), [x, y] = snap(p.x + p.w * f, p.y + p.h * 0.5), n0 = barCount();
+          const u = idxAtFrac(plotFrac(p, x));
+          for(let k = 0; k < 6; k++) wheelAt(x, y, -100);
+          if(!(barCount() < n0)) errs.push(`${f}: 拡大していない(${n0}本→${barCount()}本)`);
+          const o = offX(u, x);
+          if(o) errs.push(`${f}: ${o}`);
+        }
+        /* 細かい動きが何十回続いても、起点は少しずつずれていかない */
+        setView(200);
+        const p = panel('main'), [x, y] = snap(p.x + p.w * 0.7, p.y + p.h * 0.5), u = idxAtFrac(plotFrac(p, x));
+        for(let k = 0; k < 80; k++) wheelAt(x, y, -8);
+        const o = offX(u, x);
+        if(o) errs.push(`細かい動き80回(${barCount()}本): ${o}`);
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('ホイールは回した量に比例して拡大する(タッチパッドの細かい動きで一気に飛ばない)', () => {
+      const v = keepView();
+      try{
+        const errs = [], near = (a, b) => Math.abs(a - b) <= 1;
+        setView(200);
+        const p = panel('main'), [x, y] = snap(p.x + p.w * 0.5, p.y + p.h * 0.5), n0 = barCount();
+        /* マウスの1目盛り(100px)は、これまでどおり 18% */
+        wheelAt(x, y, -100);
+        if(barCount() !== Math.round(n0 / 1.18)) errs.push(`1目盛りで ${n0}本→${barCount()}本(${Math.round(n0 / 1.18)}本のはず)`);
+        wheelAt(x, y, 100);
+        if(barCount() !== n0) errs.push(`1目盛り戻して ${barCount()}本(${n0}本のはず)`);
+        /* 4px が10回 = 40px ぶん。以前は1回ごとに 18% で、200本が38本になっていました */
+        setView(200);
+        for(let k = 0; k < 10; k++) wheelAt(x, y, -4);
+        if(!near(barCount(), n0 * Math.pow(1.18, -0.4))) errs.push(`4pxを10回で ${n0}本→${barCount()}本`);
+        /* 1回では1本にも届かない動きも、たまれば効く */
+        setView(40);
+        const m0 = barCount();
+        wheelAt(x, y, -2);
+        if(barCount() !== m0) errs.push(`2pxの1回で ${m0}本→${barCount()}本`);
+        for(let k = 0; k < 29; k++) wheelAt(x, y, -2);
+        if(!near(barCount(), m0 * Math.pow(1.18, -0.6))) errs.push(`2pxを30回で ${m0}本→${barCount()}本`);
+        /* Ctrl 付きの小さな量(タッチパッドのピンチ)は10倍に数える */
+        setView(200);
+        wheelAt(x, y, -4, {ctrlKey: true});
+        if(!near(barCount(), n0 * Math.pow(1.18, -0.4))) errs.push(`Ctrl付き4pxで ${n0}本→${barCount()}本`);
+        /* 行単位で届くブラウザ(1目盛り = 3行) */
+        setView(200);
+        wheelAt(x, y, -3, {deltaMode: 1});
+        if(barCount() !== Math.round(n0 / 1.18)) errs.push(`3行で ${n0}本→${barCount()}本`);
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('2本指を横に広げると、指の真ん中の足を起点に拡大する(画面の中央ではない)', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        for(const f of [0.2, 0.85]){
+          setView(120);
+          const p = panel('main'), x = p.x + p.w * f, y = p.y + p.h * 0.5, n0 = barCount();
+          const u = idxAtFrac(plotFrac(p, x));
+          pinchStart(fingers(x, y, 60));
+          pinchMove(fingers(x, y, 120));
+          pinchMove(fingers(x, y, 180));
+          if(barCount() !== Math.round(n0 / 3)) errs.push(`${f}: 間隔3倍で ${n0}本→${barCount()}本`);
+          let o = offX(u, x);
+          if(o) errs.push(`${f}: 広げたら ${o}`);
+          /* 2本指のままなぞると、足が指に付いてくる */
+          pinchMove(fingers(x + 30, y, 180));
+          o = offX(u, x + 30);
+          if(o) errs.push(`${f}: なぞったら ${o}`);
+          if(Math.abs((state.yZoom || 1) - 1) > 1e-9) errs.push(`${f}: 縦まで変わった(${state.yZoom})`);
+          pinch = null;
+        }
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('2本指を縦に広げると、指の真ん中の値段を起点に拡大する(値幅の中央ではない)', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        for(const fy of [0.2, 0.8]){
+          setView(120);
+          const p = panel('main'), x = p.x + p.w * 0.6, y = p.y + p.h * fy, n0 = barCount();
+          const P = drawPriceAt(y);
+          pinchStart(fingers(x, y, 60, true));
+          pinchMove(fingers(x, y, 120, true));
+          pinchMove(fingers(x, y, 180, true));
+          if(Math.abs(state.yZoom - 3) > 1e-9) errs.push(`${fy}: 間隔3倍で縦が ${state.yZoom}倍`);
+          if(barCount() !== n0) errs.push(`${fy}: 横まで変わった(${n0}本→${barCount()}本)`);
+          const o = offY(P, y);
+          if(o) errs.push(`${fy}: ${o}`);
+          pinch = null;
+        }
+        /* 価格のパネルの外(下のパネルの上)でつまんだときは、いまの中心のまま拡大する */
+        setView(120);
+        const p = panel('main'), yOut = p.y + p.h + 30, x = p.x + p.w * 0.5;
+        pinchStart(fingers(x, yOut, 60, true));
+        pinchMove(fingers(x, yOut, 120, true));
+        if(Math.abs(state.yZoom - 2) > 1e-9 || Math.abs(state.yPan || 0) > 1e-9) errs.push(`パネルの外: ${state.yZoom}倍、中心 ${state.yPan}`);
+        pinch = null;
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('縦に拡大したあとで横に拡大しても、指の下の足と値段、縦の刻みはそのまま残る', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        setView(120);
+        const p = panel('main'), n0 = barCount();
+        /* 指を置くのは、その位置の足の終値の上(整数の px にそろえた場所) */
+        const i = clamp(iAtX(p, p.x + p.w * 0.6), 0, state.raw.bars.length - 1);
+        const [x, y] = snap(p.x + p.w * 0.6, state._mainY(state.ind.c[i])), P = drawPriceAt(y);
+        const u = idxAtFrac(plotFrac(p, x));
+        pinchStart(fingers(x, y, 60, true));
+        pinchMove(fingers(x, y, 120, true));
+        pinch = null;
+        if(Math.abs(state.yZoom - 2) > 1e-9) errs.push(`縦が ${state.yZoom}倍`);
+        const s0 = yPxPer();
+        let checked = 0;
+        /* 2本指で横に広げる */
+        pinchStart(fingers(x, y, 60));
+        pinchMove(fingers(x, y, 90));
+        const mode = pinch && pinch.mode;
+        pinch = null;
+        if(mode !== 'x') errs.push(`横に広げたのに向きが ${mode}`);
+        if(barCount() !== Math.round(n0 / 1.5)) errs.push(`2本指: ${n0}本→${barCount()}本`);
+        let o = offX(u, x);
+        if(!o && yFree()){ o = offY(P, y) || offS(s0); checked++; }
+        if(o) errs.push(`2本指: ${o}`);
+        /* ホイールで横に拡大する */
+        const n1 = barCount(), u1 = idxAtFrac(plotFrac(p, x)), s1 = yPxPer(), free1 = yFree();
+        wheelAt(x, y, -100);
+        if(!(barCount() < n1)) errs.push(`ホイール: ${n1}本→${barCount()}本`);
+        o = offX(u1, x);
+        if(!o && free1 && yFree()){ o = offY(P, y) || offS(s1); checked++; }
+        if(o) errs.push(`ホイール: ${o}`);
+        /* サンプル銘柄では、どちらも端に当たらずに確かめられること */
+        if(state.raw.code === 'DEMO' && checked !== 2) errs.push(`確かめられたのは ${checked}/2`);
+        /* 縦に拡大していなければ、横の拡大・縮小で縦の倍率は付かない(おまかせのまま) */
+        setView(120);
+        pinchStart(fingers(x, y, 60)); pinchMove(fingers(x, y, 90)); pinch = null;
+        wheelAt(x, y, -100);
+        if(state.yZoom !== 1) errs.push(`拡大していないのに縦が ${state.yZoom}倍`);
+        setView(60);
+        const m0 = barCount();
+        /* 見える足が4倍ほどに増えて、値幅が広がるところまで縮めます */
+        pinchStart(fingers(x, y, 192)); pinchMove(fingers(x, y, 96)); pinchMove(fingers(x, y, 48)); pinch = null;
+        if(!(barCount() > m0) || state.yZoom !== 1) errs.push(`2本指で縮めたら ${m0}本→${barCount()}本、縦 ${state.yZoom}倍`);
+        setView(60);
+        for(let k = 0; k < 3; k++) wheelAt(x, y, 300);
+        if(!(barCount() > m0) || state.yZoom !== 1) errs.push(`ホイールで縮小したら ${m0}本→${barCount()}本、縦 ${state.yZoom}倍`);
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('2本指を斜めに広げると、横も縦も指の真ん中を中心に広がる(途中で向きが入れ替わらない)', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        setView(120);
+        const p = panel('main'), x = p.x + p.w * 0.3, n0 = barCount();
+        const i = clamp(iAtX(p, x), 0, state.raw.bars.length - 1), P = state.ind.c[i], y = state._mainY(P);
+        const u = idxAtFrac(plotFrac(p, x)), s0 = yPxPer();
+        pinchStart(two(x, y, 60, 60));
+        pinchMove(two(x, y, 62, 62));
+        if(pinch.mode) errs.push(`3%で向きを決めた(${pinch.mode})`);
+        pinchMove(two(x, y, 70, 70));
+        if(pinch.mode !== 'xy') errs.push(`斜めなのに向きが ${pinch.mode}`);
+        /* 横の比 2.5、縦の比 1.67。以前は比の大きいほうだけを選び直していました。
+           どちらが大きくなっても、決めた向き(両方)のまま */
+        pinchMove(two(x, y, 150, 100));
+        if(pinch.mode !== 'xy') errs.push(`途中で向きが ${pinch.mode} に変わった`);
+        if(barCount() !== Math.round(n0 / 2.5)) errs.push(`${n0}本→${barCount()}本`);
+        let o = offX(u, x);
+        if(o) errs.push(o);
+        /* 横の比 1.67、縦の比 2.5 */
+        pinchMove(two(x, y, 100, 150));
+        if(pinch.mode !== 'xy') errs.push(`途中で向きが ${pinch.mode} に変わった`);
+        if(barCount() !== Math.round(n0 * 0.6)) errs.push(`${n0}本→${barCount()}本`);
+        o = offX(u, x);
+        if(o) errs.push(o);
+        /* 縦の刻みは、つまんだときの 2.5倍(指の比のぶん)。値段も指の真ん中に残る。
+           見えている足が減って、おまかせでもそれ以上に伸びるなら、おまかせ(1倍)のまま */
+        const want = s0 * 2.5;
+        if(yFree()){ o = offY(P, y) || offS(want); if(o) errs.push(o); }
+        else if(state.yZoom === 1){ if(yPxPer() < want * 0.99) errs.push('おまかせなのに、指の比より伸びていない'); }
+        if(state.raw.code === 'DEMO' && !yFree()) errs.push(`サンプル銘柄で縦が確かめられていない(${state.yZoom}倍)`);
+        pinch = null;
+        /* 斜めにつまんで縮めても、足はつぶれない(1倍より小さくしない)し、縦に拡大もしない */
+        setView(60);
+        const m0 = barCount();
+        pinchStart(two(x, y, 150, 150));
+        pinchMove(two(x, y, 75, 75));
+        if(pinch.mode !== 'xy') errs.push(`縮める: 向きが ${pinch.mode}`);
+        if(barCount() !== Math.min(m0 * 2, maxBarCount())) errs.push(`縮める: ${m0}本→${barCount()}本`);
+        if(state.yZoom !== 1) errs.push(`縮める: 縦が ${state.yZoom}倍`);
+        pinch = null;
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('斜めに置いた指を横に広げただけでは、価格の幅は変わらない。そろえて動かすだけなら拡大しない', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        setView(120);
+        const p = panel('main'), x = p.x + p.w * 0.5, y = p.y + p.h * 0.5, n0 = barCount();
+        pinchStart(two(x, y, 60, 60));
+        pinchMove(two(x, y, 130, 66));
+        if(pinch.mode !== 'x') errs.push(`向きが ${pinch.mode}`);
+        /* そのあと縦にも開いてしまっても、横のまま */
+        pinchMove(two(x, y, 130, 120));
+        if(pinch.mode !== 'x' || state.yZoom !== 1) errs.push(`あとから縦が付いた(${pinch.mode}, ${state.yZoom}倍)`);
+        if(barCount() !== Math.round(n0 * 60 / 130)) errs.push(`${n0}本→${barCount()}本`);
+        pinch = null;
+        /* 縦に並べた指(横の間隔 5→8px)を縦に広げても、時間軸は変わらない */
+        setView(120);
+        pinchStart(two(x, y, 5, 80));
+        pinchMove(two(x, y, 8, 80));
+        pinchMove(two(x, y, 8, 160));
+        if(pinch.mode !== 'y' || barCount() !== n0) errs.push(`縦に広げたのに ${pinch.mode}、${n0}本→${barCount()}本`);
+        pinch = null;
+        /* 2本の指をそろえて下へ 60px(スクロールのつもり)。拡大も縮小もしない */
+        setView(120);
+        pinchStart(two(x, y, 80, 20));
+        pinchMove(two(x, y + 30, 81, 21));
+        pinchMove(two(x, y + 60, 80, 20));
+        if(pinch.mode || barCount() !== n0 || state.yZoom !== 1) errs.push(`そろえて動かしたら ${pinch.mode}、${barCount()}本、縦 ${state.yZoom}倍`);
+        pinch = null;
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('PCでは、右の価格の目盛りの上でホイールを回すと、その値段を起点に縦に拡大する', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        setView(120);
+        const p = panel('main'), [x, y] = snap(p.x + p.w + 20, p.y + p.h * 0.25), n0 = barCount();
+        const P = drawPriceAt(y);
+        for(let k = 0; k < 3; k++) wheelAt(x, y, -100);
+        if(Math.abs(state.yZoom - Math.pow(1.18, 3)) > 1e-6) errs.push(`3目盛りで ${state.yZoom}倍`);
+        if(barCount() !== n0) errs.push(`横まで変わった(${n0}本→${barCount()}本)`);
+        const o = offY(P, y);
+        if(o) errs.push(o);
+        if($('#navYReset').classList.contains('hide')) errs.push('「縦の拡大を戻す」が出ない');
+        /* 逆に回すと戻る */
+        for(let k = 0; k < 3; k++) wheelAt(x, y, 100);
+        if(Math.abs(state.yZoom - 1) > 1e-6) errs.push(`戻して ${state.yZoom}倍`);
+        /* 下のパネルの目盛りの上は、これまでどおり横の拡大 */
+        const sub = LAY.panels.find(q => q.key !== 'main');
+        if(sub){
+          setView(120);
+          wheelAt(x, sub.y + sub.h / 2, -100);
+          if(!(barCount() < n0) || Math.abs((state.yZoom || 1) - 1) > 1e-9) errs.push(`下のパネルの目盛り: ${barCount()}本、縦 ${state.yZoom}倍`);
+        }
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+    test('縦に拡大した窓は、もとの表示の外へは出ない。戻すと中央に戻り、タブにも覚える', () => {
+      const v = keepView();
+      try{
+        const errs = [];
+        if(yPanLimit(1) !== 0 || yPanLimit(0.5) !== 0) errs.push('拡大していないのに中心をずらせる');
+        if(Math.abs(yPanLimit(4) - 1.12 * 0.75) > 1e-9) errs.push(`4倍のときの幅 ${yPanLimit(4)}`);
+        setView(120);
+        const p = panel('main'), top0 = drawPriceAt(p.y), bot0 = drawPriceAt(p.y + p.h);
+        for(const pan of [99, -99]){
+          state.yZoom = 4; state.yPan = pan; renderBase();
+          const top = drawPriceAt(p.y), bot = drawPriceAt(p.y + p.h), tol = (top0 - bot0) * 1e-6;
+          if(top > top0 + tol || bot < bot0 - tol) errs.push(`中心 ${pan}: ${bot.toFixed(1)}〜${top.toFixed(1)} が、もとの ${bot0.toFixed(1)}〜${top0.toFixed(1)} の外`);
+          if(Math.abs((top - bot) - (top0 - bot0) / 4) > Math.abs(top0 - bot0) * 1e-6) errs.push(`中心 ${pan}: 4倍になっていない`);
+        }
+        /* タブに覚える */
+        const keepL = Tabs.list, keepA = Tabs.active;
+        try{
+          Tabs.list = [{id: 1, label: 'A', symbol: 'A', interval: '1d', range: '1y', i0: 0, i1: 0, toggles: {}, compare: []}];
+          Tabs.active = 0;
+          state.yZoom = 2; state.yPan = 0.3;
+          Tabs.snapshot();
+          const t = Tabs.list[0];
+          if(t.yZoom !== 2 || t.yPan !== 0.3) errs.push(`タブに覚えていない(${t.yZoom}, ${t.yPan})`);
+        } finally { Tabs.list = keepL; Tabs.active = keepA; }
+        /* 戻す */
+        renderNavPos();
+        $('#navYReset').click();
+        if(state.yZoom !== 1 || state.yPan !== 0) errs.push(`「縦の拡大を戻す」のあと ${state.yZoom}倍、中心 ${state.yPan}`);
+        state.yZoom = 2; state.yPan = 0.3;
+        visibleDefault();
+        if(state.yZoom !== 1 || state.yPan !== 0) errs.push(`ダブルタップのあと ${state.yZoom}倍、中心 ${state.yPan}`);
+        state._fit = false;
+        return eq(errs.join(' / '), '');
+      } finally { backView(v); }
+    });
+  }
   test('右クリックでパンを始めない', () => {
     const keep = drag;
     try{
@@ -30964,7 +31383,7 @@ async function maybeSelfTest(){
    turns candles into noise, so we show the most recent slice that still
    renders at ~3px per bar. `_fit` is resolved in redraw(), once we know the
    real plot width. */
-function visibleDefault(){ state._fit = true; state.yZoom = 1; }
+function visibleDefault(){ state._fit = true; state.yZoom = 1; state.yPan = 0; }
 function resolveFit(){
   if(!state._fit || !LAY) return;
   state._fit = false;
@@ -31545,6 +31964,21 @@ cv.addEventListener('pointerleave', e => {
 cv.addEventListener('dblclick', () => { visibleDefault(); redraw(); });
 
 let wheelPanAcc = 0;
+/* ホイールの拡大は、回した量に比例させます。以前は量を見ずに1回で 18% でした。
+   マウスは1目盛りで1回なのでそれで合いますが、タッチパッドは 2〜4px の細かい
+   通知が続けて何十回も来るので、少し触っただけで 200本が 38本まで飛びました。
+   マウスの1目盛り(100px)が、これまでどおり 18% です */
+const WHEEL_ZOOM_K = Math.log(1.18) / 100;
+const WHEEL_ANCHOR_MS = 400;      /* これより間が空いたら、起点を測り直します */
+let wheelZoom = null;             /* 続きの計算用: 端数つきの本数と、起点の足 */
+function wheelPx(e){
+  let d = e.deltaY;
+  /* 行単位・ページ単位で届くブラウザがあります(Firefox は1目盛りが3行) */
+  if(e.deltaMode === 1) d *= 100 / 3; else if(e.deltaMode === 2) d *= 300;
+  /* Ctrl 付きの小さな量は、タッチパッドのピンチです。量がごく小さいので10倍に数えます */
+  if(e.ctrlKey && Math.abs(d) < 50) d *= 10;
+  return clamp(d, -300, 300);
+}
 cv.addEventListener('wheel', e => {
   if(!state.raw) return;
   e.preventDefault();
@@ -31563,37 +31997,125 @@ cv.addEventListener('wheel', e => {
     return;
   }
   if(!e.deltaY) return;
-  const anchor = clamp(iAtX(p, x), state.i0, state.i1);
-  const n = state.i1 - state.i0 + 1;
-  const factor = e.deltaY > 0 ? 1.18 : 1/1.18;
-  const nn = clamp(Math.round(n * factor), 20, state.raw.bars.length + 40);
-  const ratio = (anchor - state.i0) / Math.max(1, n - 1);
-  state.i0 = Math.round(anchor - ratio * (nn - 1));
-  state.i1 = state.i0 + nn - 1;
-  clampView(); renderBase(); paint(); renderNavPos();
+  const dy = wheelPx(e), y = localY(e);
+  /* 右の価格の目盛りの上では、価格の幅(縦)を変えます。スマホの「2本指を縦に
+     広げる」に当たる操作が PC には無く、縦は拡大できませんでした */
+  if(x > p.x + p.w && y >= p.y && y <= p.y + p.h){
+    zoomYAbout((state.yZoom || 1) * Math.exp(-dy * WHEEL_ZOOM_K), drawPriceAt(y), y);
+    renderBase(); paint(); renderNavPos();
+    return;
+  }
+  const frac = plotFrac(p, x), n = barCount(), now = performance.now();
+  const same = !!wheelZoom && wheelZoom.i0 === state.i0 && wheelZoom.i1 === state.i1;
+  /* 本数は整数です。タッチパッドの小さな動きは1回では1本にも届かないので、
+     端数を持ち越して続きから計算します */
+  const nf = same ? wheelZoom.n : n;
+  /* ひと続きの操作のあいだは、最初にカーソルの下にあった足を起点にし続けます。
+     1回ごとに測り直すと、四捨五入のぶんだけ少しずつずれていきます */
+  const held = same && Math.abs(wheelZoom.x - x) < 2 && Math.abs(wheelZoom.y - y) < 2
+    && now - wheelZoom.t < WHEEL_ANCHOR_MS;
+  const u = held ? wheelZoom.u : idxAtFrac(frac);
+  /* 縦に拡大してあるときは、縦の刻みとカーソルの下の値段をそのまま残します
+     (横だけを広げる操作なので)。拡大していなければ、縦はおまかせのまま */
+  const P = held ? wheelZoom.P : (y >= p.y && y <= p.y + p.h ? drawPriceAt(y) : NaN);
+  const sy = held ? wheelZoom.sy : ((state.yZoom || 1) > 1 + 1e-6 ? yPxPer() : NaN);
+  let want = clamp(nf * Math.exp(dy * WHEEL_ZOOM_K), 20, maxBarCount());
+  const nn = Math.round(want);
+  if(nn !== n){
+    viewAbout(u, frac, nn);
+    clampView();
+    if(barCount() !== nn) want = barCount();      /* 端で止まった */
+    if(state.hover >= 0) state.hover = clamp(iAtX(p, x), state.i0, state.i1);
+    renderAnchored(P, y, sy); paint(); renderNavPos();
+  }
+  wheelZoom = {n: want, u, P, sy, x, y, t: now, i0: state.i0, i1: state.i1};
 }, {passive:false});
 
 /* pinch zoom */
 let pinch = null;
+const PINCH_LOCK = 0.07;      /* 指の間隔がこれだけ(約7%)変わったら、伸ばす軸を決めます */
+/* 指の位置だけを受け取る形にしてあります(自己テストから、本物の指なしで呼べるように) */
+function pinchStart(tt){
+  const r = cv.getBoundingClientRect(), p = panel('main');
+  const mx = (tt[0].clientX + tt[1].clientX) / 2 - r.left;
+  const my = (tt[0].clientY + tt[1].clientY) / 2 - r.top;
+  pinch = {
+    d: Math.abs(tt[0].clientX - tt[1].clientX) || 1,
+    /* the vertical spread too: spreading the fingers apart up-and-down
+       stretches the PRICE scale, the same way spreading them sideways
+       stretches the time axis */
+    dy: Math.abs(tt[0].clientY - tt[1].clientY) || 1,
+    yz: state.yZoom || 1,
+    n: state.i1 - state.i0 + 1,
+    /* 2本の指の真ん中にあった足(小数)と値段。広げたあとも、指の真ん中に
+       置いたままにします。価格のパネルの外でつまんだときは、値段は決めません */
+    u: idxAtFrac(plotFrac(p, mx)),
+    P: my >= p.y && my <= p.y + p.h ? drawPriceAt(my) : NaN,
+    s0: yPxPer()                         /* つまんだときの縦の刻み(値段1あたりの px) */
+  };
+  drag = null; endTouchDrag(); state.hover = -1; paint();
+}
+function pinchMove(tt){
+  const r = cv.getBoundingClientRect(), p = panel('main');
+  const d = Math.abs(tt[0].clientX - tt[1].clientX) || 1;
+  const dy = Math.abs(tt[0].clientY - tt[1].clientY) || 1;
+  const mx = (tt[0].clientX + tt[1].clientX) / 2 - r.left;
+  const my = (tt[0].clientY + tt[1].clientY) / 2 - r.top;
+
+  /* Which way the fingers moved decides which axis they are stretching.
+     Comparing the RATIOS rather than the raw pixels keeps a mostly-sideways
+     pinch out of the price scale and a mostly-vertical one out of the time
+     axis. */
+  /* 指の間隔に下限(48px)を付けてから比べます。横にほとんど離れていない2本の指
+     (12→20px)では、わずかなぶれでも比が大きく、縦に広げただけで時間軸が
+     縮んでいました */
+  const rx = Math.max(d, 48) / Math.max(pinch.d, 48), ry = Math.max(dy, 48) / Math.max(pinch.dy, 48);
+  const lx = Math.abs(Math.log(rx)), ly = Math.abs(Math.log(ry));
+  /* どの軸を伸ばすかは、広げ方に向きが付いた最初の1回で決めて、指を離すまで
+     変えません。以前は1回ごとに「比の大きいほう」を選び直していました。
+     親指と人差し指は自然に斜めに置くので、斜めに広げると横と縦の比がほぼ同じに
+     なり、通知のたびに横・縦が入れ替わって、どちらも中途半端に変わりました。
+       横向きに広げた   → 期間だけ('x')
+       縦向きに広げた   → 価格の幅だけ('y')
+       斜めに広げた     → 両方('xy')。指の真ん中を中心に、地図のように広がります
+     片方の比がもう片方の半分に届かなければ、その軸は触っていないとみなします */
+  if(!pinch.mode && Math.max(lx, ly) > PINCH_LOCK)
+    pinch.mode = ly < lx * 0.5 ? 'x' : lx < ly * 0.5 ? 'y' : 'xy';
+  const mode = pinch.mode || '';
+
+  if(mode === 'y'){
+    /* 縦だけ。見えている足は変わらないので、倍率を指の比のぶん変えるだけです */
+    zoomYAbout(pinch.yz * ry, pinch.P, my);
+    renderBase();
+  } else {
+    /* 本数も下限つきの比で決めます。縦に並べた指(横の間隔 5→8px)が動かない
+       うちから、生の間隔の比(1.6倍)で時間軸が縮んでいました。
+       向きが決まる前は、本数は変えずに移動だけします */
+    const nn = mode ? clamp(Math.round(pinch.n / rx), 20, maxBarCount()) : pinch.n;
+    /* 起点は指の真ん中。真ん中が動けば足も付いてきます(2本指でなぞると移動) */
+    viewAbout(pinch.u, plotFrac(p, mx), nn);
+    clampView();
+    if(mode === 'xy'){
+      /* 縦の刻みも、指の比のぶんだけ変えます(つまんだときの刻み × 比)。
+         見えている足が減ると、縦はおまかせでも勝手に伸びます。その上に比を
+         掛けると伸びすぎるので、「つまんだときの絵が指の比で伸びた」刻みに
+         合わせます。おまかせのほうが大きく伸びるなら、おまかせに任せます。
+         つまんで縮めるときは、はじめの倍率より大きくはしません */
+      renderAnchored(pinch.P, my, pinch.s0 * ry, Math.min(1, pinch.yz), ry < 1 ? Math.max(1, pinch.yz) : 4);
+    } else {
+      /* 横だけ。縦に拡大してあるなら、縦の絵はそのまま残します */
+      renderAnchored(pinch.P, my, pinch.yz > 1 + 1e-6 ? pinch.s0 : NaN);
+    }
+  }
+  paint(); renderNavPos();
+}
 cv.addEventListener('touchstart', e => {
   if(sizing) return;                    /* a resize is under way; not a gesture */
   /* targetTouches, not touches: `touches` lists every finger on the PAGE, so
      a thumb resting on the header while the index finger swiped the chart
      counted as a two-finger pinch and the chart zoomed instead of panning. */
   const tt = e.targetTouches;
-  if(tt.length === 2){
-    pinch = {
-      d: Math.abs(tt[0].clientX - tt[1].clientX) || 1,
-      mx: (tt[0].clientX + tt[1].clientX) / 2,
-      /* the vertical spread too: spreading the fingers apart up-and-down
-         stretches the PRICE scale, the same way spreading them sideways
-         stretches the time axis */
-      dy: Math.abs(tt[0].clientY - tt[1].clientY) || 1,
-      yz: state.yZoom || 1,
-      n: state.i1 - state.i0 + 1, i0: state.i0
-    };
-    drag = null; endTouchDrag(); state.hover = -1; paint();
-  }
+  if(tt.length === 2) pinchStart(tt);
 }, {passive:true});
 cv.addEventListener('touchmove', e => {
   /* 高さのつまみを指で動かしているあいだは、ページのスクロールに渡しません。
@@ -31603,36 +32125,7 @@ cv.addEventListener('touchmove', e => {
   const tt = e.targetTouches;
   if(pinch && tt.length === 2){
     e.preventDefault();
-    const p = panel('main');
-    const d = Math.abs(tt[0].clientX - tt[1].clientX) || 1;
-    const dy = Math.abs(tt[0].clientY - tt[1].clientY) || 1;
-    const mx = (tt[0].clientX + tt[1].clientX) / 2;
-
-    /* Which way the fingers moved decides which axis they are stretching.
-       Comparing the RATIOS rather than the raw pixels keeps a mostly-sideways
-       pinch out of the price scale and a mostly-vertical one out of the time
-       axis, while still letting a diagonal spread do a bit of both. */
-    /* 指の間隔に下限(48px)を付けてから比べます。横にほとんど離れていない2本の指
-       (12→20px)では、わずかなぶれでも比が大きく、縦に広げただけで時間軸が
-       縮んでいました */
-    const rx = Math.max(d, 48) / Math.max(pinch.d, 48), ry = Math.max(dy, 48) / Math.max(pinch.dy, 48);
-    const wantX = Math.abs(Math.log(rx)) > 0.04;
-    const wantY = Math.abs(Math.log(ry)) > 0.04;
-
-    if(wantY && Math.abs(Math.log(ry)) >= Math.abs(Math.log(rx))){
-      state.yZoom = clamp(pinch.yz * ry, 0.5, 4);
-    }
-    /* 横の比が縦の比より大きいときだけ時間軸を動かします。2本の指は横には
-       ほとんど離れていないので、縦に広げるあいだの横のわずかなぶれ(12→20px)
-       でも比では大きく、縦に広げただけで時間軸まで縮んでいました */
-    if(!wantY || (wantX && Math.abs(Math.log(rx)) > Math.abs(Math.log(ry)))){
-      const nn = clamp(Math.round(pinch.n * pinch.d / d), 20, state.raw.bars.length + 60);
-      const shift = Math.round(-(mx - pinch.mx) / (p.w / nn));   /* two-finger drag pans */
-      const mid = pinch.i0 + pinch.n / 2;
-      state.i0 = Math.round(mid - nn/2) + shift;
-      state.i1 = state.i0 + nn - 1;
-    }
-    clampView(); renderBase(); paint(); renderNavPos();
+    pinchMove(tt);
   }
 }, {passive:false});
 /* double-tap to reset (touch has no dblclick on every browser).
@@ -33350,7 +33843,7 @@ $('#navEnd').addEventListener('click', () => {
   clampView(); renderBase(); paint(); renderNavPos(); saveWorkspaceSoon();
 });
 $('#navYReset').addEventListener('click', () => {
-  state.yZoom = 1;
+  state.yZoom = 1; state.yPan = 0;
   redraw(); renderNavPos(); saveWorkspaceSoon();
 });
 $('#navAll').addEventListener('click', () => {
