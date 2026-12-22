@@ -223,6 +223,8 @@ body.chart-full .filters::-webkit-scrollbar{height:4px}
 /* 「いま出している指標」の行は .filters の中の1つの箱なので、そのままだと
    箱の中で3段に折り返して、チャートを画面の下へ押し出していました */
 body.chart-full .chipnow{flex-wrap:nowrap}
+/* 全画面では行が横に流れるので、指標を多く出していると見えなくなります。先頭に置きます */
+body.chart-full:not(.botnav) #tipToggle{order:-3}
 body.chart-full .chip,body.chart-full .seg button,body.chart-full .live,
 body.chart-full select.mini{min-height:28px;font-size:12px;padding:2px 9px}
 body.chart-full .chip .sw{width:9px;height:9px}
@@ -882,7 +884,7 @@ body.botnav .ctlrow::-webkit-scrollbar{display:none}
 body.botnav .ctlrow .seg{flex:0 0 auto;max-width:none;overflow:hidden}
 body.botnav #chipNow{flex-wrap:nowrap}
 /* よく押すものを先頭に(右に流れた先だと気づけません) */
-body.botnav #drawToggle{order:-3}
+body.botnav #drawToggle,body.botnav #tipToggle{order:-3}
 body.botnav #chipMore{order:-2}
 body.botnav #setMore{order:-1}
 
@@ -1164,6 +1166,9 @@ table.tftab td.tfv{font-weight:700;text-align:left}
     <!-- 作図(v64)。v65 でチャートの下から、ここ(チャートの上)へ移しました。
          v68 で「CSVを読み込む」は ⚙ 表示と設定 の中へ移しました -->
     <button class="chip" id="drawToggle" aria-pressed="false" aria-expanded="false" aria-controls="drawBox">✎ 作図</button>
+    <!-- 十字線のところに出る値の箱(始値・終値など)を出すかどうか(v86) -->
+    <button class="chip" id="tipToggle" aria-pressed="true"
+      title="チャートの上に出る、始値・終値などの値の箱を、出すか消すか">値の表示 ON</button>
   </div>
   <!-- 作図のツール。チャートのすぐ上に開きます。線は銘柄ごとに保存し、同期で別の端末にも届きます -->
   <div class="drawbox hide" id="drawBox" role="group" aria-label="作図">
@@ -1231,7 +1236,7 @@ table.tftab td.tfv{font-weight:700;text-align:left}
     </details>
     <p class="hint"><b>指で左右になぞると時間軸が動きます</b>(上下は画面のスクロール)。
       <b>右端まで来てから、もう一度左へなぞると、最新の足を画面の真ん中まで持ってこられます</b>(▶ をもう一度押しても同じ)。
-      指を止めるとその日の値を表示。<b>2本指を横に広げると期間、縦に広げると価格の幅、
+      指を止めるとその日の値を表示(<b>チャートの上の「値の表示」で、出す・消すを切り替えられます</b>)。<b>2本指を横に広げると期間、縦に広げると価格の幅、
       斜めに広げると両方</b>が変わります(指を置いた場所を中心に広がります)。
       ダブルタップで元に戻ります。
       PCではドラッグで移動、ホイールで拡大縮小できます(カーソルを置いた足が中心)。
@@ -2082,8 +2087,8 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v85';
-const APP_DATE = '2026-12-21';
+const APP_VER = 'v86';
+const APP_DATE = '2026-12-22';
 
 /* ============================================================
    1. Small helpers
@@ -7032,10 +7037,27 @@ function fmtStamp(b, withYear){
 
 function hideTip(){ tip.style.opacity = 0; }
 
+/* 値の箱を出すか(v86)。指標をたくさん出していると箱が大きくなり、読みたい足を覆うのに、
+   消す方法がありませんでした。切っても、十字の線と、下のパネルの見出しの値は出ます。
+   端末ごとに覚えます(画面の広さで、欲しいかどうかが変わるため) */
+let tipOn = true;           /* 覚えてある値は、ボタンをつなぐところで読みます(Store はこの後ろで作るため) */
+function renderTipToggle(){
+  const b = $('#tipToggle');
+  if(!b) return;
+  b.setAttribute('aria-pressed', String(tipOn));
+  b.textContent = tipOn ? '値の表示 ON' : '値の表示 OFF';
+}
+function setTipOn(on){
+  tipOn = !!on;
+  Store.set('tipOn', tipOn);
+  renderTipToggle();
+  if(state.raw && LAY) paint();
+}
+
 function showTip(i, X, Y){
   /* 作図の欄を開いているあいだは、値段の吹き出しを出しません。線を引きたい場所を
      大きな箱が覆って、作図の邪魔になっていました(十字の線は残します) */
-  if(typeof Draw !== 'undefined' && (Draw.open || Draw.act)){ hideTip(); return; }
+  if(!tipOn || (typeof Draw !== 'undefined' && (Draw.open || Draw.act))){ hideTip(); return; }
   const b = state.raw.bars[i], d = state.ind, cur = shownCurrency(), T = state.toggles;
   /* The comparison rows are ADDED to the readout, not put in place of it.
      Replacing it threw away the open/high/low/close and every indicator the
@@ -24056,6 +24078,8 @@ async function runSelfTests(){
   const snap = storeSnapshot();
   const keep = {baseScale, baseOrder, panelScale, panelOrder, viewActive, viewCur,
                 favs: Book.favs.slice(), groups: Book.groups.slice(), sets: userSets.slice()};
+  const keepTip = tipOn;
+  tipOn = true;             /* 「値の表示」を切っている端末でも、箱の試験が同じ結果になるように */
   selfTesting = true;
   try { return await runSelfTestsInner(); }
   finally {
@@ -24064,6 +24088,7 @@ async function runSelfTests(){
     Book.favs = keep.favs; Book.groups = keep.groups; userSets = keep.sets;
     /* 試験でわざと失敗させた中継を、休ませたままにしません(保存領域から読み直します) */
     relayHealthCache = null;
+    tipOn = keepTip; renderTipToggle();
     selfTesting = false;
     try { renderBook(); redraw(); } catch(e){}
   }
@@ -25191,6 +25216,7 @@ async function runSelfTestsInner(){
     };
     try{
       Store.set('relay', '');
+      relayHealthReset();     /* 直前に取得が失敗した端末では、休ませている中継が飛ばされて結果が変わるため(あとで元に戻ります) */
       const errs = [];
       const t1 = {via: '', fails: []};
       const j = await relayFetch(Y_URL, {trace: t1});
@@ -25784,6 +25810,40 @@ async function runSelfTestsInner(){
       eq(tip.style.opacity, '0', '作図中に吹き出しが出た');
       return eq(shown, true, '作図していないときに吹き出しが出ない(試験の前提)');
     } finally { state.hover = keepH; state.i0 = view.i0; state.i1 = view.i1; hideTip(); drawBack(); }
+  });
+  test('「値の表示」で、始値・終値の箱を出す・消すを切り替えられる(v86)', () => {
+    const btn = $('#tipToggle'), keep = {h: state.hover, i0: state.i0, i1: state.i1, on: tipOn, st: Store.get('tipOn', null), open: Draw.open};
+    const box = () => tip.style.opacity === '1' && /始値/.test(tip.textContent) && /終値/.test(tip.textContent);
+    try{
+      const n = state.raw.bars.length - 1, errs = [];
+      state.i1 = n; state.i0 = Math.max(0, n - 100); redraw();
+      Draw.open = false; setTipOn(true); state.hover = n - 3; paint();
+      if(!box()) errs.push('ON なのに箱が出ない');
+      if(btn.getAttribute('aria-pressed') !== 'true' || !/ON$/.test(btn.textContent)) errs.push('ON のボタン: ' + btn.textContent);
+      /* 押したら、その場で消える。十字線(hover)と、下のパネルの見出しの値は残る */
+      let heads = 0;
+      const o = drawPanelHeads;
+      try { drawPanelHeads = (g, i) => { if(i === n - 3) heads++; return o(g, i); }; btn.click(); }
+      finally { drawPanelHeads = o; }
+      if(tip.style.opacity !== '0') errs.push('押しても箱が消えない');
+      if(state.hover !== n - 3 || heads !== 1) errs.push(`十字線か見出しの値まで消えた(${state.hover}/${heads})`);
+      if(btn.getAttribute('aria-pressed') !== 'false' || !/OFF$/.test(btn.textContent)) errs.push('OFF のボタン: ' + btn.textContent);
+      if(Store.get('tipOn', true) !== false) errs.push('OFF を覚えていない');
+      state.hover = n - 8; paint();
+      if(tip.style.opacity !== '0') errs.push('別の足に動かすと、箱がまた出た');
+      btn.click();
+      if(!box() || Store.get('tipOn', false) !== true) errs.push('もう一度押しても戻らない');
+      return eq(errs.join(' / '), '');
+    } finally {
+      tipOn = keep.on; if(keep.st === null) Store.del('tipOn'); else Store.set('tipOn', keep.st);
+      renderTipToggle(); Draw.open = keep.open; state.hover = keep.h; state.i0 = keep.i0; state.i1 = keep.i1; hideTip(); redraw();
+    }
+  });
+  test('「値の表示」のボタンは、チャートのすぐ上の、いつも見えている行にある(v86)', () => {
+    const btn = $('#tipToggle');
+    return eq(btn.parentElement === $('#drawToggle').parentElement && btn.parentElement === $('#chipMore').parentElement, true, '指標の行にない')
+      && eq(!!(btn.compareDocumentPosition($('#chartHost')) & Node.DOCUMENT_POSITION_FOLLOWING), true, 'チャートより上にない')
+      && eq(!btn.closest('.hide'), true, 'たたんだ欄の中にある');
   });
   test('作図: 線ごとに色を選べる(次に引く線の色・選んだ線の塗り替え・同期で来た色の確かめ)', () => {
     const keepC = Store.get('drawColor', 'ink');
@@ -32465,6 +32525,9 @@ document.addEventListener('keydown', e => {
     drawCancel(); Draw.tool = ''; Draw.sel = ''; drawRefresh();
   }
 });
+tipOn = Store.get('tipOn', true) !== false;
+renderTipToggle();
+$('#tipToggle').addEventListener('click', () => setTipOn(!tipOn));
 $('#drawToggle').addEventListener('click', () => {
   Draw.open = !Draw.open;
   if(!Draw.open){ Draw.tool = ''; Draw.sel = ''; }
