@@ -2087,8 +2087,8 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v86';
-const APP_DATE = '2026-12-22';
+const APP_VER = 'v87';
+const APP_DATE = '2026-12-28';
 
 /* ============================================================
    1. Small helpers
@@ -4552,7 +4552,10 @@ function layout(){
   /* the left gutter only needs room when the comparison has its own axis
      there — otherwise it is wasted width, which a phone cannot spare */
   const leftAxis = typeof cmpLeftAxis === 'function' && !!cmpLeftAxis();
-  const padL = leftAxis ? (tiny ? 42 : narrow ? 48 : 58) : (tiny ? 4 : narrow ? 6 : 10);
+  /* 指数で比べているときは、左に「開始を100とした指数」の目盛りが入ります(v87)。3桁ほどなので狭くて足ります */
+  const idxAxis = !leftAxis && typeof Compare !== 'undefined' && Compare.active.length > 0;
+  const padL = leftAxis ? (tiny ? 42 : narrow ? 48 : 58)
+    : idxAxis ? (tiny ? 26 : narrow ? 28 : 36) : (tiny ? 4 : narrow ? 6 : 10);
   const full = !printLay && document.body.classList.contains('chart-full');
   /* landscape phones are wide but very short: a fixed sub-panel height eats
      the price panel entirely, so the panels shrink with the viewport */
@@ -5594,6 +5597,7 @@ function drawMain(g){
     if(d.l[i] < min) min = d.l[i];
     if(d.h[i] > max) max = d.h[i];
   }
+  const lowest = min;
   /* ここまでの min/max は<b>ローソク足だけ</b>。軸はこれを主役にします。
 
      以前は雲もMA75も無条件に範囲へ入れていました。一目の雲は26本先へ
@@ -5688,12 +5692,23 @@ function drawMain(g){
     const ipad = (hi - lo) * 0.06 || 1;
     yIdx = makeY(p, lo - ipad, hi + ipad, 4, 4);
     y = v => yIdx(toIdx(v));
-    for(const t of ticks(lo - ipad, hi + ipad, LAY.narrow ? 4 : 6)){
-      const Y = yIdx(t);
+    /* 右の軸は株価、左の軸が指数(v87)。右を指数だけにしていたので、比べているあいだは
+       株価がいくらなのかを軸から読めず、現在値の札だけが円で浮いていました。
+       左に実数を出すとき(drawCompareReal)と同じ、「右はいつも株価」にそろえます */
+    const toPrice = v => v * cmp.base / 100;
+    const under0 = lowest < 0 || cmp.range.some(v => v < 0);
+    const lastC3 = d.c[nb-1];
+    if(isNum(lastC3) && state.i1 >= nb-1) axisFree(y(lastC3), 18);
+    const tk3 = ticks(toPrice(lo - ipad), toPrice(hi + ipad), LAY.narrow ? 5 : 7);
+    const st3 = tk3.length > 1 ? tk3[1] - tk3[0] : 0;
+    for(const t of tk3){
+      const Y = y(t);
       if(!isNum(Y) || Y < p.y || Y > p.y+p.h) continue;   /* NaN compares false both ways */
+      if(t < 0 && !under0) continue;                      /* 余白や縦の縮小で軸が0を割っても、無い値段は書きません */
       gridline(g, p, Y);
-      if(axisFree(Y, 14)) yLabel(g, p, Y, t.toFixed(0));
+      if(axisFree(Y, 14)) yLabel(g, p, Y, fmtAxis(t, st3));
     }
+    drawIndexAxis(g, p, yIdx, lo - ipad, hi + ipad, under0);
     /* the 100 line is where every series started, so it is drawn solid */
     const Y100 = yIdx(100);
     if(Y100 >= p.y && Y100 <= p.y + p.h){
@@ -7256,7 +7271,7 @@ function renderLegend(){
       `<span class="li"><i class="k" style="background:var(--cmp${s2.ci || k+1})"></i>`
       + `${esc(k === 0 ? (state.raw.code || '本銘柄') + '(基準)' : s2.label, 24)}</span>`));
     L.push(`<span class="li" style="color:var(--ink-3)">${state._cmpReal
-      ? '左軸=比較先の実数 / 右軸=この銘柄' : '表示開始を100とした指数'} ・ 下のパネルは基準銘柄のもの</span>`);
+      ? '左軸=比較先の実数 / 右軸=この銘柄' : '左軸=表示開始を100とした指数 / 右軸=この銘柄の株価'} ・ 下のパネルは基準銘柄のもの</span>`);
   }
   L.push(`<span class="li"><i class="kb" style="background:var(--up);border:1px solid var(--up)"></i>陽線(終値≧始値)</span>`);
   L.push(`<span class="li"><i class="kb" style="background:var(--down)"></i>陰線(終値&lt;始値)</span>`);
@@ -8696,7 +8711,7 @@ const Compare = {
       : cmpMode() === 'real'
         ? `実数の左軸は比較が1本のときだけ使えます(単位の違うものを1本の軸に載せられないため)。`
           + `いまは指数で表示しています。`
-        : `表示中の左端を100として指数化しています。`
+        : `左の軸は、表示中の左端を100とした指数です。右の軸はこの銘柄の株価です(比較先の値段ではありません)。`
           + `ローソク足と指標も同じ倍率で置き直しているので、形はそのままです。`;
   },
 
@@ -8769,6 +8784,28 @@ function prepCompare(p){
   return {base, series: norm, range};
 }
 
+/* 左の軸: 表示の始まりを100とした指数の目盛り(v87) */
+function drawIndexAxis(g, p, yIdx, lo, hi, under0){
+  const tk = ticks(lo, hi, LAY.narrow ? 4 : 6), step = tk.length > 1 ? tk[1] - tk[0] : 1;
+  /* 桁は刻みから。分足のように動きが小さいと刻みが0.5になり、整数に丸めると同じ数字が並びます */
+  let dp = 0;
+  while(dp < 4 && Math.abs(+step.toFixed(dp) - step) > 1e-9) dp++;
+  const font = cssVar('--font') || 'system-ui', room = LAY.padL - 5;
+  g.save();
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  g.fillStyle = C.ink3; g.strokeStyle = C.axis; g.lineWidth = 1;
+  for(const t of tk){
+    const Y = yIdx(t);
+    if(!isNum(Y) || Y < p.y + 6 || Y > p.y + p.h - 4 || (t < 0 && !under0)) continue;
+    const txt = t.toFixed(dp);
+    let size = LAY.narrow ? 10 : 11;
+    do { g.font = `${size}px ${font}`; } while(g.measureText(txt).width > room && (size -= 0.5) >= 6);
+    g.beginPath(); g.moveTo(p.x, Math.round(Y) + .5); g.lineTo(p.x + 5, Math.round(Y) + .5); g.stroke();
+    g.fillText(txt, p.x - 3, Y);
+  }
+  g.restore();
+}
+
 function drawCompareLines(g, p, cmp, yIdx){
   for(const sy of cmp.series) line(g, p, sy.values, yIdx, cssVar('--cmp' + sy.ci), 1.8);
   for(const sy of cmp.series)
@@ -8778,7 +8815,7 @@ function drawCompareLines(g, p, cmp, yIdx){
   g.fillStyle = C.ink3;
   g.font = `600 ${LAY.narrow ? 9 : 10}px ${cssVar('--font') || 'system-ui'}`;
   g.textAlign = 'left'; g.textBaseline = 'top';
-  g.fillText('表示開始を100とした指数', p.x + 3, p.y + 2);
+  g.fillText('左軸: 開始を100とした指数 ・ 右軸: 株価', p.x + 3, p.y + 2);
   g.restore();
   /* what the crosshair and the stats table read */
   state._cmpY = yIdx;
@@ -18380,7 +18417,7 @@ function reportLegend(panels){
   if(Compare.active.length && state._cmpAll)
     main.push('比較: ' + state._cmpAll.map((s2, k) =>
       `${k === 0 ? (state.raw.code || '本銘柄') + '(基準)' : s2.label}=${CMP_WORD[((s2.ci || k + 1) - 1) % 5]}`).join('、')
-      + (state._cmpReal ? '(左軸=比較先の実数 / 右軸=この銘柄)' : '(表示開始を100とした指数)'));
+      + (state._cmpReal ? '(左軸=比較先の実数 / 右軸=この銘柄)' : '(左軸=表示開始を100とした指数 / 右軸=この銘柄の株価)'));
   main.push('ローソク足: 赤=陽線(終値≧始値)、青=陰線');
   if(T.ma) main.push('移動平均: ' + P.ma.map((p, k) => `MA${p}=${['明るい緑', '緑', '濃い緑'][k] || '緑'}`).join('、'));
   if(T.bb) main.push(`ボリンジャーバンド(${P.bb[0]}・±${P.bb[1]}σ): 灰色の線と帯`);
@@ -30487,6 +30524,81 @@ async function runSelfTestsInner(){
     }
     test('決算予定: 取った直後に警告が出て、端末に残り、同じ日に開き直しても出る(v85)', () =>
       eq(earnFlow, '取得 true/true | 保存 true | 失敗 true/true | 自動 0,1,1'));
+  }
+  /* ---- v87: 比べているときも、右の軸は株価 ---- */
+  {
+    /* 価格のパネルの左右の外側に書いた文字を集めます。f は 比較先の値を作る関数(i, 終値) */
+    const axesWith = (bars, f, mode, fn, extra, yz) => {
+      const k = {raw: state.raw, ind: state.ind, i0: state.i0, i1: state.i1, yz: state.yZoom, yp: state.yPan, T: Object.assign({}, state.toggles),
+                 act: Compare.active, ax: Store.get('cmpAxis', null), e: earnings};
+      const proto = CanvasRenderingContext2D.prototype, o = proto.fillText;
+      try{
+        Store.set('cmpAxis', mode); earnings = null;
+        state.raw = Object.assign({}, k.raw, {bars}); state.ind = recompute(); state.yZoom = 1; state.yPan = 0;
+        const one = (s, g) => ({sym: s, label: s, iv: state.interval, map: new Map(bars.map((b, i) => [Compare.key(b, state.interval), g(i, b.c)]))});
+        Compare.active = f ? [one('比較A', f)].concat(extra ? [one('比較B', extra)] : []) : [];
+        visibleDefault(); redraw();
+        if(yz){ state.yZoom = yz; redraw(); }
+        const p = panel('main'), L = [], R = [], IN = [];
+        proto.fillText = function(t, x, y){
+          if(y >= p.y && y <= p.y + p.h){ (x < p.x ? L : x > p.x + p.w ? R : IN).push({t: String(t), y, w: this.measureText(String(t)).width, x, tag: /^600/.test(this.font)}); }
+          return o.apply(this, arguments);
+        };
+        try { drawMain(bctx); } finally { proto.fillText = o; }
+        return fn({p, L, R, IN, num: s => +String(s).replace(/[¥,]/g, '')});
+      } finally {
+        proto.fillText = o;
+        Compare.active = k.act; if(k.ax === null) Store.del('cmpAxis'); else Store.set('cmpAxis', k.ax);
+        state.raw = k.raw; state.ind = k.ind; Object.assign(state.toggles, k.T); earnings = k.e; state._fit = false;
+        state.i0 = k.i0; state.i1 = k.i1; state.yZoom = k.yz; state.yPan = k.yp;
+        state._cmpAll = null; state._cmpNorm = null; redraw();
+      }
+    };
+    const check = ({p, L, R, IN, num}, errs, name) => {
+      const price = R.filter(x => !x.tag), tag = R.find(x => x.tag);
+      if(!tag) errs.push(`${name}: いまの値段の札が無い`);
+      else for(const x of price) if(Math.abs(x.y - tag.y) < 14) errs.push(`${name}: 目盛り ${x.t} が、いまの値段の札に重なる`);
+      if(price.length < 2) errs.push(`${name}: 右の目盛りが ${price.length}個`);
+      if(L.length < 2) errs.push(`${name}: 左の目盛りが ${L.length}個`);
+      /* 書いた数字と、その高さの値が合っているか */
+      for(const x of price) if(Math.abs(state._mainY(num(x.t)) - x.y) > 1.5) errs.push(`${name}: 右の ${x.t} が株価の位置とずれている`);
+      for(const x of L) if(Math.abs(state._cmpY(+x.t) - x.y) > 1.5) errs.push(`${name}: 左の ${x.t} が指数の位置とずれている`);
+      if(new Set(L.map(x => x.t)).size !== L.length) errs.push(`${name}: 左に同じ数字 ${L.map(x => x.t).join()}`);
+      if(new Set(price.map(x => x.t)).size !== price.length) errs.push(`${name}: 右に同じ数字 ${price.map(x => x.t).join()}`);
+      for(const x of L) if(x.x - x.w < 0) errs.push(`${name}: 左の ${x.t} が画面の外に出る`);
+      for(const x of L.concat(price)) if(!(+num(x.t) >= 0)) errs.push(`${name}: 目盛りが ${x.t}`);
+      if(!IN.some(x => /左軸: 開始を100とした指数/.test(x.t) && /右軸: 株価/.test(x.t))) errs.push(`${name}: どちらの軸が何かを書いていない`);
+    };
+    const mk = (n, c) => state.raw.bars.slice(-n).map((b, i) => { const v = c(i); return Object.assign({}, b, {o: v, h: v * 1.002, l: v * .998, c: v}); });
+
+    test('比べる(指数): 右の軸は株価、左の軸は開始を100とした指数(v87)', () => {
+      const errs = [], down = mk(150, i => 2600 * Math.pow(.9945, i) * (1 + .01 * Math.sin(i / 5)));
+      axesWith(down, i => 38000 * (1 + .003 * i), 'index', a => {
+        check(a, errs, '下げた銘柄');
+        /* 指数の数字(60〜140)が右に残っていたら、株価の軸ではない */
+        if(!a.R.filter(x => !x.tag).some(x => a.num(x.t) >= 1000)) errs.push('右の目盛りが株価ではない: ' + a.R.map(x => x.t).join());
+        if(!a.L.some(x => x.t === '100')) errs.push('左に100が無い: ' + a.L.map(x => x.t).join());
+      });
+      axesWith(down, i => 38000 * (1 + .003 * i), 'index', a => check(a, errs, '2本重ねる'), i => 150 + i * .1);
+      axesWith(mk(120, i => 1000 + Math.sin(i / 4) * 3), i => 40000 + Math.cos(i / 4) * 90, 'index', a => check(a, errs, 'ほとんど動かない'));
+      axesWith(mk(150, i => 3 * Math.pow(1.055, i)), i => 1000 + i, 'index', a => check(a, errs, '大きく育った'));
+      /* 縦に縮めると軸は0円より下まで伸びるが、無い値段は書かない */
+      axesWith(mk(150, i => 3 * Math.pow(1.055, i)), i => 1000 + i, 'index', a => check(a, errs, '縦に縮めた'), null, .5);
+      /* いまの値段が、ちょうど目盛りの値(1,200円)のとき */
+      axesWith(mk(150, i => i === 149 ? 1200 : 1200 + 200 * Math.sin(i / 9)), i => 40000 + i, 'index', a => check(a, errs, '目盛りの値で終わる'));
+      return eq(errs.slice(0, 5).join(' / '), '');
+    });
+    test('比べる: 左の余白は、比べているあいだだけ広げる。「左軸に実数」は今までどおり(v87)', () => {
+      const bars = mk(150, i => 1000 + i), g = i => 40000 + i * 20, errs = [];
+      const none = axesWith(bars, null, 'index', a => ({pad: LAY.padL, L: a.L.length}));
+      const idx = axesWith(bars, g, 'index', a => ({pad: LAY.padL, L: a.L.length}));
+      const real = axesWith(bars, g, 'real', a => ({pad: LAY.padL, L: a.L.map(x => a.num(x.t)), cap: a.IN.map(x => x.t).join()}));
+      if(none.L !== 0) errs.push('比べていないのに左に目盛りがある');
+      if(!(none.pad < idx.pad && idx.pad < real.pad)) errs.push(`左の余白 ${none.pad}/${idx.pad}/${real.pad}`);
+      if(!real.L.length || !real.L.every(v => v > 30000)) errs.push('「左軸に実数」の左が比較先の値でない: ' + real.L.join());
+      if(!/左軸: 比較A/.test(real.cap) || /指数/.test(real.cap)) errs.push('「左軸に実数」の説明 ' + real.cap.slice(0, 60));
+      return eq(errs.join(' / '), '');
+    });
   }
   test('右クリックでパンを始めない', () => {
     const keep = drag;
