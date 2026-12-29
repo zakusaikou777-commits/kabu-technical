@@ -2087,8 +2087,8 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v87';
-const APP_DATE = '2026-12-28';
+const APP_VER = 'v88';
+const APP_DATE = '2026-12-29';
 
 /* ============================================================
    1. Small helpers
@@ -4910,6 +4910,27 @@ function yLabel(g, p, y, text, color){
   g.font = `${base}px ${cssVar('--font') || 'system-ui'}`;
 }
 
+/* いまの値段の札(v88)。幅が決め打ちで、字の幅を測っていませんでした。スマホで 3,556.01 が
+   「3,556.0」と、正しい値段のように見えたまま最後の桁だけ消えていました(札の外へ出た字は
+   地の色と同じで見えません)。
+   入らなければ、まず札を画面の端まで広げ、次に字を8pxまで小さくし、それでも入らない桁数
+   (ビットコインの円建てなど)だけ、札を左のチャートの上へ伸ばします。桁は落としません */
+function priceTag(g, p, Y, text){
+  const font = cssVar('--font') || 'system-ui', x0 = p.x + p.w + 2, edge = p.x + p.w + LAY.padR;
+  let size = LAY.narrow ? 9 : 10, x = x0, w = LAY.padR - 6, tx = x0 + 4;
+  const wide = () => { g.font = `600 ${size}px ${font}`; return g.measureText(text).width; };
+  let tw = wide();
+  if(tw > w - 6){
+    while(tw > edge - x0 - 4 && size > 8){ size -= 0.5; tw = wide(); }
+    x = Math.min(x0, edge - tw - 4); w = edge - x; tx = x + 2;
+  }
+  g.fillStyle = C.ink1;
+  g.fillRect(x, Y - 8, w, 16);
+  g.fillStyle = C.surface;
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText(text, tx, Y);
+}
+
 /* Axis ticks get their decimals from the STEP, not from a fixed guess.
    A short-interest panel topping out at 0.01% printed 0.0% four times. */
 /* 価格軸の目盛り。為替は<b>刻みに合わせて</b>桁を出します。
@@ -5987,12 +6008,7 @@ function drawMain(g){
       g.beginPath(); g.moveTo(p.x, Math.round(Yraw)+.5); g.lineTo(p.x+p.w, Math.round(Yraw)+.5); g.stroke();
       g.restore();
     }
-    g.fillStyle = C.ink1;
-    g.fillRect(p.x+p.w+2, Y-8, LAY.padR-6, 16);
-    g.fillStyle = C.surface;
-    g.font = `600 ${LAY.narrow?9:10}px ${cssVar('--font')||'system-ui'}`;
-    g.textAlign='left'; g.textBaseline='middle';
-    g.fillText(fmtNum(lc), p.x+p.w+6, Y);
+    priceTag(g, p, Y, fmtNum(lc));
   }
   /* 軸に入りきらなかった線の名前。黙って切ると「押したのに線が出ない」に
      なります。切ったことと、何を切ったかを出します。 */
@@ -30600,6 +30616,35 @@ async function runSelfTestsInner(){
       return eq(errs.join(' / '), '');
     });
   }
+  test('いまの値段の札: 桁が多くても、値段が札からはみ出さない(v88)', () => {
+    const errs = [], proto = CanvasRenderingContext2D.prototype, oT = proto.fillText, oR = proto.fillRect;
+    const k = {raw: state.raw, ind: state.ind, i0: state.i0, i1: state.i1, act: Compare.active, yz: state.yZoom, yp: state.yPan};
+    try{
+      Compare.active = []; state.yZoom = 1; state.yPan = 0;
+      for(const w of [300, 360, 412, 900]) for(const v of [38, 1154.5, 3556.01, 12345, 50123.45, 123456.78, 15234567, 15234567.89, 0.000012]){
+        const bars = k.raw.bars.slice(-90).map((b, i) => { const c = i === 89 ? v : v * (1 + .05 * Math.sin(i / 7)); return Object.assign({}, b, {o: c, h: c * 1.002, l: c * .998, c}); });
+        state.raw = Object.assign({}, k.raw, {bars}); state.ind = recompute(); visibleDefault();
+        printLay = {w, h: 800}; redraw();
+        const p = panel('main'), want = fmtNum(v), hits = []; let box = null;
+        proto.fillRect = function(x, y, ww, hh){ if(hh === 16) box = {x, r: x + ww}; return oR.apply(this, arguments); };
+        proto.fillText = function(t, x, y){ if(/^600/.test(this.font) && String(t) === want && x + this.measureText(want).width > p.x + p.w) hits.push({x, r: x + this.measureText(want).width, size: parseFloat(this.font.split(' ')[1]), box}); return oT.apply(this, arguments); };
+        try { drawMain(bctx); } finally { proto.fillText = oT; proto.fillRect = oR; }
+        const name = `${w}px ${want}`, h = hits[hits.length - 1];
+        if(!h || !h.box){ errs.push(name + ': 札が無い'); continue; }
+        if(h.x < h.box.x + 1 || h.r > h.box.r - 1) errs.push(`${name}: 字 ${h.x.toFixed(1)}〜${h.r.toFixed(1)} が札 ${h.box.x.toFixed(1)}〜${h.box.r.toFixed(1)} からはみ出す`);
+        if(h.box.r > LAY.w + .01) errs.push(`${name}: 札が画面の外へ出る`);
+        if(h.size < 8) errs.push(`${name}: 字が ${h.size}px で小さすぎる`);
+        /* ふつうの桁数では、チャートにかぶせない */
+        if(v < 1e5 && h.box.x < p.x + p.w) errs.push(`${name}: 札がチャートにかぶる`);
+        if(v === 1154.5 && h.size !== (LAY.narrow ? 9 : 10)) errs.push(`${name}: ふつうの値段なのに字が小さくなった`);
+      }
+    } finally {
+      proto.fillText = oT; proto.fillRect = oR; printLay = null;
+      state.raw = k.raw; state.ind = k.ind; Compare.active = k.act; state._fit = false;
+      state.i0 = k.i0; state.i1 = k.i1; state.yZoom = k.yz; state.yPan = k.yp; redraw();
+    }
+    return eq(errs.slice(0, 5).join(' / '), '');
+  });
   test('右クリックでパンを始めない', () => {
     const keep = drag;
     try{
