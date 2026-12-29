@@ -2087,7 +2087,7 @@ table.tftab td.tfv{font-weight:700;text-align:left}
    ファイル名でしか分からない状態になっていました。番号と日付を
    画面に出しておけば、開いているファイルを見れば分かります。
    ============================================================ */
-const APP_VER = 'v88';
+const APP_VER = 'v89';
 const APP_DATE = '2026-12-29';
 
 /* ============================================================
@@ -30634,9 +30634,15 @@ async function runSelfTestsInner(){
         if(h.x < h.box.x + 1 || h.r > h.box.r - 1) errs.push(`${name}: 字 ${h.x.toFixed(1)}〜${h.r.toFixed(1)} が札 ${h.box.x.toFixed(1)}〜${h.box.r.toFixed(1)} からはみ出す`);
         if(h.box.r > LAY.w + .01) errs.push(`${name}: 札が画面の外へ出る`);
         if(h.size < 8) errs.push(`${name}: 字が ${h.size}px で小さすぎる`);
-        /* ふつうの桁数では、チャートにかぶせない */
-        if(v < 1e5 && h.box.x < p.x + p.w) errs.push(`${name}: 札がチャートにかぶる`);
-        if(v === 1154.5 && h.size !== (LAY.narrow ? 9 : 10)) errs.push(`${name}: ふつうの値段なのに字が小さくなった`);
+        /* 字の幅は端末のフォントで変わる。「この値段なら入る」と決め打ちすると、幅の広いフォントの
+           端末では正しく動いていても落ちる(v88 で実際に落ちた)。その場で測った幅と比べる */
+        const wide = s => { bctx.save(); bctx.font = `600 ${s}px ${cssVar('--font') || 'system-ui'}`; const r = bctx.measureText(want).width; bctx.restore(); return r; };
+        const big = LAY.narrow ? 9 : 10, room = LAY.padR - 6, x0 = p.x + p.w + 2;
+        if(wide(big) <= LAY.padR - 12){
+          if(h.size !== big || Math.abs(h.box.x - x0) > .01 || Math.abs(h.box.r - (x0 + LAY.padR - 6)) > .01) errs.push(`${name}: そのまま入るのに、札や字の大きさが変わった`);
+        }
+        if(h.size < big && wide(h.size + .5) <= room) errs.push(`${name}: もっと大きい字で入るのに ${h.size}px`);
+        if(h.box.x < p.x + p.w && wide(8) <= room) errs.push(`${name}: 小さくすれば入るのに、札がチャートにかぶる`);
       }
     } finally {
       proto.fillText = oT; proto.fillRect = oR; printLay = null;
